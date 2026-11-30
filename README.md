@@ -13,18 +13,18 @@
 | **01** | **Python 与化学/材料数据基础** | `01a` Python 速成 · `01b` Pandas · `01c` 可视化 · `01d` RDKit 分子表示（AqSolDB 有机半导体主线） | ✅ 已完成 |
 | **02** | **监督学习与模型评估防坑** | `020` 材料 ML 总论 · `02a` 线性/梯度下降/Ridge&Lasso · `02b` kNN/SVM · `02c` 决策树/RF/XGBoost · `02d` 感知机/逻辑回归/分类归因 · `02e` 交叉验证/Scaffold Split/适用域 | ✅ 已完成 |
 | **03** | **无监督学习：化学空间与发现** | `03a` 手算 PCA/载荷与 t-SNE 降维 · `03b` 手写 K-means/DBSCAN/层次聚类/Butina · `03c` *Science* 钯二聚体催化剂发现 | ✅ 已完成 |
-| **04** | **贝叶斯优化与主动实验设计** | `04a` 从零理解高斯过程回归（GPR）与不确定性 · `04b` EI/UCB 采集函数与实验条件寻优 | 🚧 待编写 |
+| **04** | **贝叶斯优化与主动实验设计** | `04a` 从零理解高斯过程回归（GPR）与不确定性 · `04b` EI/UCB 采集函数与 Buchwald–Hartwig 反应寻优 · `04c` 基础习题 | ✅ 已完成 |
 | **05** | **特征工程、SHAP 与 3D 分子** | `05a` 特征选择与 SHAP 归因分析 · `05b` 3D 分子构象与 PubChem API（补全 Yalkowsky 熔点伏笔） · `05c` 基础习题 | ✅ 已完成 |
-| **06** | **无机与晶体材料信息学** | `06a` Pymatgen 晶体结构、对称性与 COD/MP 数据库 · `06b` 模拟 XRD、热力学凸包、容差因子、组成描述符与高通量筛选 · `06c` 基础习题 | ✅ 已完成 |
+| **06** | **无机与晶体材料信息学** | `06a` Pymatgen 晶体结构、缺陷与三维视图 · `06b` 模拟 XRD、凸包、NOMAD 透明导电氧化物基准与局部径向描述符 · `06c` 习题 | ✅ 已完成 |
 
 ### 下半学期：材料深度学习、生成模型与图神经网络（全 PyTorch）
 
 | 模块 | 主题 | 核心内容与实战 Notebook | 状态 |
 | :--- | :--- | :--- | :--- |
-| **07** | **神经网络与材料显微视觉 CNN** | `07a` PyTorch MLP、梯度下降与 MC Dropout · `07b` 卷积神经网络（CNN）与显微组织图像识别 | 🟡 `07a` 就绪，`07b` 待写 |
-| **08** | **序列模型、Transformer 与反应预测** | `08a` SMILES 语言模型（CEP）· `08b` SMILES 增强与 NLL 异常检测 · `08c` 手写迷你 Transformer 与 Suzuki 偶联反应预测 | 🟡 `08a`/`08b` 就绪，`08c` 待写 |
-| **09** | **生成模型：分子设计到电镜超分** | `09a` SELFIES 分子 VAE · `09b` 定向生成与代理模型欺骗 · `09c` 电镜去噪自编码器、超分辨率与扩散模型 | 🟡 `09a`/`09b` 就绪，`09c` 待写 |
-| **10** | **图神经网络（GNN）与机器学习势函数** | `10a` 50 行纯 PyTorch 手写分子 GNN · `10b` Chemprop D-MPNN（全课程模型大比拼）· `10c` 晶体 CGCNN 与 MACE 势函数 | 🟡 `10a`/`10b` 就绪，`10c` 待写 |
+| **07** | **神经网络与材料显微视觉 CNN** | `07a` PyTorch MLP、MC Dropout 与多任务双输出网络 · `07b` 显微组织 CNN 与小样本迁移学习 · `07c` 基础习题 | ✅ 已完成 |
+| **08** | **序列模型、Transformer 与科研大模型** | `08a` SMILES 语言模型 · `08b` SMILES 增强与 NLL 异常检测 · `08c` 迷你反应 Transformer · `08d` 大语言模型、文献抽取、RAG 与科研智能体 · `08e` 基础习题 | ✅ 已完成 |
+| **09** | **生成模型：分子设计到电镜超分** | `09a` SELFIES 分子 VAE · `09b` 定向生成与代理模型欺骗 · `09c` 真实钢断口电镜超分伪影审计、条件扩散与流匹配 · `09d` 基础习题 | ✅ 已完成 |
+| **10** | **图神经网络（GNN）与机器学习势函数** | `10a` 50 行手写分子 GNN 与过平滑 · `10b` Chemprop 全课程大比拼与 Halicin 抗生素发现复盘 · `10c` 晶体 CGCNN 与保守力 MLIP · `10d` 基础习题 | ✅ 已完成 |
 
 ---
 
@@ -102,12 +102,21 @@ python apply_style.py --write    # 真正写入（幂等，可重复运行）
 | `03 - Unsupervised Learning` | `03c_pd_dimer_discovery.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/03%20-%20Unsupervised%20Learning/03c_pd_dimer_discovery.ipynb) |
 | `04 - Bayesian Optimization` | `04a_gaussian_processes.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/04%20-%20Bayesian%20Optimization/04a_gaussian_processes.ipynb) |
 | `04 - Bayesian Optimization` | `04b_bayesian_optimization.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/04%20-%20Bayesian%20Optimization/04b_bayesian_optimization.ipynb) |
+| `05 - Feature Engineering and Molecular Informatics` | `05a_feature_selection_and_shap.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/05%20-%20Feature%20Engineering%20and%20Molecular%20Informatics/05a_feature_selection_and_shap.ipynb) |
+| `05 - Feature Engineering and Molecular Informatics` | `05b_conformers_and_pubchem.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/05%20-%20Feature%20Engineering%20and%20Molecular%20Informatics/05b_conformers_and_pubchem.ipynb) |
+| `06 - Materials Informatics` | `06a_crystal_structures_and_databases.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/06%20-%20Materials%20Informatics/06a_crystal_structures_and_databases.ipynb) |
+| `06 - Materials Informatics` | `06b_xrd_phase_diagram_screening.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/06%20-%20Materials%20Informatics/06b_xrd_phase_diagram_screening.ipynb) |
 | `07 - Neural Networks and CNNs` | `07a_neural_networks.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/07%20-%20Neural%20Networks%20and%20CNNs/07a_neural_networks.ipynb) |
+| `07 - Neural Networks and CNNs` | `07b_cnn_microstructure.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/07%20-%20Neural%20Networks%20and%20CNNs/07b_cnn_microstructure.ipynb) |
 | `08 - Sequence Models and Transformers` | `08a_smiles_language_model.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/08%20-%20Sequence%20Models%20and%20Transformers/08a_smiles_language_model.ipynb) |
 | `08 - Sequence Models and Transformers` | `08b_smiles_lstm_aqsoldb.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/08%20-%20Sequence%20Models%20and%20Transformers/08b_smiles_lstm_aqsoldb.ipynb) |
+| `08 - Sequence Models and Transformers` | `08c_reaction_transformer.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/08%20-%20Sequence%20Models%20and%20Transformers/08c_reaction_transformer.ipynb) |
+| `08 - Sequence Models and Transformers` | `08d_llms_and_agents_for_materials.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/08%20-%20Sequence%20Models%20and%20Transformers/08d_llms_and_agents_for_materials.ipynb) |
 | `09 - Generative Models` | `09a_vae_selfies.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/09%20-%20Generative%20Models/09a_vae_selfies.ipynb) |
 | `09 - Generative Models` | `09b_goal_directed_generation.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/09%20-%20Generative%20Models/09b_goal_directed_generation.ipynb) |
+| `09 - Generative Models` | `09c_microscopy_diffusion_sr.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/09%20-%20Generative%20Models/09c_microscopy_diffusion_sr.ipynb) |
 | `10 - Graph Neural Networks and MLIPs` | `10a_graph_neural_networks.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/10%20-%20Graph%20Neural%20Networks%20and%20MLIPs/10a_graph_neural_networks.ipynb) |
 | `10 - Graph Neural Networks and MLIPs` | `10b_chemprop.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/10%20-%20Graph%20Neural%20Networks%20and%20MLIPs/10b_chemprop.ipynb) |
+| `10 - Graph Neural Networks and MLIPs` | `10c_crystal_gnn_and_mlips.ipynb` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/10%20-%20Graph%20Neural%20Networks%20and%20MLIPs/10c_crystal_gnn_and_mlips.ipynb) |
 
 > **教师发布提示**：上传到 GitHub 前，在 `course/` 目录执行 `python configure_colab.py <你的GitHub用户名> <仓库名>` 即可一键更新所有链接。

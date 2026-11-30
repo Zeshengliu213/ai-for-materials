@@ -14,7 +14,7 @@
 | **02a** | `02a_linear_models.ipynb` | 最小二乘几何直观、**8 行 NumPy 手写梯度下降**、多项式偏差–方差权衡、**Ridge ($L_2$) vs Lasso ($L_1$)** 正则化路径 | `MolLogP` 单变量 $\to$ 17 描述符 OLS 共线性权重正负反转破案与正则化驯服 | 50–60 min |
 | **02b** | `02b_knn_and_svm.ipynb` | 二维平面 **kNN 找邻居连线**、特征缩放几何机制、**SVM 最大间隔超平面、软间隔 $C$、$\epsilon$-管道与 RBF 核技巧** | `(MolLogP, MolWt)` 平面上萘的真假邻居对比、RBF-SVR 溶解度非线性等高线 | 50–60 min |
 | **02c** | `02c_trees_and_ensembles.ipynb` | **12 行 NumPy 手算决策树最优切分（MSE）**、阶梯函数切分图、**Bagging（随机森林降方差）vs Boosting（XGBoost 拟合残差降偏差）** | 描述符 vs Bit/Count Morgan 指纹大比拼；并苯系列（苯 $\to$ 并五苯）揭示树模型外推截断本质 | 60–70 min |
-| **02d** | `02d_classification.ipynb` | **10 行 NumPy 手写感知机**（判错挪直线）$\to$ **Sigmoid 与逻辑回归概率**、混淆矩阵、Precision/Recall/F1/ROC-AUC 与阈值移动 | 难溶分子（$\log S < -4$）筛查、`C8-BTBT` 溶剂先验边界、MDI vs 置换重要性、Yalkowsky 方程与离子盐/刚性晶体错分破案 | 55–65 min |
+| **02d** | `02d_classification.ipynb` | **10 行 NumPy 手写感知机**（判错挪直线）$\to$ **Sigmoid 与逻辑回归概率**、混淆矩阵、Precision/Recall/F1/ROC-AUC、阈值移动与**贝叶斯基础概率陷阱（Base-Rate Neglect）** | 难溶分子（$\log S < -4$）筛查、`C8-BTBT` 溶剂先验边界、MDI vs 置换重要性、Yalkowsky 方程破案与多级虚拟筛选漏斗 | 60–70 min |
 | **02e** | `02e_validation_and_tuning.ipynb` | 5 折交叉验证、**`Pipeline` 防预处理泄漏对照实测**、`GridSearchCV` 与学习曲线（`learning_curve`） | 随机划分 vs **Murcko 骨架划分（Scaffold Split）** vs 跨环数尺寸外推；Tanimoto **适用域**体检 | 50–60 min |
 | **02f** | `02f_exercises.ipynb` | 覆盖 `02a`–`02e` 全部经典回归/分类模型、阈值调节、防泄漏流水线与骨架划分的 8 道综合实战习题 | 统一基于 AqSolDB 实测核对 | 35–45 min |
 | **参考答案** | `solutions/02_supervised_solutions.ipynb`<br>`solutions/02_exercises_solutions.ipynb` | 分别汇总 `02a`–`02e` 全部 **10 道随堂练习**与 `02f` 全部 **8 道综合习题**的完整可运行代码、图表与物理化学解析 | 课后自查 | — |

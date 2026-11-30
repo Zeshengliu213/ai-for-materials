@@ -11,7 +11,7 @@
 | 序号 | Notebook | 核心内容 | 建议课时 |
 |---|---|---|---|
 | **04a** | `04a_gaussian_processes.ipynb` | **高斯过程与不确定性量化**：小样本实验为何需要不确定性、二维至多维相关正态分布、RBF / Matérn / WhiteKernel 核函数的物理意义与先验函数采样、10 行 NumPy 手写 GPR 后验解析解、`scikit-learn` 自动超参数似然拟合與实验噪声剥离、离散分子指纹的 **Tanimoto 核函数**与自带适用域预警 | 60–75 min |
-| **04b** | `04b_bayesian_optimization.ipynb` | **贝叶斯优化与合成配方寻优**：四步主动学习闭环、利用 vs 探索权衡、手写三大采集函数（Greedy / UCB / EI）、1D 与 2D 材料工艺窗口寻优可视化（跳出局部最优陷阱）、Buchwald–Hartwig 钯催化偶联反应高通量数据集实战（3,955 个反应中仅用 25 次实验找到 >95% 产率配方）、贝叶斯优化工程边界与并行批次推荐（Batch BO） | 60–75 min |
+| **04b** | `04b_bayesian_optimization.ipynb` | **贝叶斯优化、合成配方寻优与贝叶斯超参调优**：四步主动学习闭环、利用 vs 探索权衡、手写三大采集函数（Greedy / UCB / EI）、1D 与 2D 材料工艺窗口寻优可视化、Buchwald–Hartwig 钯催化偶联反应高通量数据集实战（25 次实验找到 >95% 产率配方）、**机器学习超参数的贝叶斯优化（Bayesian HPO vs. 随机搜索）**及并行批次推荐（Batch BO） | 65–80 min |
 | **04c** | `04c_exercises.ipynb` | **第四讲基础巩固习题**：涵盖 RBF 核矩阵计算、GPR 拟合与置信区间绘制、`WhiteKernel` 噪声估计、UCB 与 EI 采集函数计算、单步实验推荐及 Buchwald–Hartwig 反应子集寻优的 8 道分步基础练习 | 30–45 min |
 | **参考答案** | `solutions/04_bo_solutions.ipynb`<br>`solutions/04_exercises_solutions.ipynb` | 分别汇总 `04a`–`04b` 随堂练习（6 道）与 `04c` 基础巩固习题（8 道）的完整可运行代码、图表与解析 | 课后自查 |
 

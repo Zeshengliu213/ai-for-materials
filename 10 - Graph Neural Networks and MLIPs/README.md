@@ -4,13 +4,15 @@
 
 | Notebook | 内容 | 对应 ai4chem |
 |---|---|---|
-| `03a_neural_networks.ipynb` | 神经元和激活函数；张量和自动求导；手写梯度下降拟合 logS–logP；Python 的类和 `nn.Module`；训练 / 验证 / 测试三个集合；`DataLoader` 小批量；训练循环；过拟合、早停、Dropout、权重衰减；学习率 | `01_intro_to_dl.ipynb` |
-| `03b_graph_neural_networks.ipynb` | 归纳偏置；分子图（原子特征、键特征、`edge_index`）；在联噻吩上手算消息传递和感受野；读出和置换不变性；用纯 PyTorch 写 GNN（约 50 行）；批处理；训练并比较；并苯系列外推 | `02_graph_nns.ipynb` |
-| `03c_chemprop.ipynb` | D-MPNN 和 10a 的区别；`chemprop train` / `chemprop predict`；用 `--splits-file` 保证同一个测试集；第二、三部分所有模型的总比较；预测有机半导体分子 | `03_gnn_simple_example.ipynb` |
-| `solutions/10_gnn_solutions.ipynb` | 全部 8 道 🏋️ 练习的参考答案 | — |
+| `10a_graph_neural_networks.ipynb` | 归纳偏置；分子图（原子特征、键特征、`edge_index`）；在联噻吩上手算消息传递和感受野；读出和置换不变性；用纯 PyTorch 写 GNN（约 50 行）；批处理；训练并比较；并苯系列外推；**深层 GNN 过平滑（Oversmoothing）与残差跳跃连接定量诊断** | `02_graph_nns.ipynb` + LiU 2026 L17 |
+| `10b_chemprop.ipynb` | D-MPNN 和 10a 的区别；`chemprop train` / `chemprop predict`；用 `--splits-file` 保证同一个测试集；全课程模型总比较；预测有机半导体分子；***Cell* 2020 新型抗生素 Halicin 亿级虚拟筛选全课程技术复盘** | `03_gnn_simple_example.ipynb` + LiU 2026 L17 |
+| `10c_crystal_gnn_and_mlips.ipynb` | 周期性晶体多图与高斯径向基（GBF）；40 行纯 PyTorch 手写 CGCNN；平移/旋转/超胞不变性实测；晶体能量训练；自动微分保守力 MLIP 与 NVE 分子动力学；MACE / 等变势前沿 | 晶体与 MLIP 拓展 |
+| `10d_exercises.ipynb` | 第十讲基础习题集（6 道题，覆盖分子图、置换不变性、晶体近邻图、GBF 与自动微分求力） | — |
+| `solutions/10_gnn_solutions.ipynb` | `10a` / `10b` 全部 🏋️ 练习参考答案 | — |
+| `solutions/10_exercises_solutions.ipynb` | `10d` 基础习题集完整参考答案 | — |
 | `data/solubility.csv` | 和第一、二部分同一份 AqSolDB 数据 | 替代 ESOL |
 
-建议顺序是 07a → 10a → 10b。07a、10a 各约 2 小时，10b 约 1 小时。
+建议顺序是 `10a` → `10b` → `10c` → `10d`（前置 `07a`）。`10a` 约 2 小时，`10b`、`10c` 各约 1 小时。
 
 ## 和 ai4chem 的区别
 
