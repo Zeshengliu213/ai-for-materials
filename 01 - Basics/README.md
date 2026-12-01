@@ -10,7 +10,7 @@
 
 | 序号 | Notebook | 核心内容与科学实例 | 建议课时 |
 | :--- | :--- | :--- | :--- |
-| **01a** | `01a_ai_for_materials_intro.ipynb` | 四大科研范式与化学空间爆炸；**AI vs. Physics 三象限判据**；AI $\supset$ ML $\supset$ DL；材料科学**六大 ML 问题类型**；**五大材料数据专属陷阱**（小样本、噪声、选择偏差、共线性/泄漏、外推失效）与六步标准闭环 | 40–50 min |
+| **01a** | `01a_ai_for_materials_intro.ipynb` | **机器学习与深度学习导论**：传统编程 vs ML vs DL；**机器学习三要素**（模型/策略/算法）与“算法 vs 模型”辨析；**监督学习（回归/分类）vs 无监督学习（降维/聚类）**全景；五大材料数据陷阱与六步闭环 | 35–45 min |
 | **01b** | `01b_python_crash_course.ipynb` | Jupyter 操作，变量/字符串/容器（`list`/`tuple`/`dict`），条件与循环，列表推导式与函数封装，`numpy` 初探与 Traceback 排错指南 | 50–65 min |
 | **01c** | `01c_numpy_and_pandas.ipynb` | NumPy 向量化批量换算与二维特征矩阵切片；Pandas 读入 **AqSolDB**、三步快速体检（`head`/`shape`/`describe`）、选列/`iloc` 选行与布尔条件筛选、排序、`groupby` 分组统计与缺失值清理导出 | 45–55 min |
 | **01d** | `01d_plotting_and_scipy.ipynb` | Matplotlib & Seaborn 论文级可视化（`subplots`、`histplot`、`boxplot`、`regplot`、相关性 `heatmap`）；**SciPy 实验数据科学计算**：`curve_fit` 阿伦尼乌斯活化能拟合与协方差误差提取、`savgol_filter` + `find_peaks` 带噪 XRD/拉曼谱图自动寻峰与半高宽提取、`trapezoid` 谱带积分 | 60–75 min |
