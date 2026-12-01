@@ -83,7 +83,7 @@ AI4M_BASE_URL=https://你的域名 python website/build.py   # 环境变量
 或直接在 `config.py` 里写死 `SITE_BASE_URL = "https://你的域名"`。
 
 设置之后构建会额外产出：`sitemap.xml`（并在 `robots.txt` 中引用）、**每页独立**的
-`canonical` 与 `og:url`，以及指向 `assets/social-card.svg` 的大图分享卡片
+`canonical` 与 `og:url`，以及指向 `assets/social-card.png` 的大图分享卡片
 （`twitter:card: summary_large_image`）。不设置则这些标签全部跳过，构建日志会提醒一次。
 
 ## 4. 公开部署到互联网（免费方案）
@@ -119,15 +119,26 @@ website/
 │   ├── thumbs/           # 模块缩略图与路线图图标（内联 SVG，随主题变色）
 │   ├── _roadmap.html     # 首页课程知识脉络路线图
 │   ├── base.html         # 文档骨架：head、顶栏、搜索框、主题开关、页脚
-│   ├── doc_base.html     # 侧边栏 + 正文 + 右侧目录的三栏布局
-│   ├── index.html / module.html / notebook.html / solution.html
+│   ├── reader_base.html  # 课件阅读版式：元素格页头 + 课件步进条 | 本模块课件 | 正文 | 本页目录
+│   ├── index.html        # 首页总览：大标题、课程元素周期表、知识脉络、分区入口
+│   ├── syllabus.html     # 课程大纲分页：学习进度 + 上下半学期模块卡片
+│   ├── guide.html        # 学习指南分页：互动标记与学习节奏、运行环境
+│   ├── slides.html       # 讲课幻灯片分页
+│   ├── module.html       # 模块详情页：元素格页头 + 正文 + 右侧目录与模块切换
+│   ├── notebook.html / solution.html   # 均继承 reader_base.html
 │   ├── exercises.html    # 全部习题与参考答案汇总页
-│   └── _sidebar.html / _toc.html / _pager.html / _module_card.html
+│   ├── _ptable.html / _page_hero.html / _roadmap.html / _module_card.html
+│   └── _toc.html / _pager.html
 ├── tools/
 │   └── build_fonts.py    # 生成中文衬线字体子集（手动运行，产物已提交）
 ├── assets/
-│   ├── style.css         # 基础样式与浅色主题变量
+│   ├── style.css         # 基础样式、设计变量（含 --s1…--s6 阶段配色）、顶栏、按钮
 │   ├── components.css    # 搜索、目录、翻页、答案遮挡、暗色主题
+│   ├── catalog.css       # 首页与三个分页共用：模块卡片、学习节奏、分页页头等
+│   ├── home.css          # 仅首页：大标题、元素周期表、知识脉络时间线、分区入口
+│   ├── module.css        # 模块详情页：元素格页头、课件行、右侧目录与模块切换周期表
+│   ├── reader.css        # 课件/答案阅读页：页头步进条、三栏阅读版式、代码格卡片、答案遮挡
+│   ├── exercises.css     # 习题汇总页：模块跳转周期表、按模块分组的习题行（复用 module.css 的课件行）
 │   ├── app.js            # KaTeX 渲染、全站搜索、目录高亮、答案展开、学习进度、主题切换
 │   ├── social-card.svg   # 社交分享大图（需设置站点网址后才会被引用）
 │   ├── fonts/            # Noto Serif SC 子集（约 520 KB）与 fonts.css
@@ -148,8 +159,8 @@ website/
 ### 模块缩略图
 
 每个模块一张 `templates/thumbs/<模块号>.svg`（viewBox `0 0 320 110`），在首页卡片顶部
-内联展开，内容对应该模块的代表性图形：01 数据表→分子、02 parity plot、03 化学空间聚类、
-04 GPR 置信带、05 SHAP 蜂群、06 晶胞+XRD、07 CNN+全连接层、08 注意力弧、09 隐空间采样、
+内联展开，内容对应该模块的代表性图形：01 数据表→曲线拟合与寻峰、02 parity plot、03 化学空间聚类、
+04 GPR 置信带、05 分子环+SHAP 蜂群、06 晶胞+XRD、07 CNN+全连接层、08 注意力弧、09 隐空间采样、
 10 消息传递图。新增模块时放一张同名 SVG 即可，缺失时模板用 `ignore missing` 静默跳过。
 `todo` 状态的模块缩略图会自动降饱和度。
 
@@ -157,9 +168,19 @@ website/
 
 路线图的分段写在 `config.py` 的 `ROADMAP_STAGES` 里（只写模块号），构建时与
 `MODULE_META` 合并，因此标题、状态颜色永远和大纲一致，不会写死后失同步。
-每个节点是一张卡片 + 一枚 48×48 图标（`thumbs/stage-N.svg`），模块小标签直接链到模块页。
-桌面端固定 3 列（6 段 → 3×2），列与列之间用 CSS 箭头连接，换行处自动隐藏箭头；
-窄屏降为 2 列 / 1 列并去掉箭头。
+桌面端是一条 6 节点的横向时间线（每段带 `thumbs/stage-N.svg` 图标与模块元素标签），
+1100px 以下变为 3 列，手机上变为竖向时间线。
+
+### 阶段配色与“课程元素周期表”
+
+每个路线图阶段是一个“元素族”，对应 `style.css` 里的 `--s1 … --s6` 一种颜色
+（暗色主题在 `components.css` 里有提亮版本）。模块属于哪个阶段由 `ROADMAP_STAGES`
+决定，构建时算成 `stage_of`，因此同一模块在周期表格子、时间线节点、大纲卡片、
+幻灯片列表里始终同一颜色。
+
+首页周期表的元素符号与短名写在 `config.py` 的 `MODULE_ELEMENTS`（如 `"05": ("Fe", "特征工程")`），
+缺失时回退为模块号与中文标题。格子底部细条读取 `localStorage` 学习进度，
+模块全部学完后右上角出现 ✓。
 
 ## 7. 主题与字体
 

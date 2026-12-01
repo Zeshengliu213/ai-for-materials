@@ -1,147 +1,309 @@
-{% extends "doc_base.html" %}
-{% block doc_main %}
-<div class="breadcrumb"><a href="{{ p }}index.html">课程主页</a> / <span>模块 {{ module.num }}</span></div>
-<div class="module-head">
-  <span class="module-num">Module {{ module.num }}</span>
-  <span class="status-badge status-{{ module.status }}">{{ module.status_label }}</span>
-  <span class="module-head-en">{{ module.en_title }}</span>
-</div>
-<h1>{{ module.zh_title }}</h1>
+{% extends "base.html" %}
+{% block head_extra %}
+  <link rel="stylesheet" href="{{ p }}assets/catalog.css" />
+  <link rel="stylesheet" href="{{ p }}assets/module.css" />
+{% endblock %}
+{% block body %}
+{%- set el = elements.get(module.num, (module.num, module.zh_title)) %}
+{%- set stage = stage_of.get(module.num, 0) %}
+{%- set first_nb = module.lectures[0] if module.lectures else (module.notebooks[0] if module.notebooks else None) %}
+{%- set ns = namespace(sec=0) %}
 
-{%- if module.notebooks %}
-<div class="progress-panel" data-progress-keys="
-  {%- for nb in module.notebooks %}notebooks/{{ module.slug }}/{{ nb.stem }}.html{% if not loop.last %},{% endif %}{% endfor %}">
-  <div class="progress-head">
-    <strong>本模块学习进度</strong>
-    <span class="progress-count" data-progress-count>0 / {{ module.notebooks | length }}</span>
+{#- ------------------------------------------------------------------ header #}
+<section class="mh pt-s{{ stage }}" aria-labelledby="module-title">
+  <div class="mh-inner">
+    <div class="mh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="{{ p }}index.html">首页</a><span aria-hidden="true">/</span>
+        <a href="{{ p }}syllabus.html">课程大纲</a><span aria-hidden="true">/</span>
+        <span>模块 {{ module.num }}</span>
+      </nav>
+
+      <div class="mh-id">
+        <span class="mh-tile" aria-hidden="true">
+          <span class="mh-tile-num">{{ module.num }}</span>
+          <span class="mh-tile-sym">{{ el[0] }}</span>
+          <span class="mh-tile-name">{{ el[1] }}</span>
+        </span>
+        <div>
+          <p class="sec-kicker mh-kicker">Module {{ module.num }}{% if stage_title %} · {{ stage_title }}{% endif %}</p>
+          {%- if module.status != 'done' %}
+          <span class="status-badge status-{{ module.status }}">{{ module.status_label }}</span>
+          {%- endif %}
+          <p class="mh-en">{{ module.en_title }}</p>
+        </div>
+      </div>
+
+      <h1 id="module-title" class="mh-title">{{ module.zh_title }}</h1>
+      <p class="mh-lede">{{ module.summary }}</p>
+
+      <div class="mh-actions">
+        {%- if first_nb %}
+        <a class="btn btn-primary btn-lg" href="{{ p }}notebooks/{{ module.slug }}/{{ first_nb.stem }}.html">开始第一讲 <span aria-hidden="true">→</span></a>
+        {%- endif %}
+        {%- if module.slides %}
+        <a class="btn btn-ghost btn-lg" href="{{ p }}{{ module.slides[0].href }}" target="_blank" rel="noopener">打开幻灯片 <span aria-hidden="true">↗</span></a>
+        {%- endif %}
+      </div>
+
+      <dl class="mh-stats">
+        <div><dt>课件</dt><dd>{{ module.lectures | length }}</dd></div>
+        <div><dt>习题</dt><dd>{{ module.exercises | length }}</dd></div>
+        <div><dt>参考答案</dt><dd>{{ module.solutions | length }}</dd></div>
+        <div><dt>数据集</dt><dd>{{ module.datasets | length }}</dd></div>
+      </dl>
+    </div>
+
+    <aside class="mh-side">
+      <figure class="mh-figure">
+        {% include "thumbs/" ~ module.num ~ ".svg" ignore missing %}
+      </figure>
+      {%- if module.notebooks %}
+      <div class="mh-progress" data-progress-keys="
+        {%- for nb in module.notebooks %}notebooks/{{ module.slug }}/{{ nb.stem }}.html{% if not loop.last %},{% endif %}{% endfor %}">
+        <div class="mh-progress-head">
+          <span>本模块学习进度</span>
+          <strong class="progress-count" data-progress-count>0 / {{ module.notebooks | length }}</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" data-progress-fill></div></div>
+        <p class="hint-inline">勾选下方课件即可记录，进度保存在本浏览器。</p>
+      </div>
+      {%- endif %}
+    </aside>
   </div>
-  <div class="progress-track"><div class="progress-fill" data-progress-fill></div></div>
-  <p class="hint-inline">进度只保存在你当前浏览器（localStorage），不会上传到任何服务器。</p>
+</section>
+
+<div class="mod-layout pt-s{{ stage }}">
+  <main class="mod-main" id="main-content">
+
+    {#- -------------------------------------------------------------- lectures #}
+    {%- if module.lectures %}
+    {%- set ns.sec = ns.sec + 1 %}
+    <section id="lectures" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ {{ ns.sec }} · Notebooks</p>
+        <h2 class="mod-sec-title">互动实战课件</h2>
+        <p class="mod-sec-lead">按顺序学习。每份课件都可以在线阅读、下载到本地，或一键在 Colab 中运行。</p>
+      </header>
+      <ol class="nb-rows">
+        {%- for nb in module.lectures %}
+        {%- set nb_href = "notebooks/%s/%s.html" % (module.slug, nb.stem) %}
+        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="{{ nb_href }}"
+                   aria-label="把 {{ nb.filename }} 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">{{ nb.stem.split('_')[0] }}</span>
+          <div class="nb-info">
+            <a class="nb-title" href="{{ p }}{{ nb_href }}">{{ nb.title }}</a>
+            <span class="nb-file"><code>{{ nb.filename }}</code> · {{ nb.size_label }}</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="{{ p }}{{ nb_href }}">阅读</a>
+            <a class="act" href="{{ p }}{{ nb.download_href }}" download="{{ nb.filename }}" title="下载 .ipynb">下载</a>
+            {%- if nb.colab_url %}
+            <a class="act act-colab" href="{{ nb.colab_url }}" target="_blank" rel="noopener" title="在 Google Colab 中打开">Colab ↗</a>
+            {%- endif %}
+          </div>
+        </li>
+        {%- endfor %}
+      </ol>
+    </section>
+    {%- endif %}
+
+    {#- ------------------------------------------------------------- exercises #}
+    {%- if module.exercises or module.notebooks %}
+    {%- set ns.sec = ns.sec + 1 %}
+    <section id="exercises" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ {{ ns.sec }} · Exercises</p>
+        <h2 class="mod-sec-title">课后习题</h2>
+        <p class="mod-sec-lead">建议学完本模块全部课件后再做。参考答案默认折叠——先独立完成，再展开对照。
+          也可以在 <a href="{{ p }}exercises.html">全部习题汇总页</a> 统一查看。</p>
+      </header>
+      {%- if module.exercises %}
+      <ol class="nb-rows">
+        {%- for nb in module.exercises %}
+        {%- set nb_href = "notebooks/%s/%s.html" % (module.slug, nb.stem) %}
+        {%- set sol = module.solution_for(nb) %}
+        <li class="nb-row nb-row-ex">
+          <label class="nb-check" title="标记为已完成">
+            <input type="checkbox" class="progress-check" data-progress-key="{{ nb_href }}"
+                   aria-label="把 {{ nb.filename }} 标记为已完成" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">练</span>
+          <div class="nb-info">
+            <a class="nb-title" href="{{ p }}{{ nb_href }}">{{ nb.title }}</a>
+            <span class="nb-file"><code>{{ nb.filename }}</code> · {{ nb.size_label }}</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="{{ p }}{{ nb_href }}">做题</a>
+            <a class="act" href="{{ p }}{{ nb.download_href }}" download="{{ nb.filename }}" title="下载 .ipynb">下载</a>
+            {%- if nb.colab_url %}
+            <a class="act act-colab" href="{{ nb.colab_url }}" target="_blank" rel="noopener" title="在 Google Colab 中打开">Colab ↗</a>
+            {%- endif %}
+            {%- if sol %}
+            <a class="act act-sol" href="{{ p }}solutions/{{ module.slug }}/{{ sol.stem }}.html">答案</a>
+            {%- endif %}
+          </div>
+        </li>
+        {%- endfor %}
+      </ol>
+      {%- else %}
+      <div class="note-card">
+        <span class="note-mark" aria-hidden="true">!</span>
+        <div>
+          <strong>本模块的习题 Notebook 还在编写中</strong>
+          <p>可以先完成课件内标有 🏋️ 练习 的段落，或到 <a href="{{ p }}exercises.html">全部习题汇总页</a> 看看已上线的模块习题。</p>
+        </div>
+      </div>
+      {%- endif %}
+    </section>
+    {%- endif %}
+
+    {#- ---------------------------------------------------------------- slides #}
+    {%- if module.slides %}
+    {%- set ns.sec = ns.sec + 1 %}
+    <section id="slides" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ {{ ns.sec }} · Slides</p>
+        <h2 class="mod-sec-title">讲课幻灯片</h2>
+      </header>
+      <ul class="deck-grid deck-grid-1">
+        {%- for deck in module.slides %}
+        <li>
+          <a class="deck-card pt-s{{ stage }}" href="{{ p }}{{ deck.href }}" target="_blank" rel="noopener">
+            <span class="deck-tile" aria-hidden="true">
+              <span class="deck-tile-num">{{ module.num }}</span>
+              <span class="deck-tile-sym">{{ el[0] }}</span>
+            </span>
+            <span class="deck-body">
+              <span class="deck-module">在新标签页打开 · 方向键翻页</span>
+              <span class="deck-name">{{ deck.title }}</span>
+            </span>
+            <span class="deck-open">打开 <span aria-hidden="true">↗</span></span>
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+    </section>
+    {%- endif %}
+
+    {#- ---------------------------------------------------- solutions + data #}
+    {%- if module.solutions or module.datasets %}
+    {%- set ns.sec = ns.sec + 1 %}
+    <section id="resources" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ {{ ns.sec }} · Resources</p>
+        <h2 class="mod-sec-title">参考答案与数据集</h2>
+      </header>
+      <div class="res-grid">
+        {%- if module.solutions %}
+        <article id="solutions" class="res-card">
+          <h3 class="res-title">参考答案 <span class="res-count">{{ module.solutions | length }}</span></h3>
+          <p class="res-note">答案页默认折叠，请先独立完成再展开。</p>
+          <ul class="res-list">
+            {%- for sol in module.solutions %}
+            <li>
+              <span class="kind-badge kind-{{ sol.kind }}">{{ "习题答案" if sol.is_exercise else "课件答案" }}</span>
+              <a class="res-name" href="{{ p }}solutions/{{ module.slug }}/{{ sol.stem }}.html">{{ sol.title }}</a>
+              <a class="res-dl" href="{{ p }}{{ sol.download_href }}" download="{{ sol.filename }}" title="下载 {{ sol.filename }}（{{ sol.size_label }}）">↓ .ipynb</a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </article>
+        {%- endif %}
+        {%- if module.datasets %}
+        <article id="datasets" class="res-card">
+          <h3 class="res-title">配套数据集 <span class="res-count">{{ module.datasets | length }}</span></h3>
+          <p class="res-note">课件会自动读取；在 Colab 中运行时按提示上传即可。</p>
+          <ul class="res-list">
+            {%- for ds in module.datasets %}
+            <li>
+              <span class="res-file"><code>{{ ds.filename }}</code></span>
+              <span class="res-size">{{ ds.size_label }}</span>
+              <a class="res-dl" href="{{ p }}{{ ds.href }}" download="{{ ds.filename }}">↓ 下载</a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </article>
+        {%- endif %}
+      </div>
+    </section>
+    {%- endif %}
+
+    {#- --------------------------------------------------------------- outline #}
+    {%- if module.outline %}
+    {%- set ns.sec = ns.sec + 1 %}
+    <section id="plan" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ {{ ns.sec }} · Plan</p>
+        <h2 class="mod-sec-title">{% if module.status == 'todo' %}本模块编写计划{% else %}后续补充计划{% endif %}</h2>
+      </header>
+      <div class="note-card">
+        <span class="note-mark" aria-hidden="true">✎</span>
+        <div>
+          <ul class="outline-list">
+            {%- for entry in module.outline %}
+            <li>{{ entry | safe }}</li>
+            {%- endfor %}
+          </ul>
+          <p>内容正在编写中，欢迎先浏览已上线的其他模块。</p>
+        </div>
+      </div>
+    </section>
+    {%- endif %}
+
+    {#- ---------------------------------------------------------------- readme #}
+    {%- set ns.sec = ns.sec + 1 %}
+    <section id="readme" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ {{ ns.sec }} · Reading</p>
+        <h2 class="mod-sec-title">模块导读与教学设计</h2>
+      </header>
+      {%- if readme %}
+      <article class="markdown-body mod-article">{{ readme }}</article>
+      {%- else %}
+      <p class="mod-sec-lead">{{ module.summary }}</p>
+      {%- endif %}
+    </section>
+
+    {% include "_pager.html" %}
+  </main>
+
+  {#- ------------------------------------------------------------ right rail #}
+  <aside class="mod-rail" aria-label="本页目录与模块切换">
+    <nav class="rail-block" aria-label="本页目录">
+      <p class="rail-label">本页目录</p>
+      <ol class="rail-toc">
+        {%- if module.lectures %}<li><a href="#lectures">互动实战课件</a></li>{% endif %}
+        {%- if module.exercises or module.notebooks %}<li><a href="#exercises">课后习题</a></li>{% endif %}
+        {%- if module.slides %}<li><a href="#slides">讲课幻灯片</a></li>{% endif %}
+        {%- if module.solutions or module.datasets %}<li><a href="#resources">参考答案与数据集</a></li>{% endif %}
+        {%- if module.outline %}<li><a href="#plan">编写计划</a></li>{% endif %}
+        <li><a href="#readme">模块导读</a></li>
+      </ol>
+    </nav>
+    <nav class="rail-block" aria-label="切换模块">
+      <p class="rail-label">切换模块</p>
+      <ol class="rail-ptable">
+        {%- for m in modules %}
+        {%- set mel = elements.get(m.num, (m.num, m.zh_title)) %}
+        <li>
+          <a class="rail-cell pt-s{{ stage_of.get(m.num, 0) }}{% if m.slug == module.slug %} is-current{% endif %}"
+             href="{{ p }}modules/{{ m.slug }}.html"
+             title="模块 {{ m.num }}：{{ m.zh_title }}"
+             {% if m.slug == module.slug %}aria-current="page"{% endif %}>
+            <span class="rail-cell-num">{{ m.num }}</span>
+            <span class="rail-cell-sym">{{ mel[0] }}</span>
+          </a>
+        </li>
+        {%- endfor %}
+      </ol>
+    </nav>
+    <a class="rail-link" href="{{ p }}exercises.html">全部习题与答案 <span aria-hidden="true">→</span></a>
+  </aside>
 </div>
-{%- endif %}
-
-{%- if module.slides %}
-<h2>讲课幻灯片（Slides）</h2>
-<ul class="slide-list">
-  {%- for deck in module.slides %}
-  <li><a href="{{ p }}{{ deck.href }}" target="_blank" rel="noopener">🖥 {{ deck.title }}</a></li>
-  {%- endfor %}
-</ul>
-{%- endif %}
-
-{%- if module.lectures %}
-<h2 id="lectures">互动实战课件（Notebooks）</h2>
-<div class="markdown-body">
-  <table class="nb-table">
-    <thead><tr><th>完成</th><th>课件名称</th><th>大小</th><th>操作</th></tr></thead>
-    <tbody>
-      {%- for nb in module.lectures %}
-      {%- set nb_href = "notebooks/%s/%s.html" % (module.slug, nb.stem) %}
-      <tr>
-        <td class="nb-check-cell">
-          <input type="checkbox" class="progress-check" data-progress-key="{{ nb_href }}"
-                 aria-label="把 {{ nb.filename }} 标记为已学完" />
-        </td>
-        <td><a href="{{ p }}{{ nb_href }}"><strong>{{ nb.title }}</strong></a><br/>
-          <code>{{ nb.filename }}</code></td>
-        <td>{{ nb.size_label }}</td>
-        <td>
-          <a class="btn btn-secondary" href="{{ p }}{{ nb_href }}">在线阅读</a>
-          <a class="btn btn-secondary" href="{{ p }}{{ nb.download_href }}" download="{{ nb.filename }}">下载</a>
-          {%- if nb.colab_url %}
-          <a class="btn btn-colab" href="{{ nb.colab_url }}" target="_blank" rel="noopener">▶ 在 Colab 中打开</a>
-          {%- endif %}
-        </td>
-      </tr>
-      {%- endfor %}
-    </tbody>
-  </table>
-</div>
-{%- endif %}
-
-{%- if module.exercises %}
-<h2 id="exercises">课后习题（Exercises）<span class="kind-badge kind-exercise">习题</span></h2>
-<p class="hint-inline">建议在完成本模块全部课件后再做习题；参考答案默认折叠，请先独立完成。
-  也可以在<a href="{{ p }}exercises.html">全部习题汇总页</a>统一查看各模块习题。</p>
-<div class="markdown-body">
-  <table class="nb-table">
-    <thead><tr><th>完成</th><th>习题</th><th>大小</th><th>操作</th></tr></thead>
-    <tbody>
-      {%- for nb in module.exercises %}
-      {%- set nb_href = "notebooks/%s/%s.html" % (module.slug, nb.stem) %}
-      {%- set sol = module.solution_for(nb) %}
-      <tr>
-        <td class="nb-check-cell">
-          <input type="checkbox" class="progress-check" data-progress-key="{{ nb_href }}"
-                 aria-label="把 {{ nb.filename }} 标记为已完成" />
-        </td>
-        <td><a href="{{ p }}{{ nb_href }}"><strong>{{ nb.title }}</strong></a><br/>
-          <code>{{ nb.filename }}</code></td>
-        <td>{{ nb.size_label }}</td>
-        <td>
-          <a class="btn btn-secondary" href="{{ p }}{{ nb_href }}">开始做题</a>
-          <a class="btn btn-secondary" href="{{ p }}{{ nb.download_href }}" download="{{ nb.filename }}">下载</a>
-          {%- if nb.colab_url %}
-          <a class="btn btn-colab" href="{{ nb.colab_url }}" target="_blank" rel="noopener">▶ 在 Colab 中打开</a>
-          {%- endif %}
-          {%- if sol %}
-          <a class="btn btn-secondary" href="{{ p }}solutions/{{ module.slug }}/{{ sol.stem }}.html">参考答案</a>
-          {%- endif %}
-        </td>
-      </tr>
-      {%- endfor %}
-    </tbody>
-  </table>
-</div>
-{%- elif module.notebooks %}
-<h2 id="exercises">课后习题（Exercises）</h2>
-<div class="academic-box">
-  <p class="hint-inline">本模块的习题 Notebook 还在编写中。可以先完成课件内标有
-    <strong>🏋️ 练习</strong> 的段落，或到<a href="{{ p }}exercises.html">全部习题汇总页</a>
-    看看已经上线的模块习题。</p>
-</div>
-{%- endif %}
-
-{%- if module.solutions %}
-<h2 id="solutions">参考答案（Solutions）</h2>
-<p class="hint-inline">答案页默认折叠，请先独立完成练习再展开。</p>
-<ul class="solution-list">
-  {%- for sol in module.solutions %}
-  <li><span class="kind-badge kind-{{ sol.kind }}">{{ "习题答案" if sol.is_exercise else "课件答案" }}</span>
-    <a href="{{ p }}solutions/{{ module.slug }}/{{ sol.stem }}.html">✅ {{ sol.title }}</a>
-    (<code>{{ sol.filename }}</code> · {{ sol.size_label }}) —
-    <a href="{{ p }}{{ sol.download_href }}" download="{{ sol.filename }}">下载 .ipynb</a></li>
-  {%- endfor %}
-</ul>
-{%- endif %}
-
-{%- if module.datasets %}
-<h2>配套数据集（Datasets）</h2>
-<ul>
-  {%- for ds in module.datasets %}
-  <li><code>{{ ds.filename }}</code> ({{ ds.size_label }}) —
-    <a href="{{ p }}{{ ds.href }}" download="{{ ds.filename }}">下载数据集</a></li>
-  {%- endfor %}
-</ul>
-{%- endif %}
-
-{%- if module.outline %}
-<h2>{% if module.status == 'todo' %}本模块编写计划{% else %}后续补充计划{% endif %}</h2>
-<div class="academic-box">
-  <ul class="outline-list">
-    {%- for entry in module.outline %}
-    <li>{{ entry | safe }}</li>
-    {%- endfor %}
-  </ul>
-  <p class="hint-inline">内容正在编写中，欢迎先浏览已上线的其他模块。</p>
-</div>
-{%- endif %}
-
-<h2>模块导读与教学设计</h2>
-{%- if readme %}
-<div class="markdown-body">{{ readme }}</div>
-{%- else %}
-<div class="academic-box"><strong>模块简介：</strong>{{ module.summary }}</div>
-{%- endif %}
-{% include "_pager.html" %}
 {% endblock %}

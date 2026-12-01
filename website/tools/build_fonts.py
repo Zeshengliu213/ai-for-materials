@@ -61,8 +61,16 @@ def gather_charset() -> Set[str]:
         return chars
 
     for readme in COURSE_DIR.rglob("README.md"):
+        if "dist" in readme.parts:
+            continue
         chars |= set(readme.read_text(encoding="utf-8", errors="ignore"))
+    for tpl in (ROOT_DIR / "templates").rglob("*.html"):
+        chars |= set(tpl.read_text(encoding="utf-8", errors="ignore"))
+    for py_cfg in (ROOT_DIR / "builder").glob("*.py"):
+        chars |= set(py_cfg.read_text(encoding="utf-8", errors="ignore"))
     for notebook in COURSE_DIR.rglob("*.ipynb"):
+        if "dist" in notebook.parts:
+            continue
         try:
             data = json.loads(notebook.read_text(encoding="utf-8"))
         except (OSError, ValueError):

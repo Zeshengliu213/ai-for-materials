@@ -1,0 +1,612 @@
+/* ==========================================================================
+   Notebook reader — lecture, exercise and solution pages.
+   Loaded by templates/reader_base.html after catalog.css (stage colour hook
+   .pt-sN → --s, .sec-kicker, .crumbs). Pill actions (.act) and rail labels
+   live in style.css; .toc / .pager come from components.css.
+
+   Layout: a compact editorial header band tied to the module's element tile
+   and a step bar of the module's notebooks, then lesson rail | article |
+   page contents. The article sits directly on the paper, not in a box:
+   prose reads like a journal, code cells are the only cards.
+   ========================================================================== */
+
+/* ---------- Header band ---------- */
+
+.rh {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.rh::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: linear-gradient(100deg, transparent 40%, #000 100%);
+  mask-image: linear-gradient(100deg, transparent 40%, #000 100%);
+  pointer-events: none;
+}
+
+.rh::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(480px circle at 88% 30%,
+    color-mix(in srgb, var(--s) 11%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.rh-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: clamp(1.6rem, 1.2rem + 1.6vw, 2.6rem) 1.5rem clamp(1.8rem, 1.3rem + 1.8vw, 2.8rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: clamp(1.5rem, 1rem + 3vw, 4rem);
+  align-items: end;
+}
+
+.rh .crumbs { margin-bottom: 1.2rem; flex-wrap: wrap; }
+
+.rh .sec-kicker { margin-bottom: 0.5rem; }
+
+.rh .rh-title {
+  max-width: 50rem;
+  margin: 0 0 0.8rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 1.15rem + 1.9vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.rh-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1.3rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.rh-meta code {
+  padding: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.rh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* The mark-as-studied toggle: app.js rewrites its label and toggles
+   .btn-progress-done, so only its look changes here. */
+.rh .btn-progress,
+.rd-end .btn-progress {
+  padding: 0.42rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg-page);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.rh .btn-progress:hover,
+.rd-end .btn-progress:hover {
+  background: var(--ink-soft);
+  color: var(--bg-page);
+}
+
+.rh .btn-progress-done,
+.rd-end .btn-progress-done,
+.rh .btn-progress-done:hover,
+.rd-end .btn-progress-done:hover {
+  border-color: var(--s);
+  background: var(--s);
+  color: var(--bg-surface);
+}
+
+/* Module card on the right: element tile + a step bar of every notebook. */
+.rh-module {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.rh-tile {
+  display: flex;
+  flex-direction: column;
+  width: 4.4rem;
+  min-height: 4.8rem;
+  padding: 0.35rem 0.45rem 0.4rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--s);
+  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--s) 10%, var(--bg-surface));
+  color: var(--ink);
+  transition: transform 0.25s var(--ease-out);
+}
+
+.rh-tile:hover {
+  transform: translateY(-2px);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.rh-tile-num {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--s);
+}
+
+.rh-tile-sym {
+  margin: auto 0 0.15rem;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Two lines, so "Python 与科学计算" is not cut off. */
+.rh-tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.58rem;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+.rh-steps-label {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.rh-steps-label strong {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.rh-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+}
+
+.rh-step {
+  display: block;
+  width: 1.3rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--border-color);
+  background: color-mix(in srgb, var(--s) 18%, var(--border-color));
+  transition: background-color 0.2s ease, width 0.25s var(--ease-out);
+}
+
+.rh-step:hover { background: color-mix(in srgb, var(--s) 55%, var(--border-color)); }
+.rh-step.is-ex { background: rgba(180, 83, 9, 0.22); }
+.rh-step.progress-marked { background: var(--s); }
+.rh-step.progress-marked::after { content: none; }
+
+.rh-step.is-current {
+  width: 2.2rem;
+  outline: 2px solid var(--s);
+  outline-offset: 2px;
+}
+
+/* ---------- Body: lesson rail | article | contents ---------- */
+
+.rd-layout {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 1.5rem 5rem;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: clamp(1.5rem, 1rem + 2.5vw, 3.2rem);
+  align-items: start;
+}
+
+.rd-layout.has-toc {
+  grid-template-columns: 224px minmax(0, 1fr) 210px;
+}
+
+.rd-rail {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  padding-top: 2.4rem;
+  scrollbar-width: thin;
+}
+
+.rd-lessons {
+  list-style: none;
+  margin: 0 0 1.4rem;
+  padding: 0;
+  border-left: 1px solid var(--border-color);
+}
+
+.rd-lesson {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  gap: 0.35rem;
+  margin-left: -1px;
+  padding: 0.42rem 0.6rem 0.42rem 0.75rem;
+  border-left: 2px solid transparent;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.rd-lesson:hover {
+  border-left-color: var(--border-strong);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.rd-lesson.is-current {
+  border-left-color: var(--s);
+  background: color-mix(in srgb, var(--s) 7%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.rd-lesson-idx {
+  padding-top: 0.08rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--s);
+}
+
+.rd-lesson.is-ex .rd-lesson-idx {
+  font-family: var(--font-serif);
+  color: var(--accent-gold);
+}
+
+/* components.css appends " ✓" to studied links; in this two-column grid
+   the mark belongs after the title instead. */
+.rd-lesson.progress-marked::after { content: none; }
+
+.rd-lesson.progress-marked .rd-lesson-title::after {
+  content: " ✓";
+  font-weight: 700;
+  color: var(--accent-teal);
+}
+
+.rd-main {
+  min-width: 0;
+  padding-top: 2.2rem;
+}
+
+/* Page contents (markup and scroll-spy from _toc.html / app.js). */
+.rd-layout .toc {
+  top: 84px;
+  margin-top: 2.4rem;
+  padding: 0 0 0 0.3rem;
+  border-left: 1px solid var(--border-color);
+}
+
+.rd-layout .toc-title {
+  margin: 0 0 0.6rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.rd-layout .toc-list a {
+  margin-left: -0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-left: 2px solid transparent;
+  font-size: 0.78rem;
+}
+
+.rd-layout .toc-list a.toc-active {
+  border-left-color: var(--s);
+  color: var(--ink);
+}
+
+/* ---------- Article typography ---------- */
+
+.rd-article {
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
+.rd-article .nb-cell { margin-bottom: 1.4rem; }
+
+.rd-article .markdown-body > :first-child { margin-top: 0; }
+
+.rd-article .markdown-body p,
+.rd-article .markdown-body li { color: var(--text-primary); }
+
+.rd-article .markdown-body h1 {
+  margin: 2.4rem 0 0.9rem;
+  font-size: clamp(1.45rem, 1.2rem + 0.7vw, 1.8rem);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.rd-article .markdown-body h2 {
+  margin: 2.6rem 0 0.9rem;
+  padding: 0 0 0 0.85rem;
+  border: 0;
+  border-left: 3px solid var(--s);
+  font-size: 1.35rem;
+  line-height: 1.35;
+  color: var(--ink);
+  scroll-margin-top: 80px;
+}
+
+.rd-article .markdown-body h3 {
+  margin: 1.9rem 0 0.6rem;
+  font-size: 1.1rem;
+  color: var(--ink);
+  scroll-margin-top: 80px;
+}
+
+.rd-article .markdown-body a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--s) 55%, transparent);
+  text-underline-offset: 3px;
+}
+
+.rd-article .markdown-body a:hover { color: var(--s); }
+
+.rd-article .markdown-body blockquote {
+  margin: 1.2rem 0;
+  padding: 0.75rem 1.1rem;
+  border-left: 3px solid var(--accent-gold);
+  border-radius: 0 10px 10px 0;
+  background: rgba(180, 83, 9, 0.06);
+  color: var(--text-primary);
+}
+
+.rd-article .markdown-body blockquote > :last-child { margin-bottom: 0; }
+
+.rd-article .markdown-body img { border-radius: 10px; }
+
+/* ---------- Code cells: the only cards on the page ---------- */
+
+.rd-article .nb-cell-code {
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.rd-article .nb-code-header {
+  padding: 0.38rem 0.5rem 0.38rem 0.95rem;
+  background: transparent;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.rd-article .nb-run-btn,
+.rd-article .nb-edit-btn,
+.rd-article .nb-copy-btn {
+  padding: 0.18rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.rd-article .nb-edit-btn:hover,
+.rd-article .nb-copy-btn:hover {
+  border-color: var(--ink);
+  background: var(--bg-surface);
+  color: var(--ink);
+}
+
+.rd-article .nb-run-btn {
+  border-color: color-mix(in srgb, var(--accent-teal) 50%, var(--border-color));
+  color: var(--accent-teal);
+  font-weight: 600;
+}
+
+.rd-article .nb-run-btn:hover:not(:disabled) {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal);
+  color: var(--bg-surface);
+}
+
+.rd-article .highlight pre,
+.rd-article .nb-cell-code pre {
+  padding: 1rem 1.15rem;
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.rd-article .nb-outputs {
+  padding: 0.8rem 1.1rem 0.9rem;
+  border-top: 1px dashed var(--border-color);
+  background: var(--bg-page);
+}
+
+.rd-article .nb-output-label {
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rd-article .nb-output-stream,
+.rd-article .nb-output-text {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.rd-article .nb-output-error { border-radius: 8px; }
+
+/* pandas DataFrame HTML output */
+.rd-article .nb-output-html table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-article .nb-output-html th,
+.rd-article .nb-output-html td {
+  padding: 0.3rem 0.65rem;
+  border-bottom: 1px solid var(--border-color);
+  text-align: right;
+}
+
+.rd-article .nb-output-html thead th {
+  border-bottom: 1.5px solid var(--border-strong);
+  color: var(--ink);
+}
+
+.rd-article .nb-output-html tbody tr:hover { background: var(--bg-subtle); }
+
+/* ---------- End-of-page card ---------- */
+
+.rd-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-top: 3.2rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  background: radial-gradient(120% 140% at 0% 0%,
+    color-mix(in srgb, var(--s) 9%, var(--bg-surface)), var(--bg-surface) 65%);
+}
+
+.rd-end .sec-kicker { margin-bottom: 0.3rem; }
+
+.rd-end-text {
+  max-width: 30rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.rd-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.rd-main .pager { margin-top: 2rem; }
+
+/* ---------- Solution gate ---------- */
+
+.solution-gate {
+  margin-top: 0.6rem;
+  padding: clamp(2rem, 1.5rem + 2vw, 3.2rem) 1.5rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  background: radial-gradient(90% 120% at 50% 0%,
+    color-mix(in srgb, var(--s) 9%, var(--bg-surface)), var(--bg-surface) 70%);
+  text-align: center;
+}
+
+.solution-gate-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--s);
+  color: var(--s);
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.solution-gate strong {
+  display: block;
+  margin: 0.9rem 0 0.4rem;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.solution-gate p {
+  max-width: 34rem;
+  margin: 0 auto 1.4rem;
+  font-size: 0.92rem;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.solution-gate .hint-inline { margin: 1.1rem auto 0; font-size: 0.76rem; }
+
+/* ---------- Dark theme ---------- */
+
+[data-theme="dark"] .rh-step.is-ex { background: rgba(226, 176, 100, 0.25); }
+[data-theme="dark"] .rd-article .markdown-body blockquote { background: rgba(226, 176, 100, 0.08); }
+
+/* ---------- Responsive ---------- */
+
+/* components.css hides .toc below 1150px. */
+@media (max-width: 1150px) {
+  .rd-layout.has-toc { grid-template-columns: 210px minmax(0, 1fr); }
+}
+
+/* Below this the header step bar is the lesson navigation. */
+@media (max-width: 960px) {
+  .rd-layout,
+  .rd-layout.has-toc { grid-template-columns: 1fr; }
+  .rd-rail { display: none; }
+  .rh-inner { grid-template-columns: 1fr; align-items: start; }
+  .rh-module { max-width: 26rem; }
+}
+
+@media (max-width: 640px) {
+  .rd-article .highlight pre,
+  .rd-article .nb-cell-code pre { font-size: 0.78rem; }
+  .rd-end { padding: 1.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rh-tile,
+  .rh-step { transition: none; }
+}

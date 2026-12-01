@@ -43,6 +43,9 @@ def check_dependencies() -> None:
 # and collect_modules() prunes whatever is no longer referenced.
 GENERATED = (
     "index.html",
+    "syllabus.html",
+    "guide.html",
+    "slides.html",
     "exercises.html",
     "robots.txt",
     "sitemap.xml",
@@ -82,6 +85,14 @@ def build(clean: bool = False, base_url: str = "") -> None:
             ".ruff_cache", "__pycache__", ".DS_Store", "*.map", "*.py"
         ),
     )
+
+    # 拷贝课程绘图样式模块供浏览器端 Pyodide 挂载，避免 import ai4m_style 报 ModuleNotFoundError
+    py_assets_dir = dist_dir / "assets" / "py"
+    py_assets_dir.mkdir(parents=True, exist_ok=True)
+    for fname in ("ai4m_style.py", "ai4m.mplstyle"):
+        src_file = config.COURSE_DIR / fname
+        if src_file.exists():
+            shutil.copy2(src_file, py_assets_dir / fname)
 
     modules = collect.collect_modules(dist_dir)
     pages.write_site(modules, dist_dir)

@@ -1,12 +1,12 @@
-# 05 — 特征工程、SHAP 与 3D 分子（Feature Engineering & Molecular Informatics）
+# 05 — 化学信息学、特征工程与可解释 AI（Feature Engineering & Molecular Informatics）
 
-前四讲里，我们一直在往模型里“加东西”：加描述符、加指纹、加交叉验证、加不确定性。本讲反过来做两件事——**减法**与**解释**。
+在前四讲（`01`–`04`）完成 Python 科学计算与经典表格机器学习的基础上，**第五讲是整门课程的分子信息学（Cheminformatics）、物理特征工程与可解释人工智能（XAI）中枢**（深度对齐林雪平大学 LiU 2026 Lecture 09 & Lecture 10）。
 
-一方面，真实课题里随手就能算出几百上千个描述符，但其中绝大多数彼此高度共线（`MolWt`、`HeavyAtomCount`、`MolMR`、`LabuteASA` 本质上都在说“分子有多大”），冗余特征会稀释重要性、拖慢训练、在小样本上制造过拟合。我们要学会**把 29 维压到 10 维而精度不掉**。
-
-另一方面，导师和审稿人真正追问的从来不是 $R^2$ 的第三位小数，而是“**对我合成的这一个分子，模型凭什么这么判**”。本讲用合作博弈论的 **Shapley 值**，把单个分子的预测值严格拆解成各描述符的推拉贡献。
-
-最后，本讲还要兑现一个从第一讲就埋下的伏笔：Yalkowsky 通用溶解度方程里的**熔点项 $-0.01(T_m - 25)$**。熔点来自三维晶体堆积，任何 2D 描述符都算不出来——我们用 RDKit 把分子“站起来”变成三维构象系综，再用 PubChem API 把真实的实验熔点抓回来，亲手补上这块缺失的拼图。
+本讲回答从真实化学分子通往可靠科学发现的四个核心问题：
+1. **怎样把烧瓶里的分子无歧义地变成计算机能读懂的数字？**——从化学标识符层级（俗名 $\to$ 分子式同分异构歧义 $\to$ IUPAC $\to$ **InChI / InChIKey** 跨库主键 $\to$ **Canonical SMILES** $\to$ **SMARTS**），到 RDKit 分子图清洗（剥离 `AqSolDB` 中 **1,044 条多组分盐**），再到物理化学描述符、`MACCS` 字典指纹与 `Morgan / ECFP` 环形哈希指纹（修复二值指纹在并苯/齐聚物上的 `Tanimoto = 1.0` 盲区！）；
+2. **怎样用物理直觉造特征、在无泄漏流水线里删冗余？**——用自定义 `TransformerMixin` 构造无量纲强度比值（极性表面占比、芳香原子占比、氢键密度与环密度），在严格的 `Pipeline` 内对比准常量过滤、Pearson 共线性剪枝、捕捉非单调火山曲线的 **互信息（Mutual Information）**、`LassoCV` 与 `RFE`（**34 维 $\to$ 10 维精度零损失**）；
+3. **模型凭什么判这一个具体分子难溶或有毒？**——从合作博弈论四条公理出发，手写 16 个子集模型的**精确 Shapley 值**，再用 `shap.TreeExplainer` 给出全局蜂群图与单分子瀑布图，揭示共线性下 MDI、置换重要性与 SHAP 的本质分野；
+4. **怎样跨入三维空间、遵守物理对称性并补齐固态晶格拼图？**——从 ETKDGv3 + Boltzmann 构象系综与 PMI 形状三角，进一步推导**为什么直接喂 $(x,y,z)$ 坐标必然失败**，亲手实现严格满足平移/旋转/置换不变性的 **库仑矩阵（Coulomb Matrix）** 与 **原子中心对称函数（ACSF 径向 $G^2$ / 角向 $G^4$）及 SOAP 直观**（直通第 06 讲晶体与第 10 讲机器学习势函数！），最后用 PubChem API 抓回真实实验熔点 $T_m$，将 Yalkowsky 溶解度方程预测误差压低 **~31%**。
 
 ---
 
@@ -14,54 +14,26 @@
 
 | 序号 | Notebook | 核心内容 | 建议课时 |
 |---|---|---|---|
-| **05a** | `05a_feature_selection_and_shap.ipynb` | **特征选择与模型可解释性**：过滤法（方差 / 准常量判据、Pearson 共线性贪心剪枝）、包裹法（RFE / RFECV）、三条路线五折交叉验证横评（29 → 10 维精度不变）、**选择性数据泄漏**与 `Pipeline` 防坑、Shapley 值四条公理、用 16 个重训模型**手写精确 Shapley 值**验证有效性公理、`shap.TreeExplainer` 蜂群图全局归因与瀑布图单分子归因、SHAP vs MDI vs 置换重要性在共线特征下的三种表现 | 70–85 min |
-| **05b** | `05b_conformers_and_pubchem.ipynb` | **三维构象、3D 描述符与 PubChem 实战**：ETKDG 距离几何嵌入与 MMFF94 力场优化、构象系综与 Boltzmann 加权、RMSD 去重、PMI 形状三角（NPR1 / NPR2）与 `Asphericity` / `PBF`、2D vs 3D vs 2D+3D 的收益对照实验、PUG-REST 批量抓取与限速礼仪、PUG-View 实验熔点的自由文本解析、规范化 SMILES 跨库对齐、**Yalkowsky 熔点伏笔兑现**（RMSE 下降约 31%，拟合系数对照 1980 年代理论值） | 70–85 min |
-| **05c** | `05c_exercises.ipynb` | **第五讲基础与综合实战习题（10 题）**：涵盖准常量判据、共线特征对筛查、RFE 降维、选择性泄漏验证、两特征精确 Shapley 手算、ETKDG + MMFF 构象生成、NPR / PBF 形状判别、PubChem 批量抓取验证 GSE，以及 **`ApisTox`（2024 农药蜜蜂毒性库）三种分子表征横评、时间外推（Temporal Split）与 SHAP 毒理归因** | 50–65 min |
-| **参考答案** | `solutions/05_feature_solutions.ipynb`<br>`solutions/05_exercises_solutions.ipynb` | 分别汇总 `05a`–`05b` 随堂练习（6 道）与 `05c` 全部 10 道习题的完整可运行代码、图表与解析 | 课后自查 |
-
----
-
-## 与前四讲的前后呼应
-
-| 前序模块埋下的伏笔 | 本讲在何处兑现与深化 |
-|---|---|
-| `02c`：置换重要性显示打乱 `MolWt` 时模型纹丝不动，因为 `HeavyAtomCount` 在旁边“打掩护” | **`05a` 第 4 & 11 节**：相关矩阵给出 $\lvert r(\text{MolWt}, \text{HeavyAtomCount})\rvert \approx 0.94$ 的直接证据；并排对比 MDI、置换重要性与 SHAP 三种度量在共线特征下的不同表现——置换重要性把 `HeavyAtomCount` 压到接近 0，而 SHAP 仍按模型实际使用情况给它分摊贡献 |
-| `02c`：MDI 与置换重要性都只给出一个全局数字，无法解释“为什么模型判**这一个**分子难溶” | **`05a` 第 8–10 节**：从 Shapley 四公理出发，用瀑布图把单个分子的预测值拆成 $\mathbb{E}[\hat{y}] + \sum_i \phi_i$，给出可直接写进论文讨论部分的归因句 |
-| `02c`：Yalkowsky 方程的熔点项 $T_m$ 不在 10 个 2D 描述符里，导致“砖头粉”型高对称分子被系统性漏报 | **`05b` 第 6–7 节**：用 PubChem PUG-View 抓回 79 个分子的实验熔点，加入后 GSE 的 RMSE 从 1.54 降到 1.06（改善约 31%）；最小二乘拟合出的系数与 Yalkowsky 的 $-1$、$-0.01$ 在方向与量级上一致 |
-| `02b` / `03a`：高维特征需要降维，但 PCA 会让主成分失去化学意义 | **`05a` 第 3–6 节**：特征**选择**（保留原始描述符，可解释）与特征**提取**（PCA，不可解释）的分工；29 → 10 维后每一列仍能向实验同行逐条讲清楚 |
-| `03b` / `04a`：Tanimoto 相似度与分子指纹都建立在 2D 拓扑之上 | **`05b` 第 1–3 节**：ETKDG + MMFF 生成三维构象系综，PMI 形状三角把“棒状 / 盘状 / 球状”量化；并苯类聚在盘状顶点（`PBF` 接近 0），这正是其 herringbone 堆积与高迁移率的几何根源 |
-| `07a`（后续）：梯度下降拟合 $\log S$–$\log P$ 得到的斜率约 $-0.41$，远比 Yalkowsky 的 $-1$ 平缓 | **`05b` 第 7.1 节**：原因是全量数据上高熔点分子的晶格效应被吸收进了残差；一旦把 $T_m$ 显式放进模型，$\log P$ 的系数立刻朝理论值靠拢 |
+| **05a** | `05a_molecular_representations_and_rdkit.ipynb` | **化学标识符、RDKit 分子图与分子指纹**：标识符层级与 `InChIKey` / `Canonical SMILES` 跨库去重、`SMARTS` 子结构高亮检索、`AqSolDB` 清洗（拦截非法 SMILES 与 1,044 条多组分盐）、0D–2D 描述符 vs. `MACCSkeys`（166 bits）vs. `Morgan / ECFP`（位碰撞可视化、二值 vs. 计数指纹修复并四苯/并五苯 `Tanimoto=1.0` 盲区）、**XGBoost 四套表征大考**、**Bemis–Murcko 骨架划分（Scaffold Split）** 与 **Taylor–Butina 指纹聚类** | 75–90 min |
+| **05b** | `05b_feature_engineering_and_shap.ipynb` | **领域特征构造、无泄漏筛选与 SHAP 归因**：强度比值特征构造（`PolarSurfaceFrac`、`AromaticAtomFrac`、`HBondRatio`、`RingDensity`）及预测增益检验、无泄漏 `Pipeline` 特征选择三部曲（准常量筛查、Pearson 共线性剪枝、捕捉倒 U 型窗口的 **`mutual_info_regression` 互信息**、`LassoCV` 与 `RFE/RFECV` 34 $\to$ 10 维）、小样本高维选择性泄漏警示、Shapley 四公理与 **16 模型手写精确 Shapley 值**、`TreeExplainer` 蜂群图/并苯瀑布图、强共线性下 MDI vs. 置换重要性 vs. SHAP 正面对比 | 75–90 min |
+| **05c** | `05c_3d_conformers_geometry_and_databases.ipynb` | **三维构象、几何不变性表征与分子数据库**：ETKDGv3 + MMFF94 构象系综、Boltzmann 加权与 RMSD 去重、PMI 形状三角（`NPR1/NPR2`、`Asphericity`、`PBF`）、**三维笛卡尔坐标失效证明**、**距离矩阵与库仑矩阵（$C_{ij}$ 特征值谱/行范数排序区分异构体与构象）**、**ACSF（径向 $G^2$ 与角向 $G^4$ 分辨 $sp/sp^2/sp^3$）与 SOAP 局部环境直观**、分子数据生态全景（PubChem / QM9 / ZINC / ChEMBL / MoleculeNet）、PubChem PUG-REST & PUG-View（含离线自动回退）兑现 **Yalkowsky 熔点 $T_m$ 伏笔（RMSE 降低 ~31%）** | 75–90 min |
+| **05d** | `05d_exercises.ipynb` | **第五讲综合巩固与实战习题（10 题）**：覆盖 `InChIKey` 去重、`MACCS` vs. `Count Morgan`、`Murcko Scaffold Split`、物理比值 + 互信息筛选、无泄漏 `Pipeline RFE`、两特征精确 Shapley 手算、ETKDG + NPR/PBF、**库仑矩阵旋转/平移/置换不变性验证**，以及 **`ApisTox`（2024 蜜蜂急性毒性库）时间外推（Temporal Split）与 SHAP 毒理归因** | 60–75 min |
+| **参考答案** | `solutions/05_feature_solutions.ipynb`<br>`solutions/05_exercises_solutions.ipynb` | 分别汇总 `05a`–`05c` 正文内嵌随堂练习（9 道）与 `05d` 综合习题（10 道）的完整已运行输出、图表与物理解析 | 课后自查 |
 
 ---
 
 ## 数据集说明
 
-- `data/solubility.csv`：AqSolDB 水溶解度数据集（9,482 个有机分子，自带 17 个 RDKit 描述符列），用于 `05a` 全程的特征选择与 SHAP 分析、`05b` 第 4 节的 3D 描述符收益对照实验，以及 `05c` 第一部分习题；
-- `data/melting_points.csv`：**本讲新增**。79 个常见有机分子（并苯、杂环、酚类、羧酸、农药、甾体激素等）的实验熔点数据集，共 7 列：
-
-  | 列名 | 含义 |
-  |---|---|
-  | `name` | 查询用的通用名 |
-  | `cid` | PubChem 化合物编号 |
-  | `aqsoldb_name` | 该分子在 AqSolDB 中的名称（常与 `name` 不同，因此不能按名字对齐） |
-  | `SMILES` | RDKit 规范化 SMILES（跨库对齐的依据） |
-  | `Tm_C` | 实验熔点 / °C，由 PubChem PUG-View 的 `Melting Point` 注释解析并取多来源中位数 |
-  | `logS` | AqSolDB 实测水溶解度 |
-  | `MolLogP` | RDKit 计算的 $\log P$ |
-
-  该文件正是用 `05b` 第 6 节的 `fetch_melting_point()` 代码批量抓取、再按规范化 SMILES 与 AqSolDB 对齐生成的，**随课程打包以保证在没有网络的课堂上也能完整复现第 7 节的分析**。
-- `data/apistox.csv`：**本讲综合实战新增**（源自 Adamczyk et al., *Sci. Data* **11**, 1094, 2024 及 LiU 2026 新版案例）。收录 1,035 个真实农用化学品（除草剂、杀菌剂、杀虫剂）的 `SMILES`、报道年份 `year` 及蜜蜂急性毒性二分类标签 `label`（1 = 高毒，0 = 无毒），用于 `05c` 第三部分习题（分子表征对比、按年份时间外推检验与 SHAP 毒理归因）。
+- `data/solubility.csv`：AqSolDB 水溶解度基准数据集（9,482 条原始记录；经 `05a` 清洗后分离出 8,436 条单组分有机分子与 1,044 条多组分离子盐/水合物）；
+- `data/melting_points.csv`：79 个代表性有机分子（并苯、杂环、酚类、羧酸、农药、甾体激素）的 PubChem PUG-View 实验熔点 `Tm_C` 与 AqSolDB `logS` 跨库规范化对齐表（确保无外网环境下 `05c` 完整可跑）；
+- `data/apistox.csv`：农用化学品蜜蜂急性毒性数据集（Adamczyk et al., *Sci. Data* **11**, 1094, 2024；1,035 个除草剂/杀菌剂/杀虫剂分子，含首次报道年份 `year` 与二分类毒性标签 `label`）。
 
 ---
 
 ## 依赖说明
 
-除课程 `requirements.txt` 中的基础依赖外，本讲额外需要 **`shap`**（用于 `05a` 第 9–11 节）：
+本讲全部代码与参考答案在离线环境下均可零报错完整跑通（无需任何 API Key）：
 
 ```bash
-pip install shap
+pip install rdkit xgboost shap scikit-learn pandas matplotlib requests
 ```
-
-`05a` 中的导入格已内置 `try / except ImportError` 自动安装回退，在 Colab 上无需手动处理。
-
-`05b` 第 5–6 节会访问 PubChem 的公开 API（无需注册、无需 API Key）。若课堂网络不通，相关代码格会打印提示并跳过，后续分析自动改用本地的 `data/melting_points.csv`，**不影响整节课的完整性**。

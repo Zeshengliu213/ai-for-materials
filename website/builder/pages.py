@@ -6,7 +6,7 @@ each template needs.
 
 import json
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from markupsafe import Markup
 
@@ -28,10 +28,24 @@ def _page_title(*parts: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _stage_maps(modules: List[Module]) -> Tuple[Dict[str, int], Dict[str, str]]:
+    """(module number -> stage index, module number -> stage title)."""
+    roadmap = _roadmap(modules)
+    titles = {m.num: str(stage["title"]) for stage in roadmap for m in stage["members"]}
+    return _stage_of(roadmap), titles
+
+
 def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: Path) -> None:
     prefix = "../../"
+    stage_of, stage_titles = _stage_maps(modules)
     for module in modules:
         file_prefix = "%sfiles/%s/" % (prefix, module.slug)
+        # Shared by the lecture/exercise reader and the solution reader.
+        reader_context = {
+            "stage_of": stage_of,
+            "stage_title": stage_titles.get(module.num, ""),
+            "elements": config.MODULE_ELEMENTS,
+        }
 
         for nb in module.notebooks:
             href = "notebooks/%s/%s.html" % (module.slug, nb.stem)
@@ -56,6 +70,7 @@ def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: 
                     current_nb=nb.stem,
                     previous=previous,
                     following=following,
+                    **reader_context,
                 ),
             )
 
@@ -77,6 +92,7 @@ def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: 
                     headings=headings,
                     with_toc=True,
                     current_slug=module.slug,
+                    **reader_context,
                 ),
             )
 
@@ -88,6 +104,7 @@ def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: 
 
 def write_module_pages(modules: List[Module], order: List[PageRef], dist_dir: Path) -> None:
     prefix = "../"
+    stage_of, stage_titles = _stage_maps(modules)
     for module in modules:
         href = "modules/%s.html" % module.slug
         previous, following = collect.find_neighbours(order, href)
@@ -112,6 +129,9 @@ def write_module_pages(modules: List[Module], order: List[PageRef], dist_dir: Pa
                 current_slug=module.slug,
                 previous=previous,
                 following=following,
+                stage_of=stage_of,
+                stage_title=stage_titles.get(module.num, ""),
+                elements=config.MODULE_ELEMENTS,
             ),
         )
 
@@ -157,6 +177,7 @@ def write_exercises_page(modules: List[Module], dist_dir: Path) -> None:
         groups.append({"module": module, "rows": rows, "planned": False})
 
     total = sum(len(group["rows"]) for group in groups)
+    stage_of, _ = _stage_maps(modules)
     _write(
         dist_dir / "exercises.html",
         templating.render(
@@ -172,6 +193,8 @@ def write_exercises_page(modules: List[Module], dist_dir: Path) -> None:
                 row["href"] for group in groups for row in group["rows"]
             ),
             canonical=config.page_url("exercises.html"),
+            stage_of=stage_of,
+            elements=config.MODULE_ELEMENTS,
         ),
     )
 
@@ -231,28 +254,66 @@ def _roadmap(modules: List[Module]) -> List[Dict[str, object]]:
     return stages
 
 
-def write_index_page(modules: List[Module], dist_dir: Path) -> None:
-    _write(
-        dist_dir / "index.html",
-        templating.render(
-            "index.html",
-            p="",
-            active="home",
-            page_title=_page_title(config.SITE_TITLE, "材料人工智能实战课程"),
-            modules=modules,
-            part1=[m for m in modules if m.semester == "part1"],
-            part2=[m for m in modules if m.semester == "part2"],
-            total_notebooks=sum(len(m.notebooks) for m in modules),
-            total_exercises=sum(len(m.exercises) for m in modules),
-            all_progress_keys=",".join(_progress_keys(modules)),
-            slide_modules=[m for m in modules if m.slides],
-            roadmap=_roadmap(modules),
-            canonical=config.page_url("index.html"),
-            first_href="modules/%s.html" % modules[0].slug if modules else "#syllabus",
-            colab_text=_colab_intro(),
-            course_jsonld=Markup(_course_jsonld(modules)),
-        ),
-    )
+def _stage_of(roadmap: List[Dict[str, object]]) -> Dict[str, int]:
+    """Module number -> roadmap stage index: the stage colour (.pt-sN) everywhere."""
+    return {m.num: stage["index"] for stage in roadmap for m in stage["members"]}
+
+
+# The top-level "portal" pages: an overview home page plus one page per
+# topic. (filename, active nav key, title, description)
+PORTAL_PAGES = (
+    ("index.html", "home", "材料人工智能实战课程", config.SITE_DESCRIPTION),
+    ("syllabus.html", "syllabus", "课程大纲",
+     "十个课程模块的完整大纲：每个模块的互动 Notebook 课件、课后习题、数据集与学习进度。"),
+    ("guide.html", "guide", "学习指南",
+     "如何学习本课程：Notebook 互动标记、“先预测、再运行、后修改”的学习节奏，以及 Colab 与本地环境配置。"),
+    ("slides.html", "slides", "讲课幻灯片",
+     "全部模块的讲课幻灯片，浏览器中直接打开，方向键翻页。"),
+)
+
+
+def _portal_context(modules: List[Module]) -> Dict[str, object]:
+    """Context shared by every portal page (each template uses what it needs)."""
+    roadmap = _roadmap(modules)
+    return {
+        "p": "",
+        "modules": modules,
+        "part1": [m for m in modules if m.semester == "part1"],
+        "part2": [m for m in modules if m.semester == "part2"],
+        "total_notebooks": sum(len(m.notebooks) for m in modules),
+        "total_lectures": sum(len(m.lectures) for m in modules),
+        "total_exercises": sum(len(m.exercises) for m in modules),
+        "total_slides": sum(len(m.slides) for m in modules),
+        "all_progress_keys": ",".join(_progress_keys(modules)),
+        "slide_modules": [m for m in modules if m.slides],
+        "roadmap": roadmap,
+        "stage_of": _stage_of(roadmap),
+        "elements": config.MODULE_ELEMENTS,
+        "first_href": "modules/%s.html" % modules[0].slug if modules else "syllabus.html",
+        "colab_text": _colab_intro(),
+        "course_jsonld": Markup(_course_jsonld(modules)),
+    }
+
+
+def write_portal_pages(modules: List[Module], dist_dir: Path) -> None:
+    context = _portal_context(modules)
+    for filename, active, title, description in PORTAL_PAGES:
+        page_title = (
+            _page_title(config.SITE_TITLE, title)
+            if active == "home"
+            else _page_title(title, config.SITE_TITLE)
+        )
+        _write(
+            dist_dir / filename,
+            templating.render(
+                filename,
+                active=active,
+                page_title=page_title,
+                description=description,
+                canonical=config.page_url(filename),
+                **context,
+            ),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -313,7 +374,7 @@ def write_sitemap(modules: List[Module], dist_dir: Path) -> None:
         _write(dist_dir / "robots.txt", "User-agent: *\nAllow: /\n")
         return
     base = config.SITE_BASE_URL.rstrip("/")
-    hrefs = ["index.html", "exercises.html"]
+    hrefs = [page[0] for page in PORTAL_PAGES] + ["exercises.html"]
     hrefs += [ref.href for ref in collect.reading_order(modules)]
     hrefs += [
         "solutions/%s/%s.html" % (module.slug, sol.stem)
@@ -332,7 +393,7 @@ def write_sitemap(modules: List[Module], dist_dir: Path) -> None:
 def write_site(modules: List[Module], dist_dir: Path) -> None:
     _write(dist_dir / "assets" / "pygments.css", rendering.pygments_css())
     order = collect.reading_order(modules)
-    write_index_page(modules, dist_dir)
+    write_portal_pages(modules, dist_dir)
     write_module_pages(modules, order, dist_dir)
     write_exercises_page(modules, dist_dir)
     write_notebook_pages(modules, order, dist_dir)

@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 # website/ 是课程仓库的子目录，仓库根目录本身就是课程内容所在。
@@ -22,7 +22,9 @@ SITE_DESCRIPTION = (
 # Leave as "" to skip those tags; override per build with
 #     python website/build.py --base-url https://example.github.io/ai-for-materials
 # or by setting the AI4M_BASE_URL environment variable.
-SITE_BASE_URL = os.environ.get("AI4M_BASE_URL", "").strip()
+SITE_BASE_URL = os.environ.get(
+    "AI4M_BASE_URL", "https://zeshengliu213.github.io/ai-for-materials"
+).strip()
 
 
 def set_base_url(url: str) -> None:
@@ -52,93 +54,93 @@ STATUS_ORDER = {"done": 0, "partial": 1, "todo": 2}
 
 MODULE_META: Dict[str, Dict[str, object]] = {
     "01": {
-        "zh_title": "Python 与化学/材料数据基础",
-        "en_title": "Basics: Python, Pandas, Plotting & RDKit",
+        "zh_title": "课程导论、Python 与科学计算基础",
+        "en_title": "Introduction, Python & Scientific Computing",
         "semester": "part1",
         "status": "done",
         "status_label": "已完成",
-        "summary": "Python 速成、Pandas 数据清洗、科研绘图与 RDKit 分子表示（AqSolDB 有机半导体主线）。",
+        "summary": "材料 AI 全景与物理定律边界、Python 核心语法基础、NumPy/Pandas 数据清洗、科研可视化与 SciPy 曲线拟合/谱图寻峰。",
         "outline": [],
     },
     "02": {
-        "zh_title": "监督学习与模型评估防坑",
-        "en_title": "Supervised Learning & Validation",
+        "zh_title": "监督学习：回归、分类与验证防坑",
+        "en_title": "Supervised Learning & Rigorous Validation",
         "semester": "part1",
         "status": "done",
         "status_label": "已完成",
-        "summary": "材料机器学习导论、线性模型与正则化、kNN 与 SVM、决策树与集成（RF/XGBoost）、感知机与逻辑回归分类、交叉验证与适用域。",
+        "summary": "线性模型与正则化、二分类与 Softmax 多分类、kNN 与 SVM 核技巧、决策树与集成（RF/XGBoost）、异构表格防泄漏流水线与适用域。",
         "outline": [],
     },
     "03": {
-        "zh_title": "无监督学习：化学空间与发现",
+        "zh_title": "无监督学习：高维降维、聚类与发现",
         "en_title": "Unsupervised Learning & Discovery",
         "semester": "part1",
         "status": "done",
         "status_label": "已完成",
-        "summary": "手算 PCA/载荷与 t-SNE 降维、手写 K-means/DBSCAN/凝聚层次聚类/Butina 聚类与 Science 钯二聚体催化剂发现。",
+        "summary": "维数灾难、手算 PCA/SVD 与流形降维（t-SNE/Isomap）、K-means/DBSCAN/层次聚类/GMM、半监督标签传播与 Science 钯二聚体催化剂发现。",
         "outline": [],
     },
     "04": {
-        "zh_title": "贝叶斯优化与主动实验设计",
-        "en_title": "Bayesian Optimization",
+        "zh_title": "贝叶斯学习与自驱动实验设计",
+        "en_title": "Bayesian Learning & Self-Driving Labs",
         "semester": "part1",
         "status": "done",
         "status_label": "已完成",
-        "summary": "高斯过程回归（GPR）、Tanimoto 分子核、EI/UCB 采集函数与 Science 钯催化偶联反应主动实验设计。",
+        "summary": "贝叶斯定理与朴素贝叶斯、高斯过程回归（GPR）与不确定性、PI/EI/UCB 采集函数、多目标帕累托寻优与自驱动实验室闭环。",
         "outline": [],
     },
     "05": {
-        "zh_title": "特征工程、SHAP 与 3D 分子",
-        "en_title": "Feature Engineering & Molecular Informatics",
+        "zh_title": "分子信息学、特征工程与可解释 AI",
+        "en_title": "Molecular Informatics, Feature Engineering & XAI",
         "semester": "part1",
         "status": "done",
         "status_label": "已完成",
-        "summary": "特征选择与 SHAP 归因分析、3D 分子构象生成与 PubChem API 实战（补全 Yalkowsky 熔点伏笔）。",
+        "summary": "化学标识符与 RDKit 分子图、MACCS/Morgan 指纹与 Scaffold Split、物理特征构造与互信息/RFECV、SHAP 博弈归因、3D 构象与库仑矩阵/ACSF。",
         "outline": [],
     },
     "06": {
-        "zh_title": "无机与晶体材料信息学",
-        "en_title": "Materials Informatics",
+        "zh_title": "无机晶体与实验材料信息学",
+        "en_title": "Crystal & Experimental Materials Informatics",
         "semester": "part1",
         "status": "done",
         "status_label": "已完成",
-        "summary": "Pymatgen 晶体结构与点缺陷、COD/MP 数据库、模拟 XRD、热力学凸包、组成与局部径向描述符（NOMAD TCO 基准）及高通量筛选。",
+        "summary": "Pymatgen 晶体对称性与点缺陷、模拟 XRD 与热力学凸包、电化学 Pourbaix 相图与电子态密度（DOS）、SMACT 筛选及“成分+工艺历史”建模。",
         "outline": [],
     },
     "07": {
-        "zh_title": "神经网络与材料显微视觉 CNN",
-        "en_title": "Neural Networks & CNNs",
+        "zh_title": "神经网络、训练动力学与显微视觉分割",
+        "en_title": "Neural Networks, Training Dynamics & Microstructure Vision",
         "semester": "part2",
         "status": "done",
         "status_label": "已完成",
-        "summary": "PyTorch MLP、MC Dropout 不确定性与多任务双输出头网络；显微图像 CNN 与小样本迁移微调。",
+        "summary": "XOR 与多任务 MLP、手推反向传播/梯度消失/He 初始化/BatchNorm/MC Dropout、CNN 与 ResNet 残差块、小样本迁移微调及 U-Net 显微语义分割。",
         "outline": [],
     },
     "08": {
-        "zh_title": "序列模型、Transformer 与科研大模型",
-        "en_title": "Sequence Models, Transformers & Scientific LLMs",
+        "zh_title": "序列注意力、Transformer 与科研大模型",
+        "en_title": "Attention, Transformers & Scientific LLMs",
         "semester": "part2",
         "status": "done",
         "status_label": "已完成",
-        "summary": "SMILES 语言模型、SMILES 增强与 NLL 异常检测、反应预测 Transformer、材料文献结构化抽取、RAG 与科研智能体。",
+        "summary": "化学分词与 BPE、Mat2Vec 词向量代数与序列似然探针、手写多头自注意力与 GPT KV-Cache、反应预测 Transformer、文献零幻觉抽取、RAG 与科研智能体。",
         "outline": [],
     },
     "09": {
-        "zh_title": "生成模型：分子设计到电镜超分",
-        "en_title": "Generative Models",
+        "zh_title": "生成模型：从分子、微结构到三维晶体",
+        "en_title": "Generative Models: Molecules, Microstructures & 3D Crystals",
         "semester": "part2",
         "status": "done",
         "status_label": "已完成",
-        "summary": "SELFIES 分子 VAE、定向生成与代理模型欺骗防御、真实钢断口电镜超分辨率伪影审计、条件扩散模型（DDPM）与流匹配前沿。",
+        "summary": "降噪自编码器（DAE）谱学异常检测、SELFIES 分子 VAE、定向逆向设计与代理模型欺骗防御、电镜超分幻觉审计、条件扩散（DDPM）、流匹配与三维周期性晶体生成。",
         "outline": [],
     },
     "10": {
-        "zh_title": "图神经网络（GNN）与机器学习势函数",
-        "en_title": "Graph Neural Networks & MLIPs",
+        "zh_title": "图神经网络、等变几何与机器学习势函数",
+        "en_title": "Graph Neural Networks, Equivariance & MLIPs",
         "semester": "part2",
         "status": "done",
         "status_label": "已完成",
-        "summary": "手写分子 GNN 与过平滑分析、Chemprop 全课程打榜与 Halicin 发现复盘、晶体 CGCNN 与自动微分保守力 MLIP（MACE 前沿）。",
+        "summary": "手写消息传递与置换不变性、GCN/MPNN/GAT 横评与过平滑诊断、Chemprop 全课程打榜与 Halicin 复盘、晶体 CGCNN、三维等变几何直观与保守力 MLIP。",
         "outline": [],
     },
 }
@@ -153,41 +155,62 @@ MODULE_META: Dict[str, Dict[str, object]] = {
 ROADMAP_STAGES: List[Dict[str, object]] = [
     {
         "icon": "stage-1",
-        "title": "表示与数据",
-        "desc": "把分子、实验记录与文献数据变成能计算的数字",
+        "title": "科学计算与范式",
+        "desc": "厘清物理定律与数据驱动边界，把实验表格与谱图变成可计算的数组",
         "modules": ["01"],
     },
     {
         "icon": "stage-2",
-        "title": "经典机器学习与防坑",
-        "desc": "材料 AI 全景总论、回归分类、交叉验证、Scaffold Split 与化学空间探索",
+        "title": "经典机器学习与探索",
+        "desc": "回归与多分类、集成模型、防泄漏流水线，以及降维、聚类与半监督扩充",
         "modules": ["02", "03"],
     },
     {
         "icon": "stage-3",
-        "title": "贝叶斯主动实验",
-        "desc": "高斯过程 + 采集函数：用更少的实验找到更好的材料",
+        "title": "贝叶斯自驱动实验",
+        "desc": "先验后验推理、高斯过程不确定性、多目标帕累托寻优与闭环实验设计",
         "modules": ["04"],
     },
     {
         "icon": "stage-4",
-        "title": "描述符与材料信息学",
-        "desc": "SHAP 归因、3D 构象、晶体结构与高通量筛选",
+        "title": "分子与材料信息学",
+        "desc": "RDKit 指纹与骨架划分、SHAP 归因、3D 几何表征、晶体相图与工艺建模",
         "modules": ["05", "06"],
     },
     {
         "icon": "stage-5",
-        "title": "深度学习表征",
-        "desc": "神经网络、显微图像 CNN 与 SMILES 序列模型",
+        "title": "深度视觉与科学大模型",
+        "desc": "深度训练动力学、显微图像 U-Net 分割、多头注意力、文献抽取与智能体",
         "modules": ["07", "08"],
     },
     {
         "icon": "stage-6",
-        "title": "生成模型与图网络",
-        "desc": "分子生成、图神经网络与机器学习势函数",
+        "title": "生成设计与等变图网络",
+        "desc": "分子/微结构/三维晶体逆向生成、图注意力网络与保守力原子间势函数",
         "modules": ["09", "10"],
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Home-page "periodic table of the course": every module gets a two-letter
+# element-style symbol and a short label. Several double as real element
+# symbols on purpose (Cl = clustering, Cr = crystals, Ge = generative),
+# which makes the table easier to remember.
+# Modules missing here fall back to their number and Chinese title.
+# ---------------------------------------------------------------------------
+
+MODULE_ELEMENTS: Dict[str, Tuple[str, str]] = {
+    "01": ("Py", "Python 与科学计算"),
+    "02": ("Sl", "监督学习"),
+    "03": ("Cl", "降维与聚类"),
+    "04": ("Bo", "贝叶斯寻优"),
+    "05": ("Ml", "分子与可解释"),
+    "06": ("Cr", "晶体与工艺"),
+    "07": ("Cn", "深度视觉分割"),
+    "08": ("Tf", "大模型与智能体"),
+    "09": ("Ge", "逆向生成设计"),
+    "10": ("Gn", "图网络与势函数"),
+}
 
 DEFAULT_META: Dict[str, object] = {
     "zh_title": "",

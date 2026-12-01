@@ -1,17 +1,18 @@
-# 第七讲：神经网络与材料显微视觉 CNN（Neural Networks & CNNs）
+# 第七讲：多层感知机、深层训练动力学与显微视觉语义分割（Neural Networks, CNNs & Microstructure Segmentation）
 
-本讲是课程下半学期（深度学习与前沿生成/图模型）的开篇模块。我们先使用纯 PyTorch 从单个神经元和手写梯度下降出发，搭建多层感知机（MLP）并在与第 02 讲完全一致的 AqSolDB 测试集上对比深度网络与随机森林的边界；随后进入深度学习真正发挥表征优势的领域——使用二维卷积神经网络（CNN）分析材料显微组织（SEM/金相）图像。
+本讲是课程下半场（深度学习与前沿生成/图模型）的基石模块，完整对标林雪平大学（LiU 2026）第 12–14 讲内容，全部使用纯 PyTorch 从底层原理贯通至定量材料表征。我们从感知机的几何边界与 XOR 空间折叠出发，拆解反向传播矩阵导数、深层梯度消失、权重初始化与不确定性校准，最终进入深度学习真正展现压倒性优势的材料计算机视觉——利用残差连接（ResNet）与轻量级 U-Net 完成小样本金相相貌鉴定及像素级析出相体视学语义分割。
 
 ## 课件与习题结构
 
-| Notebook | 核心内容 |
-|---|---|
-| `07a_neural_networks.ipynb` | 人工神经元与非线性激活函数（ReLU/Sigmoid/Tanh）；PyTorch 张量与 Autograd 自动求导；手写梯度下降拟合 Yalkowsky $\log S - \log P$ 关系；Python `class` 与 `nn.Module` 封装；训练/验证/测试划分与 `DataLoader`；过拟合诊断与早停、Dropout、权重衰减；MC Dropout 不确定性估计；学习率动力学与**共享底层表征的多任务双输出头网络（Multi-Task Learning 同时预测 TCO 带隙与形成能）** |
-| `07b_cnn_microstructure.ipynb` | 为什么展平 MLP 在二维显微图像上会遭遇参数爆炸与平移失配；二维离散卷积与平滑/Sobel 相界边缘提取算子；`nn.Conv2d`、`MaxPool2d` 与全局平均池化；四类典型合成金相微结构 CNN vs. MLP 分类对比；物理合规的旋转/翻转数据增强；特征图可视化、析出相面积分数回归及**极端小样本（12–80 张图）显微图像迁移学习与两阶段微调（Transfer Learning & Fine-Tuning）** |
-| `07c_exercises.ipynb` | 第七讲基础巩固习题（8 道独立小练习：张量操作、Autograd 多元求导、MLP 参数量手算、自定义 `nn.Module`、手写回归训练循环、MC Dropout 均值与标准差、二维卷积核响应与输出尺寸、轻量级微结构 CNN 搭建） |
-| `solutions/07_nn_solutions.ipynb` | `07a` 与 `07b` 全部随堂练习（`07a-1` 至 `07b-3`）的完整参考代码与解析 |
-| `solutions/07_exercises_solutions.ipynb` | `07c_exercises.ipynb` 8 道基础巩固习题的完整参考答案 |
+| Notebook | 对标模块与核心内容 |
+| :--- | :--- |
+| `07a_mlp_foundations_and_multitask.ipynb` | **MLP 基础、空间折叠与多任务表征（LiU L12）**：生物神经元与感知机局限；**XOR 线性不可分与 2 单元 ReLU 隐藏层二维空间折叠可视化**；万能逼近定理（一维 ReLU 折线铰链基合成 Morse 势能面）；PyTorch 张量、动态计算图、`zero_grad()` 累加陷阱与手写梯度下降拟合 Yalkowsky $\log S$–$\log P$；`nn.Module` 宽度 vs. 深度参数核算与 AqSolDB `80/10/10` 基准对比（测试 RMSE $\approx 1.18$）；**共享表征多任务网络（Multi-Task TCO MLP 同时预测带隙 $E_g$ 与形成能 $\Delta E_f$）** |
+| `07b_deep_training_dynamics_and_uncertainty.ipynb` | **深层网络训练动力学与不确定性校准（LiU L13）**：**15 行纯 NumPy 手推双层 MLP 前反向传播并与 PyTorch `autograd` 精确对拍（误差 $<10^{-7}$）**；`Sigmoid` / `Tanh` / `ReLU`（含神经元死亡）/ `GELU` / `SiLU` 在 8 层深网中的逐层梯度范数定量对比；朴素初始化 vs. **Xavier (Glorot)** vs. **Kaiming (He)** 逐层激活尺度演化与 `nn.BatchNorm1d`（谨记 `train()` vs. `eval()`）；病态峡谷曲面上 `SGD`、`Momentum` 与 `Adam` 的轨迹对决及 `clip_grad_norm_`；大容量网络过拟合诊断、早停/权重衰减/Dropout、**过参数化双下降（Double Descent）直觉**与 **MC Dropout 认知不确定性校准及分布外（OOD）分子预警** |
+| `07c_cnn_resnet_and_microstructure_segmentation.ipynb` | **卷积网络、残差连接与显微语义分割（LiU L14）**：全连接展平的参数灾难与平移失配；二维离散卷积、高斯/Sobel/拉普拉斯相界核、`Conv2d`/`MaxPool2d`/`AdaptiveAvgPool2d`；四类合成金相组织分类（1.4 万参数 CNN 完胜 15 万参数 MLP）、物理合规的 $D_4$ 旋转/镜像增强与特征图解剖；**残差跳跃连接（`ResBlock`: $\mathbf{y}=\mathcal{F}(\mathbf{x})+\mathbf{x}$）与极小样本（9–15 张图）两阶段迁移微调**；**轻量级 Mini U-Net 显微图像像素级语义分割**（攻克强背景照明渐变下经典 Otsu 阈值崩溃难题，自动提取体视学第二相面积分数 $A_A$ 与等效析出相半径分布 $R_{\text{eq}}$） |
+| `07d_exercises.ipynb` | **第七讲基础巩固习题（8 道自包含编程练习）**：涵盖 XOR 空间折叠、Autograd 固溶体自由能求导与梯度清零、手写反向传播对拍、Kaiming He 初始化、含 BatchNorm 的安全单样本 MC Dropout、编码器–转置卷积尺寸匹配、残差块恒等梯度高速公路及分割 **IoU / Dice** 计算 |
+| `solutions/07_nn_solutions.ipynb` | `07a`、`07b`、`07c` 全部 9 道课堂内嵌练习（`07a-1`～`07c-3`，含 U-Net 跳跃连接消融实验与拒绝预测曲线）的完整参考实现与讨论 |
+| `solutions/07_exercises_solutions.ipynb` | `07d_exercises.ipynb` 全部 8 道基础巩固习题的完整参考答案 |
 
 ## 建议学习顺序
 
-建议按 `07a` $\to$ `07b` $\to$ `07c_exercises` 的顺序阅读与运行，全部代码均针对 CPU 环境做过轻量化设计，单本 notebook 运行时间在 1–2 分钟以内。
+建议按 `07a` $\to$ `07b` $\to$ `07c` $\to$ `07d_exercises` 的顺序阅读与动手运行。全部实验均针对普通笔记本 CPU 环境做过精细计算量优化，单本主讲 Notebook 全程运行时间约 20～50 秒。

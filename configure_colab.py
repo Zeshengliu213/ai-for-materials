@@ -18,7 +18,7 @@ COURSE_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_USER = "YOUR_GITHUB_USER"
 DEFAULT_REPO = "ai-for-materials"
 
-EXTRA_PKGS = ("rdkit", "xgboost", "selfies", "chemprop", "pymatgen")
+EXTRA_PKGS = ("rdkit", "xgboost", "selfies", "chemprop", "pymatgen", "shap")
 
 
 def detect_extra_packages(nb_data: dict) -> list[str]:
@@ -116,7 +116,9 @@ def update_readme(user: str, repo: str) -> None:
 
     notebooks = sorted(
         p for p in COURSE_DIR.rglob("*.ipynb")
-        if ".ipynb_checkpoints" not in p.parts and "solutions" not in p.parts
+        if ".ipynb_checkpoints" not in p.parts
+        and "solutions" not in p.parts
+        and "website" not in p.parts
     )
 
     lines = [
@@ -149,7 +151,7 @@ def main() -> None:
 
     nbs = sorted(
         p for p in COURSE_DIR.rglob("*.ipynb")
-        if ".ipynb_checkpoints" not in p.parts
+        if ".ipynb_checkpoints" not in p.parts and "website" not in p.parts
     )
     for nb in nbs:
         update_notebook(nb, user, repo)

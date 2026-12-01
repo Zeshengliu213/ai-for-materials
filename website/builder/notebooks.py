@@ -127,7 +127,11 @@ def render_cells(nb_data: dict, file_prefix: str) -> Tuple[str, List[Dict[str, o
             cells_html.append(
                 '<div class="nb-cell nb-cell-code">'
                 '<div class="nb-code-header"><span>%s · Python</span>'
-                '<button type="button" class="nb-copy-btn">复制代码</button></div>'
+                '<div class="nb-code-actions">'
+                '<button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button>'
+                '<button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button>'
+                '<button type="button" class="nb-copy-btn">复制代码</button>'
+                '</div></div>'
                 "%s%s</div>"
                 % (
                     label,

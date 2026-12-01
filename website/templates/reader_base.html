@@ -1,0 +1,83 @@
+{#- Reading layout shared by notebook.html (lectures + exercises) and
+    solution.html: an editorial header band tied to the module's element
+    tile, then lesson rail | article | page contents. #}
+{% extends "base.html" %}
+{% block head_extra %}
+  <link rel="stylesheet" href="{{ p }}assets/catalog.css" />
+  <link rel="stylesheet" href="{{ p }}assets/reader.css" />
+{% endblock %}
+{% block body %}
+{%- set el = elements.get(module.num, (module.num, module.zh_title)) %}
+{%- set stage = stage_of.get(module.num, 0) %}
+{%- set ns = namespace(pos=0) %}
+{%- for x in module.notebooks %}{% if x.stem == current_nb %}{% set ns.pos = loop.index %}{% endif %}{% endfor %}
+
+<section class="rh pt-s{{ stage }}" aria-labelledby="page-title">
+  <div class="rh-inner">
+    <div class="rh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="{{ p }}index.html">首页</a><span aria-hidden="true">/</span>
+        <a href="{{ p }}modules/{{ module.slug }}.html">模块 {{ module.num }} · {{ module.zh_title }}</a><span aria-hidden="true">/</span>
+        {% block crumb_tail %}{% endblock %}
+      </nav>
+      <p class="sec-kicker">{% block kicker %}{% endblock %}</p>
+      <h1 id="page-title" class="rh-title">{% block title %}{% endblock %}</h1>
+      <p class="rh-meta">{% block meta %}{% endblock %}</p>
+      <div class="rh-actions">{% block actions %}{% endblock %}</div>
+    </div>
+
+    <aside class="rh-module" aria-label="所属模块">
+      <a class="rh-tile" href="{{ p }}modules/{{ module.slug }}.html" title="返回模块 {{ module.num }}：{{ module.zh_title }}">
+        <span class="rh-tile-num">{{ module.num }}</span>
+        <span class="rh-tile-sym">{{ el[0] }}</span>
+        <span class="rh-tile-name">{{ el[1] }}</span>
+      </a>
+      <div class="rh-steps-wrap">
+        <p class="rh-steps-label">
+          {%- if ns.pos %}本模块第 <strong>{{ ns.pos }}</strong> / {{ module.notebooks | length }} 份
+          {%- else %}本模块共 {{ module.notebooks | length }} 份课件{% endif %}
+        </p>
+        <ol class="rh-steps">
+          {%- for x in module.notebooks %}
+          <li>
+            <a class="rh-step{% if x.stem == current_nb %} is-current{% endif %}{% if x.is_exercise %} is-ex{% endif %}"
+               href="{{ p }}notebooks/{{ module.slug }}/{{ x.stem }}.html"
+               data-progress-mark="notebooks/{{ module.slug }}/{{ x.stem }}.html"
+               title="{{ x.title }}"
+               {% if x.stem == current_nb %}aria-current="page"{% endif %}>
+              <span class="visually-hidden">{{ x.title }}</span>
+            </a>
+          </li>
+          {%- endfor %}
+        </ol>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="rd-layout pt-s{{ stage }}{% if headings | length >= 3 %} has-toc{% endif %}">
+  <aside class="rd-rail" aria-label="本模块课件">
+    <p class="rail-label">本模块课件</p>
+    <ol class="rd-lessons">
+      {%- for x in module.notebooks %}
+      <li>
+        <a class="rd-lesson{% if x.stem == current_nb %} is-current{% endif %}{% if x.is_exercise %} is-ex{% endif %}"
+           href="{{ p }}notebooks/{{ module.slug }}/{{ x.stem }}.html"
+           data-progress-mark="notebooks/{{ module.slug }}/{{ x.stem }}.html"
+           {% if x.stem == current_nb %}aria-current="page"{% endif %}>
+          <span class="rd-lesson-idx">{{ "练" if x.is_exercise else x.stem.split('_')[0] }}</span>
+          <span class="rd-lesson-title">{{ x.title.split(' · ', 1)[-1] }}</span>
+        </a>
+      </li>
+      {%- endfor %}
+    </ol>
+    <a class="rail-link" href="{{ p }}modules/{{ module.slug }}.html"><span aria-hidden="true">←</span> 返回模块 {{ module.num }}</a>
+  </aside>
+
+  <main class="rd-main" id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% include "_toc.html" %}
+</div>
+{% endblock %}

@@ -6,6 +6,7 @@ from every module that needs them.
 """
 
 import hashlib
+import html
 import json
 import re
 import shutil
@@ -244,7 +245,16 @@ def _slide_title(index_html: Path, fallback: str) -> str:
     except OSError:
         return fallback
     match = re.search(r"<title>(.*?)</title>", text, re.DOTALL | re.IGNORECASE)
-    return match.group(1).strip() if match else fallback
+    if not match:
+        return fallback
+    # <title> text is HTML-escaped ("&amp;"); the templates autoescape again,
+    # so unescape here or the page shows a literal "&amp;". The deck titles
+    # also end with the site name, which is redundant inside the site.
+    title = html.unescape(match.group(1)).strip()
+    suffix = " — " + config.SITE_TITLE
+    if title.endswith(suffix):
+        title = title[: -len(suffix)].rstrip()
+    return title or fallback
 
 
 def _collect_slides(dist_dir: Path) -> Dict[str, List[SlideDeck]]:

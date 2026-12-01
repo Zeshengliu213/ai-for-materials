@@ -15,16 +15,16 @@
   <meta property="og:url" content="{{ site.base_url }}" />
   {%- endif %}
   {%- if site.base_url %}
-  <meta property="og:image" content="{{ site.base_url }}/assets/social-card.svg" />
-  <meta name="twitter:image" content="{{ site.base_url }}/assets/social-card.svg" />
+  <meta property="og:image" content="{{ site.base_url }}/assets/social-card.png" />
+  <meta name="twitter:image" content="{{ site.base_url }}/assets/social-card.png" />
   {%- endif %}
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="{{ favicon }}" />
   <link rel="stylesheet" href="{{ p }}assets/vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="{{ p }}assets/fonts/fonts.css" />
-  <link rel="stylesheet" href="{{ p }}assets/pygments.css" />
-  <link rel="stylesheet" href="{{ p }}assets/style.css" />
-  <link rel="stylesheet" href="{{ p }}assets/components.css" />
+  <link rel="stylesheet" href="{{ p }}assets/pygments.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="{{ p }}assets/style.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="{{ p }}assets/components.css?v={{ asset_v }}" />
   <script>
     window.AI4M_BASE = "{{ p }}";
     (function () {
@@ -36,8 +36,8 @@
     })();
   </script>
   <script defer src="{{ p }}assets/vendor/katex/katex.min.js"></script>
-  <script defer src="{{ p }}assets/search-index.js"></script>
-  <script defer src="{{ p }}assets/app.js"></script>
+  <script defer src="{{ p }}assets/search-index.js?v={{ asset_v }}"></script>
+  <script defer src="{{ p }}assets/app.js?v={{ asset_v }}"></script>
   {%- block head_extra %}{% endblock %}
   <title>{{ page_title }}</title>
 </head>
@@ -64,14 +64,16 @@
       <input id="site-search" type="search" autocomplete="off"
              placeholder="搜索全站课件与讲义（如 Scaffold Split / GNN）"
              aria-label="搜索全站课件与讲义" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
       <div id="site-search-results" class="search-results" role="listbox" hidden></div>
     </div>
     <nav class="nav-links" aria-label="主导航">
-      <a href="{{ p }}index.html"{% if active == 'home' %} class="active"{% endif %}>课程主页</a>
-      <a href="{{ p }}index.html#syllabus"{% if active == 'syllabus' %} class="active"{% endif %}>课程大纲</a>
-      <a href="{{ p }}exercises.html"{% if active == 'exercises' %} class="active"{% endif %}>习题与答案</a>
-      <a href="{{ p }}index.html#legend">学习指南</a>
-      <a href="{{ p }}index.html#setup">环境配置</a>
+      <a href="{{ p }}index.html"{% if active == 'home' %} class="active" aria-current="page"{% endif %}>首页</a>
+      <a href="{{ p }}syllabus.html"{% if active == 'syllabus' %} class="active"{% if page_title.startswith('课程大纲') %} aria-current="page"{% endif %}{% endif %}>课程大纲</a>
+      <a href="{{ p }}guide.html"{% if active == 'guide' %} class="active" aria-current="page"{% endif %}>学习指南</a>
+      <a href="{{ p }}slides.html"{% if active == 'slides' %} class="active" aria-current="page"{% endif %}>幻灯片</a>
+      <a href="{{ p }}exercises.html"{% if active == 'exercises' %} class="active" aria-current="page"{% endif %}>习题与答案</a>
+      <button type="button" id="auth-btn" class="auth-btn" aria-haspopup="dialog" title="登录或注册账号以云端保存学习进度">登录 / 注册</button>
       <button type="button" id="theme-toggle" class="theme-toggle"
               aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
         <span aria-hidden="true" class="theme-icon-light">☀</span>
@@ -85,5 +87,41 @@
   <div>AI for Materials Science · 零基础材料研究生一学期实战课程</div>
   <div class="footer-sub">融合 LiU AI for Materials Science 脉络与 EPFL CH-457 互动实战设计 · 公开课程资源</div>
 </footer>
+<div id="auth-modal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+  <div class="auth-modal-backdrop" data-auth-close></div>
+  <div class="auth-modal-card">
+    <button type="button" class="auth-modal-close" data-auth-close aria-label="关闭">×</button>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <h2 id="auth-modal-title" class="auth-modal-title">登录以云端保存进度</h2>
+    <p class="auth-modal-desc">登录后将自动合并本浏览器的学习记录，更换设备也能同步。</p>
+    <form id="auth-form" class="auth-form">
+      <label class="auth-field" id="auth-name-wrap" hidden>
+        <span>昵称（选填）</span>
+        <input type="text" id="auth-name" name="name" maxlength="40" autocomplete="nickname" placeholder="例如：张三" />
+      </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <input type="email" id="auth-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@example.com" />
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input type="password" id="auth-password" name="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" id="auth-submit" class="auth-submit">登录</button>
+    </form>
+    <div id="auth-account-panel" class="auth-account-panel" hidden>
+      <div class="auth-user-info">
+        <div class="auth-user-name" id="auth-user-name"></div>
+        <div class="auth-user-email" id="auth-user-email"></div>
+      </div>
+      <p class="auth-sync-note">已开启云端同步，每次勾选「已学完」都会自动保存。</p>
+      <button type="button" id="auth-logout" class="auth-logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
