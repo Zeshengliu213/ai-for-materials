@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01a · Introduction to ML &amp; DL for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Introduction to Machine Learning &amp; Deep Learning" data-notes="欢迎来到《AI for Materials Science》第一讲 01a！在写代码之前，我们先用最直观的图解把机器学习（ML）和深度学习（DL）的核心概念一次理顺：什么是三要素、算法和模型有什么区别、监督与无监督、回归与分类到底怎么分。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">LECTURE 01A  ·  AI FOR MATERIALS SCIENCE</div>
+        <h1 class="cover-title">Introduction to Machine Learning &amp; Deep Learning</h1>
+        <p class="cover-sub">AI vs. ML vs. DL · The Three Elements · Algorithm vs. Model · Supervised &amp; Unsupervised Paradigms</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 01a_ai_for_materials_intro.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 01a Roadmap: Zero-Barrier ML &amp; DL Foundations" data-notes="本节分四大块：第一块分清传统编程、机器学习和深度学习；第二块掌握机器学习三要素与算法/模型的区别；第三块分清监督学习（回归、分类）与无监督学习（降维、聚类）；第四块提前认识材料数据的五大专属陷阱。">
+      <h2 class="slide-title">Lecture 01a Roadmap: Zero-Barrier ML &amp; DL Foundations</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">AI, ML &amp; Deep Learning</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Traditional code vs. ML</li><li>Handcrafted descriptors</li><li>End-to-end neural nets</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Three Elements &amp; Models</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Model · Loss · Algorithm</li><li>Recipe vs. Trained Brain</li><li>When to use physics vs. AI</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Learning Paradigms</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Supervised: Reg vs. Clf</li><li>Unsupervised: DR &amp; Cluster</li><li>Semi-supervised &amp; BO</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">Materials Data Traps</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Small N &amp; lab noise</li><li>Data leakage prevention</li><li>6-step research workflow</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CORE GOAL · </span>Build crystal-clear conceptual intuition for every ML term before writing your first Python &amp; scikit-learn pipeline.</div>
+      </div>
+      <div class="slide-num">2 / 11</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · What Are AI, ML &amp; Deep Learning?" data-notes="进入第一部分：先用最直白的对比，彻底分清传统编程、经典机器学习（ML）和深度学习（DL）。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">What Are AI, ML &amp; Deep Learning?</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">From human-written physics equations to data-driven models and end-to-end neural networks</p>
+        <p class="div-desc">Preview: Traditional Programming vs. Classical ML vs. Deep Learning</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · AI / ML / DL</div><div class="div-step" >02 · Three Elements</div><div class="div-step" >03 · Learning Paradigms</div><div class="div-step" >04 · Materials Traps</div></div>
+      <div class="slide-num">3 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Traditional Programming vs. Machine Learning vs. Deep Learning" data-notes="这张图讲透三者区别：传统编程是人写死公式；经典 ML 是人先提取物理描述符（如 MolLogP），让机器学规律；深度学习则直接吃原始电镜图或分子图，连特征提取一起自动学会。表格小数据上经典 ML 往往更稳！">
+      <h2 class="slide-title">Traditional Programming vs. Machine Learning vs. Deep Learning</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="134" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#666666">1. Traditional Programming / Physics</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Human writes exact rules (e.g., PV = nRT) → computer computes output</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#666666" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="76" width="190" height="44" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="129" y="103" text-anchor="middle" font-size="12" fill="#262626">Data + Fixed Rules</text>
+<line x1="224" y1="98" x2="278" y2="98" stroke="#666666" stroke-width="1.4" marker-end="url(#aMuted)"/>
+<rect x="282" y="76" width="150" height="44" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="357" y="103" text-anchor="middle" font-size="12" fill="#262626">Computer</text>
+<line x1="432" y1="98" x2="486" y2="98" stroke="#666666" stroke-width="1.4" marker-end="url(#aMuted)"/>
+<rect x="490" y="76" width="194" height="44" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="587" y="103" text-anchor="middle" font-size="12" fill="#262626">Exact Answers</text>
+<g filter="url(#sh)"><rect x="12" y="156" width="696" height="140" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="181" text-anchor="middle" font-size="14" fill="#1F4E79">2. Classical Machine Learning (ML — Modules 02–06)</text>
+<text x="360.0" y="199" text-anchor="middle" font-size="11.5" fill="#666666">Human computes physical descriptors (MolLogP, MW) → algorithm learns mapping</text>
+<line x1="28" y1="210" x2="692" y2="210" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="226" width="154" height="48" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="111" y="255" text-anchor="middle" font-size="12" fill="#1F4E79">Raw Molecule</text>
+<line x1="188" y1="250" x2="226" y2="250" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="230" y="226" width="206" height="48" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="333" y="255" text-anchor="middle" font-size="12" fill="#262626">Handcrafted Descriptors</text>
+<line x1="436" y1="250" x2="474" y2="250" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="478" y="226" width="206" height="48" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="581" y="255" text-anchor="middle" font-size="12" fill="#1F4E79">ML Model (RF / SVR / Linear)</text>
+<g filter="url(#sh)"><rect x="12" y="310" width="696" height="144" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="335" text-anchor="middle" font-size="14" fill="#B84A39">3. Deep Learning (DL — Modules 07–10)</text>
+<text x="360.0" y="353" text-anchor="middle" font-size="11.5" fill="#666666">Multi-layer neural networks learn features + predictions end-to-end from raw data</text>
+<line x1="28" y1="364" x2="692" y2="364" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="382" width="154" height="48" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="111" y="411" text-anchor="middle" font-size="12" fill="#B84A39">SEM Image / Graph</text>
+<line x1="188" y1="406" x2="226" y2="406" stroke="#B84A39" stroke-width="1.4" marker-end="url(#aCoral)"/>
+<rect x="230" y="382" width="454" height="48" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.3"/>
+<text x="457" y="411" text-anchor="middle" font-size="12.5" fill="#B84A39">Deep Neural Network (CNN / Transformer / GNN): Feature + Prediction</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01a · Rules Written by Human vs. Learned from Data</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-cm"># 1. Traditional physics: human writes exact rule</span>
+<span class="tok-kw">def</span> ideal_gas_pressure(n, T, V):
+    <span class="tok-kw">return</span> n * <span class="tok-num">8.314</span> * T / V
+
+<span class="tok-cm"># 2. Machine Learning: learned weights from AqSolDB</span>
+<span class="tok-cm">#    w = -0.72, b = -1.24 learned by fitting data</span>
+mol_logp  = [<span class="tok-num">0.5</span>, <span class="tok-num">1.5</span>, <span class="tok-num">3.0</span>, <span class="tok-num">4.5</span>]
+true_logS = [-<span class="tok-num">1.6</span>, -<span class="tok-num">2.3</span>, -<span class="tok-num">3.4</span>, -<span class="tok-num">4.5</span>]
+<span class="tok-kw">for</span> x, y <span class="tok-kw">in</span> <span class="tok-bi">zip</span>(mol_logp, true_logS):
+    y_hat = -<span class="tok-num">0.72</span> * x - <span class="tok-num">1.24</span>
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;logP={x:.1f} | true={y:5.2f} | pred={y_hat:5.2f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>logP=0.5 | true=-1.60 | pred=-1.60
+logP=1.5 | true=-2.30 | pred=-2.32
+logP=3.0 | true=-3.40 | pred=-3.40
+logP=4.5 | true=-4.50 | pred=-4.48</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">KEY DISTINCTION · </span>Classical ML excels on tabular descriptors (N = 10²–10⁴); Deep Learning shines on raw images, spectra, texts &amp; molecular graphs.</div>
+      </div>
+      <div class="slide-num">4 / 11</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · The Three Elements &amp; Algorithm vs. Model" data-notes="进入第二部分：拆开任何机器学习的黑箱，里面永远只有三块积木——模型、策略（损失函数）、算法（优化）。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">The Three Elements &amp; Algorithm vs. Model</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Every ML method—from linear regression to LLMs—is built from Model, Loss, and Optimization</p>
+        <p class="div-desc">Preview: Disentangling the learning recipe (Algorithm) from the trained artifact (Model)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · AI / ML / DL</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Three Elements</div><div class="div-step" >03 · Learning Paradigms</div><div class="div-step" >04 · Materials Traps</div></div>
+      <div class="slide-num">5 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="ML Three Elements &amp; Algorithm vs. Model" data-notes="新手最容易混的就是“算法”和“模型”：记住一个比喻——算法是菜谱/学习方法（还没看数据），喂进数据调用 .fit() 之后，固化下来的具体权重参数（如 logS = -0.70*MolLogP - 1.32）才叫模型！">
+      <h2 class="slide-title">ML Three Elements &amp; Algorithm vs. Model</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="256" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">The Three Pillars of Every Machine Learning System</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Model (hypothesis family)  +  Loss (scorecard)  +  Algorithm (optimizer)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="82" width="198" height="162" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="133" y="106" text-anchor="middle" font-size="11" fill="#1F4E79">1 · MODEL FAMILY</text>
+<text x="133" y="128" text-anchor="middle" font-size="14" fill="#262626">Hypothesis Space</text>
+<line x1="52" y1="140" x2="214" y2="140" stroke="#CBD5E1" stroke-width="1"/>
+<text x="52" y="166" font-size="11.5" fill="#666666">• Linear line ŷ = wx + b</text>
+<text x="52" y="190" font-size="11.5" fill="#666666">• Decision tree / Forest</text>
+<text x="52" y="214" font-size="11.5" fill="#666666">• Neural network</text>
+<rect x="262" y="82" width="198" height="162" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.3"/>
+<text x="361" y="106" text-anchor="middle" font-size="11" fill="#5B84B1">2 · STRATEGY</text>
+<text x="361" y="128" text-anchor="middle" font-size="14" fill="#262626">Loss Function</text>
+<line x1="280" y1="140" x2="442" y2="140" stroke="#CBD5E1" stroke-width="1"/>
+<text x="280" y="166" font-size="11.5" fill="#666666">• Measures how wrong ŷ is</text>
+<text x="280" y="190" font-size="11.5" fill="#666666">• Regression: MSE / MAE</text>
+<text x="280" y="214" font-size="11.5" fill="#666666">• Classification: Cross-Entropy</text>
+<rect x="490" y="82" width="198" height="162" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="589" y="106" text-anchor="middle" font-size="11" fill="#B84A39">3 · ALGORITHM</text>
+<text x="589" y="128" text-anchor="middle" font-size="14" fill="#262626">Optimization</text>
+<line x1="508" y1="140" x2="670" y2="140" stroke="#CBD5E1" stroke-width="1"/>
+<text x="508" y="166" font-size="11.5" fill="#666666">• Adjusts weights (w, b)</text>
+<text x="508" y="190" font-size="11.5" fill="#666666">• Gradient Descent downhill</text>
+<text x="508" y="214" font-size="11.5" fill="#666666">• Finds minimum loss bowl</text>
+<line x1="232" y1="163" x2="258" y2="163" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<line x1="460" y1="163" x2="486" y2="163" stroke="#B84A39" stroke-width="1.4" marker-end="url(#aCoral)"/>
+<g filter="url(#sh)"><rect x="12" y="282" width="696" height="172" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="307" text-anchor="middle" font-size="14" fill="#B84A39">Algorithm vs. Model — Never Confuse Them Again!</text>
+<text x="360.0" y="325" text-anchor="middle" font-size="11.5" fill="#666666">Algorithm = Learning Recipe  |  Model = Trained Brain Frozen with Weights</text>
+<line x1="28" y1="336" x2="692" y2="336" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="352" width="186" height="76" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="127" y="382" text-anchor="middle" font-size="13" fill="#1F4E79">Algorithm (Blank)</text>
+<text x="127" y="406" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">LinearRegression()</text>
+<line x1="220" y1="390" x2="318" y2="390" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aCoral)"/>
+<text x="269" y="378" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">.fit(X, y)</text>
+<rect x="322" y="352" width="364" height="76" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.3"/>
+<text x="504" y="382" text-anchor="middle" font-size="13" fill="#B84A39">Trained Model (Learned Weights)</text>
+<text x="504" y="406" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">logS = -0.70 × MolLogP - 1.32</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">01a · The Universal 3-Line scikit-learn Pattern</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CONCEPT</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> sklearn.linear_model <span class="tok-kw">import</span> LinearRegression
+
+<span class="tok-cm"># 1. Choose an ALGORITHM (blank learning recipe)</span>
+algo = LinearRegression()
+
+<span class="tok-cm"># 2. Optimize loss on training data -&gt; produces a MODEL</span>
+model = algo.fit(X_train, y_train)
+
+<span class="tok-cm"># 3. Use the frozen MODEL to predict unseen molecules</span>
+y_pred = model.predict(X_test)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Algorithm: LinearRegression (no weights yet)
+After .fit(): Model holds w = -0.70, b = -1.32
+Predicts any new molecule in &lt; 1 millisecond!</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">MENTAL MODEL · </span>Algorithm = how to learn (e.g., Gradient Descent); Model = what was learned (the concrete weights frozen after .fit()).</div>
+      </div>
+      <div class="slide-num">6 / 11</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Supervised vs. Unsupervised Learning" data-notes="进入第三部分：拿到任何一个材料科研课题，怎么一眼判断它属于监督还是无监督、回归还是分类？">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Supervised vs. Unsupervised Learning</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Two simple questions classify every materials AI task: Do we have labels y? Continuous or discrete?</p>
+        <p class="div-desc">Preview: Regression, Classification, Dimensionality Reduction &amp; Clustering</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · AI / ML / DL</div><div class="div-step" >02 · Three Elements</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Learning Paradigms</div><div class="div-step" >04 · Materials Traps</div></div>
+      <div class="slide-num">7 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Supervised Learning: Regression vs. Classification" data-notes="只要手里有实验测好的标准答案 y，就是监督学习！猜连续数字（如溶解度、带隙、效率）叫回归；做是非题或单选题（溶/不溶、金属/半导体/绝缘体）叫分类。">
+      <h2 class="slide-title">Supervised Learning: Regression vs. Classification</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Regression (Continuous y)</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Predict a real number on a continuous scale</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="48" y1="242" x2="322" y2="242" stroke="#262626" stroke-width="1.2"/>
+<line x1="48" y1="242" x2="48" y2="104" stroke="#262626" stroke-width="1.2"/>
+<line x1="65" y1="126" x2="305" y2="226" stroke="#1F4E79" stroke-width="2.4"/>
+<circle cx="80" cy="134" r="4.5" fill="#B84A39"/>
+<circle cx="125" cy="148" r="4.5" fill="#B84A39"/>
+<circle cx="175" cy="174" r="4.5" fill="#B84A39"/>
+<circle cx="230" cy="198" r="4.5" fill="#B84A39"/>
+<circle cx="285" cy="222" r="4.5" fill="#B84A39"/>
+<text x="185" y="264" text-anchor="middle" font-size="11.5" fill="#666666">Descriptor x (e.g., MolLogP)</text>
+<text x="38" y="306" font-size="12.5" fill="#262626">• Aqueous solubility logS = -3.25</text>
+<text x="38" y="336" font-size="12.5" fill="#262626">• Semiconductor bandgap = 1.85 eV</text>
+<text x="38" y="366" font-size="12.5" fill="#262626">• Battery cycle life = 850 cycles</text>
+<text x="38" y="396" font-size="12.5" fill="#1F4E79">• Metrics: MAE, RMSE, R²</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Classification (Discrete y)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Assign each material to a category / class</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="404" y1="242" x2="678" y2="242" stroke="#262626" stroke-width="1.2"/>
+<line x1="404" y1="242" x2="404" y2="104" stroke="#262626" stroke-width="1.2"/>
+<line x1="450" y1="232" x2="635" y2="112" stroke="#B84A39" stroke-width="2.2" stroke-dasharray="6 4"/>
+<circle cx="440" cy="145" r="5" fill="#1F4E79"/>
+<circle cx="470" cy="130" r="5" fill="#1F4E79"/>
+<circle cx="490" cy="165" r="5" fill="#1F4E79"/>
+<circle cx="455" cy="185" r="5" fill="#1F4E79"/>
+<circle cx="585" cy="210" r="5" fill="#B84A39"/>
+<circle cx="620" cy="190" r="5" fill="#B84A39"/>
+<circle cx="645" cy="225" r="5" fill="#B84A39"/>
+<circle cx="605" cy="165" r="5" fill="#B84A39"/>
+<text x="541" y="264" text-anchor="middle" font-size="11.5" fill="#666666">Decision Boundary Separating Classes</text>
+<text x="394" y="306" font-size="12.5" fill="#262626">• Soluble vs. Insoluble (Binary)</text>
+<text x="394" y="336" font-size="12.5" fill="#262626">• Metal / Semiconductor / Insulator</text>
+<text x="394" y="366" font-size="12.5" fill="#262626">• SEM microstructure defect type</text>
+<text x="394" y="396" font-size="12.5" fill="#B84A39">• Metrics: Precision, Recall, F1, AUC</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01a · Matching Materials Tasks to ML Paradigms</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>tasks = [
+    (<span class="tok-st">&quot;Predict perovskite PCE = 23.4%&quot;</span>,     <span class="tok-st">&quot;Regression&quot;</span>),
+    (<span class="tok-st">&quot;Flag insoluble molecule (logS&lt;-4)&quot;</span>,  <span class="tok-st">&quot;Binary Clf&quot;</span>),
+    (<span class="tok-st">&quot;Metal / Semiconductor / Insulator&quot;</span>,  <span class="tok-st">&quot;Multiclass Clf&quot;</span>),
+]
+<span class="tok-kw">for</span> desc, kind <span class="tok-kw">in</span> tasks:
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{desc:36s} -&gt; {kind}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Predict perovskite PCE = 23.4%       -&gt; Regression
+Flag insoluble molecule (logS&lt;-4)    -&gt; Binary Clf
+Metal / Semiconductor / Insulator    -&gt; Multiclass Clf</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DECISION RULE · </span>Supervised learning always requires labeled examples (X, y): numeric targets → Regression; discrete labels → Classification.</div>
+      </div>
+      <div class="slide-num">8 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Unsupervised, Semi-Supervised &amp; Active Learning" data-notes="没有实验标签 y 也能用 AI！无监督学习帮你画化学空间地图（降维）和自动分家族（聚类）；如果只有极少量标签，还可以用半监督传播，或者在第四讲用贝叶斯优化指导下一步做什么实验。">
+      <h2 class="slide-title">Unsupervised, Semi-Supervised &amp; Active Learning</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Unsupervised Learning (No Labels y — Explore Structure in X)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Discover hidden chemical space maps &amp; natural molecular families before measuring labels</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="80" width="310" height="122" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="189" y="106" text-anchor="middle" font-size="13.5" fill="#1F4E79">Dimensionality Reduction (03a)</text>
+<text x="52" y="134" font-size="12" fill="#262626">• Compress 17D / 28D descriptors → 2D map</text>
+<text x="52" y="158" font-size="12" fill="#262626">• PCA (linear axes) &amp; t-SNE (local islands)</text>
+<text x="52" y="182" font-size="12" fill="#666666">• Uncovers size vs. polarity automatically</text>
+<rect x="374" y="80" width="312" height="122" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="530" y="106" text-anchor="middle" font-size="13.5" fill="#B84A39">Clustering &amp; Family Trees (03b–03c)</text>
+<text x="392" y="134" font-size="12" fill="#262626">• Group similar molecules without labels</text>
+<text x="392" y="158" font-size="12" fill="#262626">• K-means, DBSCAN (outliers), GMM</text>
+<text x="392" y="182" font-size="12" fill="#666666">• Science 2021: 4 positives → 8 Pd catalysts</text>
+<g filter="url(#sh)"><rect x="12" y="238" width="696" height="216" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="263" text-anchor="middle" font-size="14" fill="#B84A39">Beyond Supervised &amp; Unsupervised: The Full Course Map</text>
+<text x="360.0" y="281" text-anchor="middle" font-size="11.5" fill="#666666">Semi-supervised learning, Active Learning (BO), and Generative AI for Materials</text>
+<line x1="28" y1="292" x2="692" y2="292" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="314" width="198" height="118" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="133" y="344" text-anchor="middle" font-size="13" fill="#1F4E79">Semi-Supervised</text>
+<text x="133" y="372" text-anchor="middle" font-size="11.5" fill="#262626">50 labeled + 950 unlabeled</text>
+<text x="133" y="402" text-anchor="middle" font-size="11" fill="#666666">LabelSpreading (03b)</text>
+<rect x="262" y="314" width="198" height="118" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="361" y="344" text-anchor="middle" font-size="13" fill="#B84A39">Active Learning / BO</text>
+<text x="361" y="372" text-anchor="middle" font-size="11.5" fill="#262626">Pick next best experiment</text>
+<text x="361" y="402" text-anchor="middle" font-size="11" fill="#666666">Gaussian Process (04)</text>
+<rect x="490" y="314" width="198" height="118" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="589" y="344" text-anchor="middle" font-size="13" fill="#1F4E79">Generative & GNNs</text>
+<text x="589" y="372" text-anchor="middle" font-size="11.5" fill="#262626">Inverse molecular design</text>
+<text x="589" y="402" text-anchor="middle" font-size="11" fill="#666666">VAE / Diffusion / GNN (09–10)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">01a · Unsupervised &amp; Active Discovery Tasks</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">MAP</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>unsupervised_tasks = [
+    (<span class="tok-st">&quot;Compress 17D descriptors to 2D map&quot;</span>, <span class="tok-st">&quot;PCA / t-SNE&quot;</span>),
+    (<span class="tok-st">&quot;Group 348 ligands into 4 families&quot;</span>,  <span class="tok-st">&quot;Clustering&quot;</span>),
+    (<span class="tok-st">&quot;50 labeled + 950 unlabeled mols&quot;</span>,    <span class="tok-st">&quot;Semi-Supervised&quot;</span>),
+    (<span class="tok-st">&quot;Pick next best lab experiment&quot;</span>,      <span class="tok-st">&quot;Bayesian Opt&quot;</span>),
+]
+<span class="tok-kw">for</span> desc, method <span class="tok-kw">in</span> unsupervised_tasks:
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{desc:35s} -&gt; {method}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Compress 17D descriptors to 2D map  -&gt; PCA / t-SNE
+Group 348 ligands into 4 families   -&gt; Clustering
+50 labeled + 950 unlabeled mols     -&gt; Semi-Supervised
+Pick next best lab experiment       -&gt; Bayesian Opt</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NO LABELS NEEDED · </span>When labels are missing or scarce, unsupervised methods map chemical space, cluster families, and guide which experiment to run next.</div>
+      </div>
+      <div class="slide-num">9 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Materials Data Pitfalls &amp; 6-Step Research Workflow" data-notes="最后打好五剂预防针：材料数据普遍小样本、有噪声、有选择偏差，最忌讳数据泄漏和盲目外推。记住下方六步标准闭环，它将贯穿整个学期的实战！">
+      <h2 class="slide-title">Materials Data Pitfalls &amp; 6-Step Research Workflow</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="240" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Five Unique Pitfalls of Materials Science Data</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Why blindly copying internet-scale ML tutorials fails in a chemistry lab</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="36" y="94" font-size="12.5" fill="#B84A39">1 · Small Data</text>
+<text x="210" y="94" font-size="12" fill="#262626">Often only 20–500 expensive experimental points → severe overfitting risk</text>
+<text x="36" y="126" font-size="12.5" fill="#B84A39">2 · Experimental Noise</text>
+<text x="210" y="126" font-size="12" fill="#262626">Different labs & protocols create an irreducible accuracy ceiling</text>
+<text x="36" y="158" font-size="12.5" fill="#B84A39">3 · Publication Bias</text>
+<text x="210" y="158" font-size="12" fill="#262626">Literature mostly reports successful high-performing materials (missing negatives)</text>
+<text x="36" y="190" font-size="12.5" fill="#B84A39">4 · Data Leakage</text>
+<text x="210" y="190" font-size="12" fill="#262626">Scaling before splitting or splitting near-duplicate analogs inflates scores</text>
+<text x="36" y="222" font-size="12.5" fill="#B84A39">5 · Extrapolation Failure</text>
+<text x="210" y="222" font-size="12" fill="#262626">Models hallucinate outside their training Applicability Domain (AD)</text>
+<g filter="url(#sh)"><rect x="12" y="266" width="696" height="188" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="291" text-anchor="middle" font-size="14" fill="#1F4E79">The Universal 6-Step Materials AI Workflow</text>
+<text x="360.0" y="309" text-anchor="middle" font-size="11.5" fill="#666666">Our disciplined engineering checklist across all 10 modules</text>
+<line x1="28" y1="320" x2="692" y2="320" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="346" width="96" height="78" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="78" y="378" text-anchor="middle" font-size="12" fill="#1F4E79">1. Define</text>
+<text x="78" y="398" text-anchor="middle" font-size="12" fill="#262626">Problem</text>
+<line x1="126" y1="385" x2="139" y2="385" stroke="#666666" stroke-width="1.2" marker-end="url(#aMuted)"/>
+<rect x="141" y="346" width="96" height="78" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="189" y="378" text-anchor="middle" font-size="12" fill="#1F4E79">2. Clean &</text>
+<text x="189" y="398" text-anchor="middle" font-size="12" fill="#262626">Featurize</text>
+<line x1="237" y1="385" x2="250" y2="385" stroke="#666666" stroke-width="1.2" marker-end="url(#aMuted)"/>
+<rect x="252" y="346" width="96" height="78" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="300" y="378" text-anchor="middle" font-size="12" fill="#B84A39">3. Lock</text>
+<text x="300" y="398" text-anchor="middle" font-size="12" fill="#262626">Test Set</text>
+<line x1="348" y1="385" x2="361" y2="385" stroke="#666666" stroke-width="1.2" marker-end="url(#aMuted)"/>
+<rect x="363" y="346" width="96" height="78" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="411" y="378" text-anchor="middle" font-size="12" fill="#1F4E79">4. Train &</text>
+<text x="411" y="398" text-anchor="middle" font-size="12" fill="#262626">Tune</text>
+<line x1="459" y1="385" x2="472" y2="385" stroke="#666666" stroke-width="1.2" marker-end="url(#aMuted)"/>
+<rect x="474" y="346" width="96" height="78" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="522" y="378" text-anchor="middle" font-size="12" fill="#B84A39">5. Rigorous</text>
+<text x="522" y="398" text-anchor="middle" font-size="12" fill="#262626">Validation</text>
+<line x1="570" y1="385" x2="583" y2="385" stroke="#666666" stroke-width="1.2" marker-end="url(#aMuted)"/>
+<rect x="585" y="346" width="96" height="78" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="633" y="378" text-anchor="middle" font-size="12" fill="#1F4E79">6. Physics &</text>
+<text x="633" y="398" text-anchor="middle" font-size="12" fill="#262626">Lab Check</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01a · HTS Funnel Speedup Calculation</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">FUNNEL</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>n_total = 100_000          <span class="tok-cm"># virtual library</span>
+dft_hours_per_mol = <span class="tok-num">2.0</span>    <span class="tok-cm"># 2h per DFT calc</span>
+
+pure_dft_years = (n_total * dft_hours_per_mol) / (<span class="tok-num">24</span> * <span class="tok-num">365</span>)
+funnel_hours   = <span class="tok-num">0.05</span> + (<span class="tok-num">500</span> * dft_hours_per_mol)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Pure DFT  : {pure_dft_years:5.1f} years&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;AI Funnel : {funnel_hours/24:5.1f} days&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Speedup   : {(n_total*dft_hours_per_mol)/funnel_hours:,.0f}x&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Pure DFT  :  22.8 years
+AI Funnel :  41.7 days
+Speedup   : 200x</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DISCIPLINE FIRST · </span>Always lock away your test set first, prevent preprocessing leakage, and verify Applicability Domain before trusting predictions.</div>
+      </div>
+      <div class="slide-num">10 / 11</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 01a" data-notes="恭喜完成第一讲 01a！你现在已经彻底掌握了 AI/ML/DL、三要素、算法与模型、监督与无监督、回归与分类的核心概念。下一节 01b 我们将用 30 分钟极速上手 Python 编程！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 01a</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · AI / ML / DL</div>
+          <div class="card-heading" style="color:#1F4E79;">Hierarchy</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Rules from data, not hardcoded</li><li>ML: tabular descriptors</li><li>DL: end-to-end raw inputs</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · 3 ELEMENTS</div>
+          <div class="card-heading" style="color:#B84A39;">Under the Hood</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Model + Loss + Optimizer</li><li>Algorithm = learning recipe</li><li>Model = trained weights</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · PARADIGMS</div>
+          <div class="card-heading" style="color:#1F4E79;">Task Taxonomy</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Supervised: Reg &amp; Clf</li><li>Unsupervised: DR &amp; Cluster</li><li>Active Learning / BO next</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · MATERIALS</div>
+          <div class="card-heading" style="color:#B84A39;">Stay Rigorous</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Small N &amp; experimental noise</li><li>Zero data leakage iron rule</li><li>6-step closed research loop</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 01b</span>
+        <span class="next-text">01b_python_crash_course.ipynb — Zero-Prerequisite Python Basics: Variables, Containers, Loops &amp; Functions</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">REFLECTION · </span>Identify your own materials research problem: What is X, what is y, and which ML paradigm fits best?</div>
+      </div>
+      <div class="slide-num">11 / 11</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 01a ML &amp; DL Foundations</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 11</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>
