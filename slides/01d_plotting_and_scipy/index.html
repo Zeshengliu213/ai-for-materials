@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01d · Scientific Visualization &amp; SciPy Computing — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Scientific Visualization &amp; SciPy Computing" data-notes="欢迎来到第一章最后一节 01d《科研数据可视化与 SciPy 实验科学计算》。这一节我们把前面清洗好的材料数据画成发表级科研图表，并直接上手材料实验最常用的三大 SciPy 工具：非线性物理拟合、XRD 平滑寻峰与紫外-可见光谱积分。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 01D</div>
+        <h1 class="cover-title">Scientific Visualization &amp; SciPy Computing</h1>
+        <p class="cover-sub">Publication-Grade Matplotlib/Seaborn &amp; Physical Curve Fitting, XRD Peak Finding, Spectral Integration</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 01d_plotting_and_scipy.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 01d Roadmap: From Plots to Physical Extraction" data-notes="01d 节共分四部分：第一部分用 Matplotlib 画并苯带隙拟合曲线并埋下外推风险伏笔；第二部分探索 AqSolDB 的一维/三维分布与多子图排版；第三部分用 Seaborn 箱线图与相关性热图一眼找出最强预测因子；第四部分实战 SciPy 三大实验神器。">
+      <h2 class="slide-title">Lecture 01d Roadmap: From Plots to Physical Extraction</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Matplotlib &amp; Fit</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Course ai4m_style setup</li><li>Line plots &amp; labels</li><li>np.polyfit(1/N) acenes</li><li>Extrapolation warning</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">AqSolDB EDA</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>1D plt.hist() skewness</li><li>3-variable scatter + cbar</li><li>fig, axes subplots(1,3)</li><li>axes[i].set_* API</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Seaborn Stats</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>sns.boxplot() spread</li><li>sns.regplot() + 95% CI</li><li>sns.heatmap() Pearson r</li><li>Spotting collinearity</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">SciPy Lab Tools</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>curve_fit Arrhenius Ea</li><li>savgol_filter smoothing</li><li>find_peaks + FWHM</li><li>trapezoid UV-Vis area</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Visualize distributions before modeling, and replace manual spreadsheet fitting with reproducible SciPy scripts.</div>
+      </div>
+      <div class="slide-num">2 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Matplotlib Anatomy &amp; Empirical Fitting" data-notes="第一部分先用最经典的并苯系列带隙数据，学会规范地画出一张带坐标轴、图例和拟合线的科研图，同时看到“拟合完美不代表外推安全”。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Matplotlib Anatomy &amp; Empirical Fitting</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Publication-ready curves and our first lesson on extrapolation</p>
+        <p class="div-desc">ai4m_style · plt.plot() · np.polyfit(1/N, gap, 1) · Extrapolation risk (N &gt; 5)</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Matplotlib &amp; Fit</div><div class="div-step" >02 · AqSolDB EDA</div><div class="div-step" >03 · Seaborn Stats</div><div class="div-step" >04 · SciPy Lab Tools</div></div>
+      <div class="slide-num">3 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Empirical Curve Fitting &amp; Our First Extrapolation Warning" data-notes="我们用 np.polyfit 对 1/N 做线性拟合，得到 1.91 + 3.21/N，在 N=1 到 5 拟合极好。但右侧珊瑚色阴影提醒我们：超出已知数据范围做外推时，纯数学曲线不知道高并苯会出现开壳双自由基不稳定性——这就是整个 AI for Materials 课程反复强调的外推边界。">
+      <h2 class="slide-title">Empirical Curve Fitting &amp; Our First Extrapolation Warning</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Acene Optical Gap vs. Ring Count N: Fit &amp; Extrapolation Warning</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Experimental points (N = 1–5) · Empirical 1/N fit: Eg ≈ 1.91 + 3.21 / N</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="348.6" y="94" width="323.4" height="294" fill="#F8F1F0" opacity="0.55"/>
+<line x1="348.6" y1="94" x2="348.6" y2="388" stroke="#B84A39" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="510.3" y="118" text-anchor="middle" font-size="12" fill="#B84A39">Extrapolation Zone (N &gt; 5)</text>
+<text x="510.3" y="136" text-anchor="middle" font-size="10.5" fill="#666666">Higher acenes become open-shell diradicals</text>
+<line x1="84" y1="388" x2="672" y2="388" stroke="#262626" stroke-width="1.3"/>
+<line x1="84" y1="388" x2="84" y2="94" stroke="#262626" stroke-width="1.3"/>
+<line x1="84" y1="355.3" x2="672" y2="355.3" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="359.3" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">1.5</text>
+<line x1="84" y1="322.7" x2="672" y2="322.7" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="326.7" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">2.0</text>
+<line x1="84" y1="257.3" x2="672" y2="257.3" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="261.3" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">3.0</text>
+<line x1="84" y1="192.0" x2="672" y2="192.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="196.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">4.0</text>
+<line x1="84" y1="126.7" x2="672" y2="126.7" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="130.7" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">5.0</text>
+<line x1="113.4" y1="388" x2="113.4" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="113.4" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">1</text>
+<line x1="172.2" y1="388" x2="172.2" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="172.2" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<line x1="231.0" y1="388" x2="231.0" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="231.0" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">3</text>
+<line x1="289.8" y1="388" x2="289.8" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="289.8" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<line x1="348.6" y1="388" x2="348.6" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="348.6" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">5</text>
+<line x1="407.4" y1="388" x2="407.4" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="407.4" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<line x1="466.2" y1="388" x2="466.2" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="466.2" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">7</text>
+<line x1="525.0" y1="388" x2="525.0" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="525.0" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<line x1="583.8" y1="388" x2="583.8" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="583.8" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">9</text>
+<line x1="642.6" y1="388" x2="642.6" y2="393" stroke="#262626" stroke-width="1"/>
+<text x="642.6" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<line x1="84" y1="328.4" x2="672" y2="328.4" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="664" y="343.4" text-anchor="end" font-size="11" fill="#666666">N → ∞ limit (1.91 eV)</text>
+<path d="M 113.4,118.5 L 120.1,139.9 L 126.8,157.4 L 133.5,171.9 L 140.2,184.2 L 146.9,194.6 L 153.6,203.7 L 160.3,211.6 L 167.0,218.5 L 173.7,224.7 L 180.4,230.2 L 187.1,235.2 L 193.8,239.7 L 200.5,243.8 L 207.2,247.5 L 213.9,250.9 L 220.6,254.0 L 227.3,256.9 L 234.0,259.6 L 240.7,262.0 L 247.4,264.3 L 254.1,266.5 L 260.8,268.5 L 267.5,270.4 L 274.2,272.2 L 280.9,273.8 L 287.6,275.4 L 294.3,276.9 L 301.0,278.3 L 307.7,279.6 L 314.4,280.9 L 321.1,282.0 L 327.8,283.2 L 334.5,284.3 L 341.2,285.3 L 347.9,286.3 L 354.6,287.2 L 361.3,288.1 L 368.0,289.0 L 374.7,289.8 L 381.3,290.6 L 388.0,291.4 L 394.7,292.1 L 401.4,292.8 L 408.1,293.5 L 414.8,294.1 L 421.5,294.7 L 428.2,295.3 L 434.9,295.9 L 441.6,296.5 L 448.3,297.0 L 455.0,297.5 L 461.7,298.1 L 468.4,298.5 L 475.1,299.0 L 481.8,299.5 L 488.5,299.9 L 495.2,300.4 L 501.9,300.8 L 508.6,301.2 L 515.3,301.6 L 522.0,302.0 L 528.7,302.3 L 535.4,302.7 L 542.1,303.1 L 548.8,303.4 L 555.5,303.7 L 562.2,304.1 L 568.9,304.4 L 575.6,304.7 L 582.3,305.0 L 589.0,305.3 L 595.7,305.6 L 602.4,305.8 L 609.1,306.1 L 615.8,306.4 L 622.5,306.6 L 629.2,306.9 L 635.9,307.1 L 642.6,307.4" fill="none" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="113.4" cy="133.2" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="121.4" y="125.2" font-size="10.5" fill="#262626">Benzene (4.9)</text>
+<circle cx="172.2" cy="192.0" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="180.2" y="184.0" font-size="10.5" fill="#262626">Naphthalene (4.0)</text>
+<circle cx="231.0" cy="237.7" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="239.0" y="229.7" font-size="10.5" fill="#262626">Anthracene (3.3)</text>
+<circle cx="289.8" cy="283.5" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="297.8" y="275.5" font-size="10.5" fill="#262626">Tetracene (2.6)</text>
+<circle cx="348.6" cy="316.1" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="356.6" y="308.1" font-size="10.5" fill="#262626">Pentacene (2.1)</text>
+<text x="378.0" y="430" text-anchor="middle" font-size="12" fill="#262626">Number of fused rings (N)</text>
+<text x="36" y="241.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 36 241.0)">Optical gap (eV)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01d · Acene 1/N Bandgap Fit</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 07–09</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>n_rings = np.array([<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>, <span class="tok-num">4</span>, <span class="tok-num">5</span>])
+gap = np.array([<span class="tok-num">4.9</span>, <span class="tok-num">4.0</span>, <span class="tok-num">3.3</span>, <span class="tok-num">2.6</span>, <span class="tok-num">2.1</span>])
+
+<span class="tok-cm"># Linear fit against x = 1 / N</span>
+b, a = np.polyfit(<span class="tok-num">1</span> / n_rings, gap, deg=<span class="tok-num">1</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Fit: gap ≈ {a:.2f} + {b:.2f} / N&quot;</span>)
+
+n_fine = np.linspace(<span class="tok-num">1</span>, <span class="tok-num">10</span>, <span class="tok-num">100</span>)
+plt.plot(n_rings, gap, <span class="tok-st">&quot;o&quot;</span>, label=<span class="tok-st">&quot;Experimental&quot;</span>)
+plt.plot(n_fine, a + b / n_fine, <span class="tok-st">&quot;-&quot;</span>, label=<span class="tok-st">&quot;1/N fit&quot;</span>)
+plt.axhline(a, color=<span class="tok-st">&quot;gray&quot;</span>, ls=<span class="tok-st">&quot;:&quot;</span>)
+plt.xlabel(<span class="tok-st">&quot;Number of fused rings (N)&quot;</span>)
+plt.ylabel(<span class="tok-st">&quot;Optical gap (eV)&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Fit: gap ≈ 1.91 + 3.21 / N
+(Warning: N &gt; 5 enters open-shell diradical regime!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PHYSICS FIRST · </span>An empirical 1/N curve fits N = 1–5 tightly, yet extrapolating to N = 10 misses the open-shell diradical instability of higher acenes.</div>
+      </div>
+      <div class="slide-num">4 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Exploring AqSolDB (N = 9,482)" data-notes="第二部分把 AqSolDB 的 9,482 个分子变成直观的视觉图像：先看单变量分布直方图，再在二维散点图上用颜色编码第三个物理量，最后学会多子图并排排版。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Exploring AqSolDB (N = 9,482)</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Visualizing 1D distributions, 3-variable relationships, and multi-panel figures</p>
+        <p class="div-desc">plt.hist() · plt.scatter(c=..., cmap=...) · plt.colorbar() · plt.subplots(1, 3)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Matplotlib &amp; Fit</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · AqSolDB EDA</div><div class="div-step" >03 · Seaborn Stats</div><div class="div-step" >04 · SciPy Lab Tools</div></div>
+      <div class="slide-num">5 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="1D Distributions &amp; 3-Variable Color-Encoded Scatter" data-notes="画上万个点的散点图时，必须调小点尺寸 s=6 并加上半透明 alpha=0.5，否则会糊成一团。用颜色编码第三个变量（芳香环数）时，先用 .clip(upper=6) 截断极个别超大分子，避免拉偏整条颜色条。">
+      <h2 class="slide-title">1D Distributions &amp; 3-Variable Color-Encoded Scatter</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="336" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="180.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">1D Distribution: plt.hist()</text>
+<text x="180.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">AqSolDB logS (N = 9,482, bins=50)</text>
+<line x1="28" y1="62" x2="332" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="54" y1="382" x2="326" y2="382" stroke="#262626" stroke-width="1.2"/>
+<line x1="54" y1="382" x2="54" y2="108" stroke="#262626" stroke-width="1.2"/>
+<rect x="55.0" y="378.0" width="13.1" height="4.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="70.1" y="375.0" width="13.1" height="7.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="85.2" y="371.0" width="13.1" height="11.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="100.3" y="364.0" width="13.1" height="18.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="115.4" y="354.0" width="13.1" height="28.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="130.6" y="340.0" width="13.1" height="42.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="145.7" y="317.0" width="13.1" height="65.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="160.8" y="290.0" width="13.1" height="92.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="175.9" y="252.0" width="13.1" height="130.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="191.0" y="207.0" width="13.1" height="175.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="206.1" y="162.0" width="13.1" height="220.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="221.2" y="132.0" width="13.1" height="250.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="236.3" y="150.0" width="13.1" height="232.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="251.4" y="197.0" width="13.1" height="185.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="266.6" y="252.0" width="13.1" height="130.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="281.7" y="300.0" width="13.1" height="82.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="296.8" y="340.0" width="13.1" height="42.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<rect x="311.9" y="364.0" width="13.1" height="18.0" fill="#1F4E79" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>
+<line x1="230.8" y1="108" x2="230.8" y2="382" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="224.8" y="124" text-anchor="end" font-size="11" fill="#B84A39">mean = −2.88</text>
+<text x="67.6" y="400" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">−12</text>
+<text x="135.6" y="400" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">−8</text>
+<text x="206.3" y="400" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">−4</text>
+<text x="282.5" y="400" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="315.1" y="400" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">+2</text>
+<text x="190.0" y="424" text-anchor="middle" font-size="11.5" fill="#262626">logS (log mol/L)</text>
+<text x="32" y="245.0" text-anchor="middle" font-size="11" fill="#666666" transform="rotate(-90 32 245.0)">Count</text>
+<g filter="url(#sh)"><rect x="364" y="8" width="344" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="536.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">3-Variable Scatter: x, y &amp; Color</text>
+<text x="536.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">c = NumAromaticRings.clip(upper=6)</text>
+<line x1="380" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="406" y1="382" x2="650" y2="382" stroke="#262626" stroke-width="1.2"/>
+<line x1="406" y1="382" x2="406" y2="108" stroke="#262626" stroke-width="1.2"/>
+<circle cx="512.7" cy="241.8" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="453.0" cy="166.8" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="532.5" cy="223.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="540.9" cy="199.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="412.6" cy="120.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="441.4" cy="153.7" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="504.8" cy="170.4" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="485.1" cy="226.2" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="498.4" cy="221.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="461.3" cy="202.1" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="538.2" cy="243.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="533.7" cy="266.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="502.1" cy="190.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="549.2" cy="247.0" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="519.9" cy="258.8" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="461.0" cy="204.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="515.5" cy="208.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="456.6" cy="152.0" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="538.1" cy="180.4" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="496.9" cy="126.4" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="491.0" cy="188.1" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="469.0" cy="209.2" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="553.4" cy="300.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="492.3" cy="192.9" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="480.2" cy="212.7" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="483.5" cy="204.6" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="522.8" cy="238.2" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="515.4" cy="220.4" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="517.5" cy="190.0" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="518.3" cy="214.6" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="594.2" cy="277.9" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="481.1" cy="219.3" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="476.4" cy="232.8" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="463.1" cy="191.7" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="526.5" cy="226.1" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="549.2" cy="194.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="494.1" cy="197.9" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="461.9" cy="152.0" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="462.6" cy="191.7" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="528.0" cy="257.1" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="532.1" cy="254.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="523.3" cy="241.6" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="469.6" cy="127.4" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="509.5" cy="234.1" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="504.3" cy="186.5" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="508.9" cy="235.8" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="537.8" cy="208.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="509.1" cy="202.0" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="529.3" cy="230.9" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="502.2" cy="208.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="512.0" cy="231.5" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="527.2" cy="213.4" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="434.5" cy="170.2" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="485.0" cy="227.1" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="478.3" cy="223.6" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="470.8" cy="179.9" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="487.0" cy="154.4" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="565.5" cy="248.7" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="460.8" cy="180.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="542.1" cy="228.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="424.5" cy="117.8" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="484.3" cy="188.4" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="506.4" cy="221.0" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="525.2" cy="194.5" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="530.7" cy="216.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="534.4" cy="189.8" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="483.7" cy="188.9" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="478.7" cy="222.5" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="537.2" cy="268.6" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="490.7" cy="155.2" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="442.6" cy="118.5" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="448.9" cy="173.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="458.4" cy="185.6" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="521.2" cy="182.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="505.5" cy="238.8" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="529.8" cy="250.8" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="480.2" cy="174.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="506.2" cy="220.5" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="526.9" cy="225.2" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="485.4" cy="199.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="519.4" cy="210.7" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="469.8" cy="146.5" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="483.1" cy="190.9" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="482.2" cy="175.7" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="446.1" cy="220.7" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="520.8" cy="221.9" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="478.3" cy="212.2" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="499.7" cy="237.6" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="520.5" cy="243.6" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="519.0" cy="228.1" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="528.7" cy="202.1" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="494.8" cy="236.8" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="480.4" cy="190.6" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="495.6" cy="215.2" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="424.3" cy="159.5" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="435.0" cy="132.0" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="440.5" cy="148.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="454.9" cy="137.6" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="516.9" cy="221.9" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="459.0" cy="194.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="482.4" cy="198.7" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="556.8" cy="240.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="483.4" cy="188.9" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="531.9" cy="257.3" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="457.7" cy="172.6" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="490.0" cy="192.3" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="457.0" cy="117.8" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="484.1" cy="144.5" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="536.4" cy="254.5" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="422.5" cy="157.1" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="518.4" cy="257.6" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="509.7" cy="228.2" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="472.8" cy="177.5" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="435.0" cy="126.7" r="2.7" fill="#1F4E79" fill-opacity="0.52"/>
+<circle cx="502.4" cy="226.5" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="475.7" cy="205.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="509.5" cy="269.2" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="500.1" cy="210.0" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<circle cx="570.2" cy="284.4" r="2.7" fill="#B84A39" fill-opacity="0.52"/>
+<circle cx="488.5" cy="211.3" r="2.7" fill="#5B84B1" fill-opacity="0.52"/>
+<rect x="662" y="124" width="14" height="112.0" fill="#B84A39" fill-opacity="0.8"/>
+<rect x="662" y="236.0" width="14" height="112.0" fill="#1F4E79" fill-opacity="0.8"/>
+<rect x="662" y="124" width="14" height="224" fill="none" stroke="#CBD5E1" stroke-width="1"/>
+<text x="669" y="116" text-anchor="middle" font-size="10" fill="#B84A39">6+ rings</text>
+<text x="669" y="362" text-anchor="middle" font-size="10" fill="#1F4E79">0 rings</text>
+<text x="528.0" y="424" text-anchor="middle" font-size="11.5" fill="#262626">MolLogP (lipophilicity →)</text>
+<text x="384" y="245.0" text-anchor="middle" font-size="11" fill="#666666" transform="rotate(-90 384 245.0)">logS (log mol/L)</text>
+<text x="528.0" y="126" text-anchor="middle" font-size="11" fill="#B84A39">Higher LogP &amp; rings → Lower logS</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">01d · Histogram &amp; 3D Scatter on AqSolDB</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 14–18</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-cm"># 1D distribution of target logS</span>
+plt.hist(df[<span class="tok-st">&quot;Solubility&quot;</span>], bins=<span class="tok-num">50</span>, edgecolor=<span class="tok-st">&quot;white&quot;</span>)
+
+<span class="tok-cm"># 3-variable scatter: x=LogP, y=logS, color=Rings</span>
+sc = plt.scatter(
+    df[<span class="tok-st">&quot;MolLogP&quot;</span>], df[<span class="tok-st">&quot;Solubility&quot;</span>],
+    c=df[<span class="tok-st">&quot;NumAromaticRings&quot;</span>].clip(upper=<span class="tok-num">6</span>),
+    s=<span class="tok-num">6</span>, alpha=<span class="tok-num">0.5</span>, cmap=<span class="tok-st">&quot;viridis&quot;</span>,
+)
+plt.colorbar(sc, label=<span class="tok-st">&quot;Aromatic rings (6 = 6+)&quot;</span>)
+plt.xlabel(<span class="tok-st">&quot;MolLogP&quot;</span>); plt.ylabel(<span class="tok-st">&quot;logS (log mol/L)&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>9,482 points rendered:
+  1D hist reveals left tail down to logS = -13
+  3D scatter reveals clear negative LogP–logS trend</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">VISUAL DENSITY · </span>For N ≈ 10,000 points, always shrink marker size (s=6) and add transparency (alpha=0.5), and .clip() extreme values before color-mapping.</div>
+      </div>
+      <div class="slide-num">6 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Multi-Panel Figures: fig, axes = plt.subplots(1, 3)" data-notes="论文里常见的 (a)(b)(c) 多子图组合全靠 plt.subplots(1, 3) 一次生成。记住面向对象写法的小区别：针对单个子图 axes[i] 设置坐标轴标题和范围时，方法名前要加 set_（例如 set_xlabel、set_xlim）。">
+      <h2 class="slide-title">Multi-Panel Figures: fig, axes = plt.subplots(1, 3)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="300" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Object-Oriented Multi-Panel Layout: fig, axes = plt.subplots(1, 3)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">One Figure container holding 3 independent Axes panels</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="72" width="660" height="218" rx="9" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3" stroke-dasharray="5 3"/>
+<text x="44" y="92" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">fig  (Figure · figsize=(13, 3.8))</text>
+<rect x="46" y="104" width="198" height="170" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="56" y="123" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">axes[0]</text>
+<text x="145" y="142" text-anchor="middle" font-size="11.5" fill="#262626">(a) MolWt hist</text>
+<line x1="70" y1="248" x2="222" y2="248" stroke="#262626" stroke-width="1"/>
+<line x1="70" y1="248" x2="70" y2="156" stroke="#262626" stroke-width="1"/>
+<rect x="74" y="232" width="15" height="16" fill="#1F4E79" opacity="0.65"/>
+<rect x="92" y="206" width="15" height="42" fill="#1F4E79" opacity="0.65"/>
+<rect x="110" y="172" width="15" height="76" fill="#1F4E79" opacity="0.65"/>
+<rect x="128" y="166" width="15" height="82" fill="#1F4E79" opacity="0.65"/>
+<rect x="146" y="190" width="15" height="58" fill="#1F4E79" opacity="0.65"/>
+<rect x="164" y="212" width="15" height="36" fill="#1F4E79" opacity="0.65"/>
+<rect x="182" y="228" width="15" height="20" fill="#1F4E79" opacity="0.65"/>
+<rect x="200" y="236" width="15" height="12" fill="#1F4E79" opacity="0.65"/>
+<rect x="260" y="104" width="198" height="170" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="270" y="123" font-size="11" font-family="Consolas, monospace" fill="#B84A39">axes[1]</text>
+<text x="359" y="142" text-anchor="middle" font-size="11.5" fill="#262626">(b) logS vs MolWt</text>
+<line x1="284" y1="248" x2="436" y2="248" stroke="#262626" stroke-width="1"/>
+<line x1="284" y1="248" x2="284" y2="156" stroke="#262626" stroke-width="1"/>
+<circle cx="302" cy="176" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="316" cy="184" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="329" cy="170" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="340" cy="196" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="352" cy="200" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="364" cy="204" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="380" cy="214" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="396" cy="222" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="414" cy="230" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="346" cy="186" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="374" cy="202" r="3" fill="#B84A39" opacity="0.6"/>
+<circle cx="404" cy="218" r="3" fill="#B84A39" opacity="0.6"/>
+<rect x="474" y="104" width="198" height="170" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="484" y="123" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">axes[2]</text>
+<text x="573" y="142" text-anchor="middle" font-size="11.5" fill="#262626">(c) TPSA hist</text>
+<line x1="498" y1="248" x2="650" y2="248" stroke="#262626" stroke-width="1"/>
+<line x1="498" y1="248" x2="498" y2="156" stroke="#262626" stroke-width="1"/>
+<rect x="502" y="166" width="15" height="82" fill="#5B84B1" opacity="0.7"/>
+<rect x="520" y="180" width="15" height="68" fill="#5B84B1" opacity="0.7"/>
+<rect x="538" y="200" width="15" height="48" fill="#5B84B1" opacity="0.7"/>
+<rect x="556" y="214" width="15" height="34" fill="#5B84B1" opacity="0.7"/>
+<rect x="574" y="226" width="15" height="22" fill="#5B84B1" opacity="0.7"/>
+<rect x="592" y="234" width="15" height="14" fill="#5B84B1" opacity="0.7"/>
+<rect x="610" y="239" width="15" height="9" fill="#5B84B1" opacity="0.7"/>
+<rect x="628" y="242" width="15" height="6" fill="#5B84B1" opacity="0.7"/>
+<g filter="url(#sh)"><rect x="12" y="324" width="696" height="132" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="352" text-anchor="middle" font-size="14" fill="#B84A39">API Rule: Single Plot (plt.*)  vs.  Multi-Panel (axes[i].set_*)</text>
+<line x1="28" y1="364" x2="692" y2="364" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="382" width="214" height="58" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="135" y="405" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">plt.xlabel('...')</text>
+<text x="135" y="427" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">axes[i].set_xlabel('...')</text>
+<rect x="254" y="382" width="214" height="58" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="361" y="405" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">plt.title('...')</text>
+<text x="361" y="427" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">axes[i].set_title('...')</text>
+<rect x="480" y="382" width="214" height="58" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="587" y="405" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">plt.xlim(0, 800)</text>
+<text x="587" y="427" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">axes[i].set_xlim(0, 800)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01d · Side-by-Side Publication Panels</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 20</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>fig, axes = plt.subplots(<span class="tok-num">1</span>, <span class="tok-num">3</span>, figsize=(<span class="tok-num">13</span>, <span class="tok-num">3.8</span>))
+
+<span class="tok-cm"># Panel (a): Molecular weight histogram</span>
+axes[<span class="tok-num">0</span>].hist(df[<span class="tok-st">&quot;MolWt&quot;</span>], bins=<span class="tok-num">50</span>, <span class="tok-bi">range</span>=(<span class="tok-num">0</span>, <span class="tok-num">800</span>))
+axes[<span class="tok-num">0</span>].set_xlabel(<span class="tok-st">&quot;Molecular weight (g/mol)&quot;</span>)
+axes[<span class="tok-num">0</span>].set_title(<span class="tok-st">&quot;(a) MolWt distribution&quot;</span>)
+
+<span class="tok-cm"># Panel (b): Solubility vs. MolWt</span>
+axes[<span class="tok-num">1</span>].scatter(df[<span class="tok-st">&quot;MolWt&quot;</span>], df[<span class="tok-st">&quot;Solubility&quot;</span>],
+                s=<span class="tok-num">3</span>, alpha=<span class="tok-num">0.25</span>)
+axes[<span class="tok-num">1</span>].set_xlim(<span class="tok-num">0</span>, <span class="tok-num">800</span>)
+axes[<span class="tok-num">1</span>].set_title(<span class="tok-st">&quot;(b) logS vs. MolWt&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Created 1 × 3 Figure (13 × 3.8 in)
+Each panel controlled independently via axes[0], axes[1], axes[2]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PUBLICATION LAYOUT · </span>Use plt.subplots(rows, cols) to build journal-ready (a)(b)(c) figures cleanly—call .set_xlabel() and .set_title() on each axes[i].</div>
+      </div>
+      <div class="slide-num">7 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Statistical Visualization with Seaborn" data-notes="第三部分请出建立在 Matplotlib 之上的统计绘图利器 Seaborn：只需一行代码就能画出箱线图、带置信区间的回归拟合图以及全局相关性热图。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Statistical Visualization with Seaborn</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Boxplots, regression confidence bands, and correlation heatmaps</p>
+        <p class="div-desc">sns.boxplot() · sns.regplot() · df.corr() · sns.heatmap(annot=True)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Matplotlib &amp; Fit</div><div class="div-step" >02 · AqSolDB EDA</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Seaborn Stats</div><div class="div-step" >04 · SciPy Lab Tools</div></div>
+      <div class="slide-num">8 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Boxplots &amp; Regression Plots: What Averages Hide" data-notes="只汇报平均值会掩盖巨大的数据离散度。箱线图把每一组的中位数、四分位距（箱体）和离群点全部摊开；而 sns.regplot 一行就能同时画出散点、线性回归线和 95% 置信带。">
+      <h2 class="slide-title">Boxplots &amp; Regression Plots: What Averages Hide</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="344" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="184.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">sns.boxplot(): Spread &amp; Outliers</text>
+<text x="184.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Reveals median, IQR &amp; extreme values hidden by means</text>
+<line x1="28" y1="62" x2="340" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="54" y1="388" x2="336" y2="388" stroke="#262626" stroke-width="1.2"/>
+<line x1="54" y1="388" x2="54" y2="112" stroke="#262626" stroke-width="1.2"/>
+<line x1="86" y1="124.0" x2="86" y2="311.2" stroke="#1F4E79" stroke-width="1.3"/>
+<line x1="78" y1="124.0" x2="94" y2="124.0" stroke="#1F4E79" stroke-width="1.3"/>
+<line x1="78" y1="311.2" x2="94" y2="311.2" stroke="#1F4E79" stroke-width="1.3"/>
+<rect x="71" y="160.0" width="30" height="72.0" rx="3" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.5"/>
+<line x1="71" y1="193.6" x2="101" y2="193.6" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="86" y="406" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">0</text>
+<line x1="140" y1="138.4" x2="140" y2="287.2" stroke="#1F4E79" stroke-width="1.3"/>
+<line x1="132" y1="138.4" x2="148" y2="138.4" stroke="#1F4E79" stroke-width="1.3"/>
+<line x1="132" y1="287.2" x2="148" y2="287.2" stroke="#1F4E79" stroke-width="1.3"/>
+<rect x="125" y="181.6" width="30" height="50.4" rx="3" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.5"/>
+<line x1="125" y1="205.6" x2="155" y2="205.6" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="140" y="406" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">1</text>
+<line x1="194" y1="167.2" x2="194" y2="344.8" stroke="#5B84B1" stroke-width="1.3"/>
+<line x1="186" y1="167.2" x2="202" y2="167.2" stroke="#5B84B1" stroke-width="1.3"/>
+<line x1="186" y1="344.8" x2="202" y2="344.8" stroke="#5B84B1" stroke-width="1.3"/>
+<rect x="179" y="212.8" width="30" height="64.8" rx="3" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.5"/>
+<line x1="179" y1="246.4" x2="209" y2="246.4" stroke="#5B84B1" stroke-width="2.2"/>
+<text x="194" y="406" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">2</text>
+<line x1="248" y1="176.8" x2="248" y2="352.0" stroke="#B84A39" stroke-width="1.3"/>
+<line x1="240" y1="176.8" x2="256" y2="176.8" stroke="#B84A39" stroke-width="1.3"/>
+<line x1="240" y1="352.0" x2="256" y2="352.0" stroke="#B84A39" stroke-width="1.3"/>
+<rect x="233" y="222.4" width="30" height="67.2" rx="3" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.5"/>
+<line x1="233" y1="256.0" x2="263" y2="256.0" stroke="#B84A39" stroke-width="2.2"/>
+<text x="248" y="406" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">3</text>
+<line x1="302" y1="184.0" x2="302" y2="368.8" stroke="#B84A39" stroke-width="1.3"/>
+<line x1="294" y1="184.0" x2="310" y2="184.0" stroke="#B84A39" stroke-width="1.3"/>
+<line x1="294" y1="368.8" x2="310" y2="368.8" stroke="#B84A39" stroke-width="1.3"/>
+<rect x="287" y="229.6" width="30" height="81.6" rx="3" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.5"/>
+<line x1="287" y1="268.0" x2="317" y2="268.0" stroke="#B84A39" stroke-width="2.2"/>
+<text x="302" y="406" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">4</text>
+<circle cx="86" cy="359.2" r="2.8" fill="none" stroke="#B84A39" stroke-width="1.2"/>
+<circle cx="194" cy="373.6" r="2.8" fill="none" stroke="#B84A39" stroke-width="1.2"/>
+<circle cx="302" cy="380.8" r="2.8" fill="none" stroke="#B84A39" stroke-width="1.2"/>
+<text x="195.0" y="428" text-anchor="middle" font-size="11.5" fill="#262626">NumAromaticRings</text>
+<text x="32" y="250.0" text-anchor="middle" font-size="11" fill="#666666" transform="rotate(-90 32 250.0)">logS (log mol/L)</text>
+<g filter="url(#sh)"><rect x="372" y="8" width="336" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="540.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">sns.regplot(): Linear Trend + 95% CI</text>
+<text x="540.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Scatter + automatic OLS regression fit in 1 call</text>
+<line x1="388" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="414" y1="388" x2="688" y2="388" stroke="#262626" stroke-width="1.2"/>
+<line x1="414" y1="388" x2="414" y2="112" stroke="#262626" stroke-width="1.2"/>
+<circle cx="523.7" cy="200.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="538.4" cy="261.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="510.0" cy="197.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="479.4" cy="233.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="501.1" cy="257.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="474.4" cy="191.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="526.6" cy="242.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="590.0" cy="255.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="499.2" cy="137.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="492.8" cy="218.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="547.9" cy="249.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="541.3" cy="222.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="528.8" cy="206.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="477.5" cy="190.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="522.1" cy="220.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="558.1" cy="219.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="457.0" cy="157.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="500.9" cy="229.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="429.3" cy="155.4" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="459.7" cy="172.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="432.3" cy="184.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="511.9" cy="201.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="460.8" cy="197.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="537.0" cy="198.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="531.4" cy="216.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="514.3" cy="207.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="427.0" cy="168.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="496.9" cy="201.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="521.2" cy="269.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="529.2" cy="251.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="447.7" cy="155.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="499.9" cy="259.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="475.1" cy="160.4" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="483.5" cy="237.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="576.2" cy="230.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="483.6" cy="212.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="522.0" cy="193.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="567.4" cy="241.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="494.7" cy="239.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="518.1" cy="177.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="529.1" cy="180.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="526.8" cy="220.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="462.9" cy="183.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="527.4" cy="223.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="591.0" cy="288.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="446.9" cy="134.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="566.2" cy="259.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="529.5" cy="221.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="491.8" cy="216.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="622.8" cy="299.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="561.4" cy="276.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="464.1" cy="141.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="527.3" cy="222.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="552.2" cy="208.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="514.2" cy="209.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="557.5" cy="257.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="520.3" cy="222.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="556.7" cy="253.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="594.9" cy="263.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="490.1" cy="204.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="533.7" cy="231.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="500.6" cy="238.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="529.9" cy="242.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="464.7" cy="131.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="494.9" cy="215.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="513.9" cy="238.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="568.2" cy="236.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="580.4" cy="215.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="458.0" cy="212.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="484.2" cy="195.6" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="555.7" cy="255.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="427.0" cy="200.3" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="500.6" cy="180.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="518.8" cy="213.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="585.9" cy="255.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="557.8" cy="259.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="507.4" cy="192.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="505.3" cy="218.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="511.2" cy="211.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="599.1" cy="297.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="502.4" cy="235.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="508.5" cy="169.2" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="541.1" cy="241.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="517.6" cy="204.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="513.8" cy="210.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="468.4" cy="191.4" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="523.0" cy="229.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="501.6" cy="184.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="581.4" cy="263.0" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="556.0" cy="241.9" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="522.4" cy="214.7" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="556.7" cy="205.8" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="506.7" cy="186.1" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="575.8" cy="240.4" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<circle cx="523.3" cy="231.5" r="2.6" fill="#1F4E79" fill-opacity="0.4"/>
+<polygon points="427.0,141.7 675.0,303.1 675.0,331.1 427.0,161.7" fill="#B84A39" fill-opacity="0.16"/>
+<line x1="427.0" y1="151.7" x2="675.0" y2="317.1" stroke="#B84A39" stroke-width="2.2"/>
+<text x="680" y="132" text-anchor="end" font-size="11.5" fill="#B84A39">r ≈ −0.68 (strongest predictor)</text>
+<text x="551.0" y="428" text-anchor="middle" font-size="11.5" fill="#262626">MolLogP</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01d · sns.boxplot &amp; sns.regplot</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 28–30</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">import</span> seaborn <span class="tok-kw">as</span> sns
+
+<span class="tok-cm"># Boxplot: median, IQR &amp; outliers per ring count</span>
+sns.boxplot(
+    data=df[df[<span class="tok-st">&quot;NumAromaticRings&quot;</span>] &lt;= <span class="tok-num">4</span>],
+    x=<span class="tok-st">&quot;NumAromaticRings&quot;</span>, y=<span class="tok-st">&quot;Solubility&quot;</span>,
+)
+
+<span class="tok-cm"># Regression plot on a 1,000-molecule sample</span>
+sns.regplot(
+    data=df.sample(<span class="tok-num">1000</span>, random_state=<span class="tok-num">0</span>),
+    x=<span class="tok-st">&quot;MolLogP&quot;</span>, y=<span class="tok-st">&quot;Solubility&quot;</span>,
+    scatter_kws={<span class="tok-st">&quot;s&quot;</span>: <span class="tok-num">6</span>, <span class="tok-st">&quot;alpha&quot;</span>: <span class="tok-num">0.4</span>},
+    line_kws={<span class="tok-st">&quot;color&quot;</span>: <span class="tok-st">&quot;#B84A39&quot;</span>},
+)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Boxplot confirms median drop AND wide ±2 logS spread
+Regplot shows strong negative slope with tight 95% CI</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DISTRIBUTIONS MATTER · </span>A single mean hides variance and outliers—sns.boxplot() exposes full interquartile spread, while sns.regplot() fits a trend + 95% CI in one line.</div>
+      </div>
+      <div class="slide-num">9 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Correlation Heatmap: Top Predictors &amp; Collinearity" data-notes="相关性热图是建模前的“透视镜”：务必锁定 vmin=-1 和 vmax=1 保证颜色对称。看第一行一眼就能挑出对溶解度影响最大的描述符（MolLogP 的 r = -0.68），看非对角线高相关区块则提前预警特征共线性问题（直通第二章 Ridge 回归）。">
+      <h2 class="slide-title">Correlation Heatmap: Top Predictors &amp; Collinearity</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Pearson Correlation Matrix Heatmap (sns.heatmap)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Instantly spots top predictors (Row 1) &amp; collinear feature pairs</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="126" y="129" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">logS</text>
+<text x="162" y="88" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">logS</text>
+<rect x="138" y="100" width="48" height="48" rx="4" fill="#E2E8F0" fill-opacity="0.70" stroke="#FFFFFF" stroke-width="1"/>
+<text x="162" y="129" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">+1.00</text>
+<rect x="190" y="100" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.65" stroke="#FFFFFF" stroke-width="1"/>
+<text x="214" y="129" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#FFFFFF">-0.68</text>
+<rect x="242" y="100" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.47" stroke="#FFFFFF" stroke-width="1"/>
+<text x="266" y="129" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.49</text>
+<rect x="294" y="100" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.44" stroke="#FFFFFF" stroke-width="1"/>
+<text x="318" y="129" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.46</text>
+<rect x="346" y="100" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.13" stroke="#FFFFFF" stroke-width="1"/>
+<text x="370" y="129" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.14</text>
+<rect x="398" y="100" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.21" stroke="#FFFFFF" stroke-width="1"/>
+<text x="422" y="129" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.22</text>
+<text x="126" y="181" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">MolLogP</text>
+<text x="214" y="88" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MolLogP</text>
+<rect x="138" y="152" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.65" stroke="#FFFFFF" stroke-width="1"/>
+<text x="162" y="181" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#FFFFFF">-0.68</text>
+<rect x="190" y="152" width="48" height="48" rx="4" fill="#E2E8F0" fill-opacity="0.70" stroke="#FFFFFF" stroke-width="1"/>
+<text x="214" y="181" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">+1.00</text>
+<rect x="242" y="152" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.40" stroke="#FFFFFF" stroke-width="1"/>
+<text x="266" y="181" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.42</text>
+<rect x="294" y="152" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.46" stroke="#FFFFFF" stroke-width="1"/>
+<text x="318" y="181" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.48</text>
+<rect x="346" y="152" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.29" stroke="#FFFFFF" stroke-width="1"/>
+<text x="370" y="181" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.31</text>
+<rect x="398" y="152" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.23" stroke="#FFFFFF" stroke-width="1"/>
+<text x="422" y="181" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.24</text>
+<text x="126" y="233" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">MolWt</text>
+<text x="266" y="88" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MolWt</text>
+<rect x="138" y="204" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.47" stroke="#FFFFFF" stroke-width="1"/>
+<text x="162" y="233" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.49</text>
+<rect x="190" y="204" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.40" stroke="#FFFFFF" stroke-width="1"/>
+<text x="214" y="233" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.42</text>
+<rect x="242" y="204" width="48" height="48" rx="4" fill="#E2E8F0" fill-opacity="0.70" stroke="#FFFFFF" stroke-width="1"/>
+<text x="266" y="233" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">+1.00</text>
+<rect x="294" y="204" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1"/>
+<text x="318" y="233" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#FFFFFF">+0.58</text>
+<rect x="346" y="204" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.44" stroke="#FFFFFF" stroke-width="1"/>
+<text x="370" y="233" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.46</text>
+<rect x="398" y="204" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.28" stroke="#FFFFFF" stroke-width="1"/>
+<text x="422" y="233" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.29</text>
+<text x="126" y="285" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">AromRng</text>
+<text x="318" y="88" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">AromRng</text>
+<rect x="138" y="256" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.44" stroke="#FFFFFF" stroke-width="1"/>
+<text x="162" y="285" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.46</text>
+<rect x="190" y="256" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.46" stroke="#FFFFFF" stroke-width="1"/>
+<text x="214" y="285" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.48</text>
+<rect x="242" y="256" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1"/>
+<text x="266" y="285" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#FFFFFF">+0.58</text>
+<rect x="294" y="256" width="48" height="48" rx="4" fill="#E2E8F0" fill-opacity="0.70" stroke="#FFFFFF" stroke-width="1"/>
+<text x="318" y="285" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">+1.00</text>
+<rect x="346" y="256" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.04" stroke="#FFFFFF" stroke-width="1"/>
+<text x="370" y="285" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.04</text>
+<rect x="398" y="256" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.02" stroke="#FFFFFF" stroke-width="1"/>
+<text x="422" y="285" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.02</text>
+<text x="126" y="337" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">TPSA</text>
+<text x="370" y="88" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">TPSA</text>
+<rect x="138" y="308" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.13" stroke="#FFFFFF" stroke-width="1"/>
+<text x="162" y="337" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.14</text>
+<rect x="190" y="308" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.29" stroke="#FFFFFF" stroke-width="1"/>
+<text x="214" y="337" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.31</text>
+<rect x="242" y="308" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.44" stroke="#FFFFFF" stroke-width="1"/>
+<text x="266" y="337" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.46</text>
+<rect x="294" y="308" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.04" stroke="#FFFFFF" stroke-width="1"/>
+<text x="318" y="337" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.04</text>
+<rect x="346" y="308" width="48" height="48" rx="4" fill="#E2E8F0" fill-opacity="0.70" stroke="#FFFFFF" stroke-width="1"/>
+<text x="370" y="337" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">+1.00</text>
+<rect x="398" y="308" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.63" stroke="#FFFFFF" stroke-width="1"/>
+<text x="422" y="337" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#FFFFFF">+0.66</text>
+<text x="126" y="389" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">HDonors</text>
+<text x="422" y="88" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">HDonors</text>
+<rect x="138" y="360" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.21" stroke="#FFFFFF" stroke-width="1"/>
+<text x="162" y="389" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.22</text>
+<rect x="190" y="360" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.23" stroke="#FFFFFF" stroke-width="1"/>
+<text x="214" y="389" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.24</text>
+<rect x="242" y="360" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.28" stroke="#FFFFFF" stroke-width="1"/>
+<text x="266" y="389" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">+0.29</text>
+<rect x="294" y="360" width="48" height="48" rx="4" fill="#1F4E79" fill-opacity="0.02" stroke="#FFFFFF" stroke-width="1"/>
+<text x="318" y="389" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">-0.02</text>
+<rect x="346" y="360" width="48" height="48" rx="4" fill="#B84A39" fill-opacity="0.63" stroke="#FFFFFF" stroke-width="1"/>
+<text x="370" y="389" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#FFFFFF">+0.66</text>
+<rect x="398" y="360" width="48" height="48" rx="4" fill="#E2E8F0" fill-opacity="0.70" stroke="#FFFFFF" stroke-width="1"/>
+<text x="422" y="389" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">+1.00</text>
+<rect x="476" y="102" width="212" height="142" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="582" y="128" text-anchor="middle" font-size="12.5" fill="#1F4E79">Top Predictors of logS</text>
+<line x1="492" y1="138" x2="672" y2="138" stroke="#CBD5E1" stroke-width="1"/>
+<text x="492" y="164" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">MolLogP  r = −0.68</text>
+<text x="492" y="190" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">MolWt    r = −0.49</text>
+<text x="492" y="216" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">AromRng  r = −0.46</text>
+<rect x="476" y="264" width="212" height="142" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="582" y="290" text-anchor="middle" font-size="12.5" fill="#B84A39">Collinearity Alert</text>
+<line x1="492" y1="300" x2="672" y2="300" stroke="#CBD5E1" stroke-width="1"/>
+<text x="492" y="326" font-size="12" font-family="Consolas, monospace" fill="#B84A39">TPSA ↔ HDonors (+0.66)</text>
+<text x="492" y="352" font-size="12" font-family="Consolas, monospace" fill="#B84A39">MolWt ↔ Arom   (+0.58)</text>
+<text x="492" y="382" font-size="11.5" fill="#666666">Correlated features destabilize</text>
+<text x="492" y="398" font-size="11.5" fill="#666666">linear weights → Ridge (Mod 02)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">01d · Pearson Correlation Matrix</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 32</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>cols = [
+    <span class="tok-st">&quot;Solubility&quot;</span>, <span class="tok-st">&quot;MolLogP&quot;</span>, <span class="tok-st">&quot;MolWt&quot;</span>,
+    <span class="tok-st">&quot;NumAromaticRings&quot;</span>, <span class="tok-st">&quot;TPSA&quot;</span>, <span class="tok-st">&quot;NumHDonors&quot;</span>,
+]
+corr = df[cols].corr()
+
+plt.figure(figsize=(<span class="tok-num">7.5</span>, <span class="tok-num">6</span>))
+sns.heatmap(
+    corr, annot=<span class="tok-kw">True</span>, fmt=<span class="tok-st">&quot;.2f&quot;</span>,
+    cmap=<span class="tok-st">&quot;RdBu_r&quot;</span>, vmin=-<span class="tok-num">1</span>, vmax=<span class="tok-num">1</span>, square=<span class="tok-kw">True</span>,
+)
+plt.title(<span class="tok-st">&quot;Pearson correlation matrix&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Top correlations with logS:
+  MolLogP (-0.68), MolWt (-0.49), AromRings (-0.46)
+Collinear pairs: TPSA &lt;-&gt; HDonors (+0.66)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">FEATURE DIAGNOSIS · </span>Always fix vmin=-1, vmax=1 on correlation heatmaps—Row 1 ranks your strongest ML features, while off-diagonal blocks warn of collinearity.</div>
+      </div>
+      <div class="slide-num">10 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · SciPy for Experimental Materials Science" data-notes="第四部分直接把 Python 带进材料实验室：用 SciPy 替代繁琐的手工 Origin 操作，实现可复现的 Arrhenius 活化能拟合、薄膜 XRD 自动寻峰标定和紫外-可见光谱定量积分。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">SciPy for Experimental Materials Science</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Nonlinear physical fitting, noisy XRD smoothing/indexing, and spectral integration</p>
+        <p class="div-desc">scipy.optimize.curve_fit · savgol_filter · find_peaks · peak_widths · trapezoid</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Matplotlib &amp; Fit</div><div class="div-step" >02 · AqSolDB EDA</div><div class="div-step" >03 · Seaborn Stats</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · SciPy Lab Tools</div></div>
+      <div class="slide-num">11 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="scipy.optimize.curve_fit: Extracting Arrhenius Ea" data-notes="面对阻抗谱变温电导率数据，只要用 def 写出物理方程，curve_fit() 就能自动拟合出最佳参数 popt，并通过协方差矩阵对角线开方直接给出标准误差 ± 0.007 eV，彻底告别手工拉直线。">
+      <h2 class="slide-title">scipy.optimize.curve_fit: Extracting Arrhenius Ea</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">scipy.optimize.curve_fit: Solid Electrolyte Arrhenius Fitting</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">σ(T) = A · exp(−Ea / kBT)  →  Extracted Ea = 0.343 ± 0.007 eV (True: 0.34 eV)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="92" y1="384" x2="666" y2="384" stroke="#262626" stroke-width="1.3"/>
+<line x1="92" y1="384" x2="92" y2="98" stroke="#262626" stroke-width="1.3"/>
+<line x1="92" y1="332.0" x2="666" y2="332.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="82" y="336.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-7</text>
+<line x1="92" y1="280.0" x2="666" y2="280.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="82" y="284.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-6</text>
+<line x1="92" y1="228.0" x2="666" y2="228.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="82" y="232.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-5</text>
+<line x1="92" y1="176.0" x2="666" y2="176.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="82" y="180.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-4</text>
+<line x1="92" y1="124.0" x2="666" y2="124.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="82" y="128.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-3</text>
+<text x="177.0" y="404" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">2.4</text>
+<text x="262.1" y="404" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">2.6</text>
+<text x="347.1" y="404" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">2.8</text>
+<text x="432.1" y="404" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">3.0</text>
+<text x="517.2" y="404" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">3.2</text>
+<text x="602.2" y="404" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">3.4</text>
+<path d="M 134.5,125.2 L 146.7,131.1 L 158.9,137.1 L 171.1,143.0 L 183.4,149.0 L 195.6,154.9 L 207.8,160.9 L 220.0,166.8 L 232.2,172.8 L 244.4,178.7 L 256.6,184.7 L 268.8,190.6 L 281.0,196.5 L 293.3,202.5 L 305.5,208.4 L 317.7,214.4 L 329.9,220.3 L 342.1,226.3 L 354.3,232.2 L 366.5,238.2 L 378.7,244.1 L 390.9,250.1 L 403.1,256.0 L 415.4,262.0 L 427.6,267.9 L 439.8,273.9 L 452.0,279.8 L 464.2,285.8 L 476.4,291.7 L 488.6,297.7 L 500.8,303.6 L 513.0,309.6 L 525.3,315.5 L 537.5,321.5 L 549.7,327.4 L 561.9,333.4 L 574.1,339.3 L 586.3,345.3 L 598.5,351.2 L 610.7,357.2" fill="none" stroke="#B84A39" stroke-width="2.2"/>
+<circle cx="583.4" cy="344.9" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="515.0" cy="308.6" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="433.4" cy="275.9" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="361.1" cy="230.8" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="296.5" cy="202.0" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="224.9" cy="170.3" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="161.8" cy="139.9" r="5.5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.2"/>
+<rect x="116" y="256" width="266" height="104" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="134" y="282" font-size="12.5" fill="#B84A39">curve_fit() Output + Uncertainty</text>
+<line x1="134" y1="292" x2="364" y2="292" stroke="#CBD5E1" stroke-width="1"/>
+<text x="134" y="316" font-size="12.5" font-family="Consolas, monospace" fill="#262626">Ea = 0.343 ± 0.007 eV</text>
+<text x="134" y="340" font-size="11.5" font-family="Consolas, monospace" fill="#666666">err = np.sqrt(np.diag(pcov))</text>
+<text x="379.0" y="428" text-anchor="middle" font-size="12" fill="#262626">1000 / T  (K⁻¹)</text>
+<text x="40" y="241.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 40 241.0)">ln(σ)  (a.u.)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01d · Nonlinear Physical Fitting + Error Bars</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 38</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> scipy.optimize <span class="tok-kw">import</span> curve_fit
+k_B = <span class="tok-num">8.617333e-5</span>  <span class="tok-cm"># eV/K</span>
+
+<span class="tok-kw">def</span> arrhenius_log(T, A, Ea):
+    <span class="tok-kw">return</span> np.log(A) - Ea / (k_B * T)
+
+popt, pcov = curve_fit(
+    arrhenius_log, T_exp, np.log(sigma_exp),
+    p0=[<span class="tok-num">100.0</span>, <span class="tok-num">0.3</span>],
+)
+perr = np.sqrt(np.diag(pcov))
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Ea = {popt[1]:.3f} ± {perr[1]:.3f} eV&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>[Arrhenius Fit]
+Ea = 0.343 ± 0.007 eV  (True value: 0.340 eV)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">UNCERTAINTY QUANTIFICATION · </span>curve_fit() returns both optimal physical parameters (popt) and their covariance matrix (pcov)—always report ± np.sqrt(np.diag(pcov)).</div>
+      </div>
+      <div class="slide-num">12 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="savgol_filter &amp; find_peaks: Automated XRD Indexing" data-notes="实验测出的 XRD 或拉曼谱图总带探测器噪声。先用 savgol_filter 在不压扁尖峰的前提下平滑噪声，再用 find_peaks 配合显著度 prominence 和最小峰距 distance 自动标出 4 个钙钛矿布拉格衍射峰，并一键算出半高宽 FWHM。">
+      <h2 class="slide-title">savgol_filter &amp; find_peaks: Automated XRD Indexing</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">savgol_filter + find_peaks: Automated Thin-Film XRD Indexing</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Perovskite thin film: noisy raw signal (slate) → Savitzky-Golay (Navy) → 4 Bragg peaks (Coral)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="78" y1="388" x2="672" y2="388" stroke="#262626" stroke-width="1.3"/>
+<line x1="78" y1="388" x2="78" y2="98" stroke="#262626" stroke-width="1.3"/>
+<text x="78.0" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">10°</text>
+<text x="196.8" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">20°</text>
+<text x="315.6" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">30°</text>
+<text x="434.4" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">40°</text>
+<text x="553.2" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">50°</text>
+<text x="672.0" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">60°</text>
+<path d="M 78.0,335.4 L 80.4,334.2 L 82.8,338.0 L 85.1,342.0 L 87.5,340.0 L 89.9,343.5 L 92.3,337.9 L 94.6,330.9 L 97.0,342.0 L 99.4,343.2 L 101.8,337.2 L 104.1,338.4 L 106.5,340.3 L 108.9,346.7 L 111.3,341.6 L 113.6,336.5 L 116.0,342.1 L 118.4,315.2 L 120.8,273.3 L 123.1,195.5 L 125.5,139.0 L 127.9,130.1 L 130.3,196.6 L 132.6,262.7 L 135.0,314.3 L 137.4,338.8 L 139.8,359.3 L 142.2,349.6 L 144.5,347.3 L 146.9,346.8 L 149.3,356.6 L 151.7,350.9 L 154.0,354.1 L 156.4,353.5 L 158.8,343.0 L 161.2,354.1 L 163.5,350.0 L 165.9,345.0 L 168.3,353.8 L 170.7,351.4 L 173.0,350.4 L 175.4,351.0 L 177.8,358.8 L 180.2,351.5 L 182.5,344.4 L 184.9,361.5 L 187.3,347.9 L 189.7,352.4 L 192.0,357.1 L 194.4,342.1 L 196.8,349.6 L 199.2,361.2 L 201.6,354.1 L 203.9,351.5 L 206.3,356.2 L 208.7,351.4 L 211.1,356.0 L 213.4,352.0 L 215.8,347.8 L 218.2,360.3 L 220.6,355.4 L 222.9,359.5 L 225.3,356.4 L 227.7,364.2 L 230.1,360.9 L 232.4,358.9 L 234.8,352.8 L 237.2,351.6 L 239.6,366.2 L 241.9,363.3 L 244.3,355.2 L 246.7,370.7 L 249.1,362.1 L 251.4,360.2 L 253.8,352.5 L 256.2,356.0 L 258.6,362.1 L 261.0,362.6 L 263.3,362.1 L 265.7,352.0 L 268.1,363.5 L 270.5,363.0 L 272.8,359.4 L 275.2,362.3 L 277.6,363.0 L 280.0,368.3 L 282.3,361.3 L 284.7,360.5 L 287.1,340.4 L 289.5,318.3 L 291.8,281.8 L 294.2,236.1 L 296.6,223.9 L 299.0,234.3 L 301.3,282.4 L 303.7,319.8 L 306.1,356.0 L 308.5,357.7 L 310.8,373.1 L 313.2,376.1 L 315.6,366.4 L 318.0,370.0 L 320.4,363.8 L 322.7,351.0 L 325.1,366.2 L 327.5,357.8 L 329.9,338.1 L 332.2,313.8 L 334.6,294.0 L 337.0,280.8 L 339.4,280.4 L 341.7,301.8 L 344.1,335.5 L 346.5,349.3 L 348.9,359.7 L 351.2,370.9 L 353.6,364.9 L 356.0,372.0 L 358.4,361.6 L 360.7,366.2 L 363.1,367.0 L 365.5,371.0 L 367.9,368.4 L 370.2,379.4 L 372.6,374.5 L 375.0,366.0 L 377.4,380.6 L 379.8,363.4 L 382.1,378.6 L 384.5,364.2 L 386.9,373.6 L 389.3,364.3 L 391.6,368.1 L 394.0,377.9 L 396.4,361.9 L 398.8,360.9 L 401.1,369.7 L 403.5,371.0 L 405.9,370.5 L 408.3,375.3 L 410.6,363.4 L 413.0,373.0 L 415.4,370.3 L 417.8,374.6 L 420.1,373.7 L 422.5,377.4 L 424.9,362.1 L 427.3,368.1 L 429.6,356.3 L 432.0,351.6 L 434.4,340.5 L 436.8,321.9 L 439.2,312.3 L 441.5,309.1 L 443.9,322.5 L 446.3,338.7 L 448.7,360.3 L 451.0,367.4 L 453.4,358.6 L 455.8,374.4 L 458.2,377.5 L 460.5,369.7 L 462.9,363.6 L 465.3,380.3 L 467.7,373.1 L 470.0,375.6 L 472.4,382.3 L 474.8,367.9 L 477.2,372.3 L 479.5,371.9 L 481.9,376.7 L 484.3,369.8 L 486.7,375.6 L 489.0,373.4 L 491.4,379.1 L 493.8,379.8 L 496.2,365.0 L 498.6,375.8 L 500.9,371.2 L 503.3,373.2 L 505.7,375.6 L 508.1,376.1 L 510.4,369.5 L 512.8,375.0 L 515.2,374.2 L 517.6,373.2 L 519.9,366.6 L 522.3,369.5 L 524.7,371.3 L 527.1,376.9 L 529.4,381.7 L 531.8,368.2 L 534.2,368.2 L 536.6,374.7 L 538.9,370.8 L 541.3,369.4 L 543.7,369.2 L 546.1,368.7 L 548.4,376.8 L 550.8,365.4 L 553.2,381.5 L 555.6,369.3 L 558.0,371.5 L 560.3,369.3 L 562.7,363.5 L 565.1,365.9 L 567.5,381.2 L 569.8,384.4 L 572.2,369.9 L 574.6,380.6 L 577.0,374.8 L 579.3,369.9 L 581.7,384.3 L 584.1,387.1 L 586.5,373.4 L 588.8,374.7 L 591.2,376.4 L 593.6,374.8 L 596.0,380.1 L 598.3,383.9 L 600.7,376.1 L 603.1,380.8 L 605.5,384.8 L 607.8,372.4 L 610.2,375.7 L 612.6,373.0 L 615.0,381.1 L 617.4,379.3 L 619.7,381.3 L 622.1,380.7 L 624.5,374.4 L 626.9,380.1 L 629.2,373.6 L 631.6,373.7 L 634.0,364.0 L 636.4,383.8 L 638.7,370.6 L 641.1,376.3 L 643.5,375.9 L 645.9,384.3 L 648.2,378.6 L 650.6,371.6 L 653.0,376.5 L 655.4,375.5 L 657.7,377.7 L 660.1,369.4 L 662.5,376.2 L 664.9,388.9 L 667.2,380.2 L 669.6,387.6 L 672.0,395.1" fill="none" stroke="#CBD5E1" stroke-width="1.2"/>
+<path d="M 78.0,335.4 L 80.4,335.9 L 82.8,336.4 L 85.1,336.9 L 87.5,337.3 L 89.9,337.8 L 92.3,338.2 L 94.6,338.7 L 97.0,339.1 L 99.4,339.6 L 101.8,340.0 L 104.1,340.4 L 106.5,340.9 L 108.9,341.3 L 111.3,341.5 L 113.6,340.5 L 116.0,334.3 L 118.4,312.5 L 120.8,262.3 L 123.1,188.1 L 125.5,128.3 L 127.9,128.7 L 130.3,189.2 L 132.6,264.2 L 135.0,315.2 L 137.4,337.7 L 139.8,344.7 L 142.2,346.5 L 144.5,347.0 L 146.9,347.4 L 149.3,347.8 L 151.7,348.1 L 154.0,348.5 L 156.4,348.8 L 158.8,349.1 L 161.2,349.5 L 163.5,349.8 L 165.9,350.1 L 168.3,350.4 L 170.7,350.7 L 173.0,351.0 L 175.4,351.4 L 177.8,351.7 L 180.2,352.0 L 182.5,352.3 L 184.9,352.6 L 187.3,352.8 L 189.7,353.1 L 192.0,353.4 L 194.4,353.7 L 196.8,354.0 L 199.2,354.3 L 201.6,354.5 L 203.9,354.8 L 206.3,355.1 L 208.7,355.3 L 211.1,355.6 L 213.4,355.8 L 215.8,356.1 L 218.2,356.4 L 220.6,356.6 L 222.9,356.9 L 225.3,357.1 L 227.7,357.3 L 230.1,357.6 L 232.4,357.8 L 234.8,358.0 L 237.2,358.3 L 239.6,358.5 L 241.9,358.7 L 244.3,359.0 L 246.7,359.2 L 249.1,359.4 L 251.4,359.6 L 253.8,359.8 L 256.2,360.0 L 258.6,360.2 L 261.0,360.4 L 263.3,360.7 L 265.7,360.9 L 268.1,361.1 L 270.5,361.3 L 272.8,361.4 L 275.2,361.6 L 277.6,361.8 L 280.0,361.9 L 282.3,361.2 L 284.7,358.0 L 287.1,347.2 L 289.5,322.1 L 291.8,281.7 L 294.2,240.0 L 296.6,221.9 L 299.0,240.4 L 301.3,282.4 L 303.7,323.2 L 306.1,348.6 L 308.5,359.7 L 310.8,363.3 L 313.2,364.3 L 315.6,364.6 L 318.0,364.7 L 320.4,364.7 L 322.7,364.0 L 325.1,361.4 L 327.5,354.2 L 329.9,339.3 L 332.2,316.7 L 334.6,293.0 L 337.0,279.6 L 339.4,284.5 L 341.7,304.8 L 344.1,329.5 L 346.5,348.9 L 348.9,359.9 L 351.2,364.8 L 353.6,366.5 L 356.0,367.0 L 358.4,367.2 L 360.7,367.3 L 363.1,367.5 L 365.5,367.6 L 367.9,367.7 L 370.2,367.8 L 372.6,368.0 L 375.0,368.1 L 377.4,368.2 L 379.8,368.3 L 382.1,368.4 L 384.5,368.6 L 386.9,368.7 L 389.3,368.8 L 391.6,368.9 L 394.0,369.0 L 396.4,369.1 L 398.8,369.2 L 401.1,369.3 L 403.5,369.4 L 405.9,369.5 L 408.3,369.7 L 410.6,369.8 L 413.0,369.9 L 415.4,370.0 L 417.8,370.0 L 420.1,370.1 L 422.5,370.0 L 424.9,369.4 L 427.3,367.2 L 429.6,362.0 L 432.0,351.7 L 434.4,336.5 L 436.8,320.0 L 439.2,309.0 L 441.5,309.1 L 443.9,320.3 L 446.3,336.9 L 448.7,352.3 L 451.0,362.8 L 453.4,368.2 L 455.8,370.5 L 458.2,371.3 L 460.5,371.6 L 462.9,371.7 L 465.3,371.8 L 467.7,371.9 L 470.0,372.0 L 472.4,372.1 L 474.8,372.1 L 477.2,372.2 L 479.5,372.3 L 481.9,372.4 L 484.3,372.4 L 486.7,372.5 L 489.0,372.6 L 491.4,372.6 L 493.8,372.7 L 496.2,372.8 L 498.6,372.9 L 500.9,372.9 L 503.3,373.0 L 505.7,373.1 L 508.1,373.1 L 510.4,373.2 L 512.8,373.2 L 515.2,373.3 L 517.6,373.4 L 519.9,373.4 L 522.3,373.5 L 524.7,373.6 L 527.1,373.6 L 529.4,373.7 L 531.8,373.7 L 534.2,373.8 L 536.6,373.8 L 538.9,373.9 L 541.3,374.0 L 543.7,374.0 L 546.1,374.1 L 548.4,374.1 L 550.8,374.2 L 553.2,374.2 L 555.6,374.3 L 558.0,374.3 L 560.3,374.4 L 562.7,374.4 L 565.1,374.5 L 567.5,374.5 L 569.8,374.6 L 572.2,374.6 L 574.6,374.7 L 577.0,374.7 L 579.3,374.8 L 581.7,374.8 L 584.1,374.9 L 586.5,374.9 L 588.8,374.9 L 591.2,375.0 L 593.6,375.0 L 596.0,375.1 L 598.3,375.1 L 600.7,375.2 L 603.1,375.2 L 605.5,375.2 L 607.8,375.3 L 610.2,375.3 L 612.6,375.4 L 615.0,375.4 L 617.4,375.4 L 619.7,375.5 L 622.1,375.5 L 624.5,375.6 L 626.9,375.6 L 629.2,375.6 L 631.6,375.7 L 634.0,375.7 L 636.4,375.7 L 638.7,375.8 L 641.1,375.8 L 643.5,375.8 L 645.9,375.9 L 648.2,375.9 L 650.6,375.9 L 653.0,376.0 L 655.4,376.0 L 657.7,376.0 L 660.1,376.1 L 662.5,376.1 L 664.9,376.1 L 667.2,376.2 L 669.6,376.2 L 672.0,376.2" fill="none" stroke="#1F4E79" stroke-width="1.9"/>
+<circle cx="126.7" cy="119.5" r="4.5" fill="#B84A39"/>
+<text x="126.7" y="109.5" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">(110) 14.1°</text>
+<circle cx="296.6" cy="221.9" r="4.5" fill="#B84A39"/>
+<text x="296.6" y="211.9" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">(220) 28.4°</text>
+<circle cx="337.6" cy="279.0" r="4.5" fill="#B84A39"/>
+<text x="337.6" y="269.0" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">(310) 31.9°</text>
+<circle cx="440.3" cy="307.5" r="4.5" fill="#B84A39"/>
+<text x="440.3" y="297.5" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">(222) 40.5°</text>
+<rect x="470" y="102" width="194" height="78" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="484" y1="122" x2="512" y2="122" stroke="#CBD5E1" stroke-width="2"/>
+<text x="520" y="126" font-size="11.5" fill="#666666">Raw noisy XRD</text>
+<line x1="484" y1="144" x2="512" y2="144" stroke="#1F4E79" stroke-width="2"/>
+<text x="520" y="148" font-size="11.5" fill="#1F4E79">Savitzky-Golay smooth</text>
+<circle cx="498" cy="166" r="4" fill="#B84A39"/>
+<text x="520" y="170" font-size="11.5" fill="#B84A39">find_peaks() + FWHM</text>
+<text x="375.0" y="430" text-anchor="middle" font-size="12" fill="#262626">Diffraction angle 2θ (deg)</text>
+<text x="38" y="243.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 38 243.0)">Intensity (a.u.)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">01d · Smoothing &amp; Bragg Peak Detection</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 40</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> scipy.signal <span class="tok-kw">import</span> savgol_filter, find_peaks, peak_widths
+
+<span class="tok-cm"># 1. Preserve peak height while removing detector noise</span>
+y_smooth = savgol_filter(y_noisy, window_length=<span class="tok-num">15</span>,
+                         polyorder=<span class="tok-num">3</span>)
+
+<span class="tok-cm"># 2. Auto-detect Bragg peaks by prominence &amp; spacing</span>
+peaks, props = find_peaks(
+    y_smooth, prominence=<span class="tok-num">80.0</span>, distance=<span class="tok-num">25</span>
+)
+<span class="tok-cm"># 3. Compute FWHM (deg) for Scherrer crystallite size</span>
+widths, *_ = peak_widths(y_smooth, peaks, rel_height=<span class="tok-num">0.5</span>)
+fwhm_deg = widths * step_deg</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Detected 4 Bragg peaks:
+  (110) 2θ = 14.10° | I = 712.5 | FWHM = 0.71°
+  (220) 2θ = 28.40° | I = 431.4 | FWHM = 0.82°
+  (310) 2θ = 31.85° | (222) 2θ = 40.50°</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SPECTRAL AUTOMATION · </span>Savitzky-Golay filtering smooths detector noise without flattening sharp XRD/Raman peaks; prominence + distance prevent false noise triggers.</div>
+      </div>
+      <div class="slide-num">13 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="scipy.integrate.trapezoid: Quantitative UV-Vis Area" data-notes="比较共轭高分子薄膜旋涂态与热退火态的紫外-可见吸收总强度时，直接调用 scipy.integrate.trapezoid(y, x) 做梯形数值积分，两行代码就能定量算出退火后振子肩峰增强带来的 +13.8% 吸收面积提升。">
+      <h2 class="slide-title">scipy.integrate.trapezoid: Quantitative UV-Vis Area</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">scipy.integrate.trapezoid: Conjugated Polymer UV-Vis Area</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">As-cast (74.56 Abs·nm) vs. Thermal Annealed (84.82 Abs·nm, +13.8% with 0-0 / 0-1 shoulders)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="78" y1="388" x2="672" y2="388" stroke="#262626" stroke-width="1.3"/>
+<line x1="78" y1="388" x2="78" y2="102" stroke="#262626" stroke-width="1.3"/>
+<text x="78.0" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">350</text>
+<text x="162.9" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">400</text>
+<text x="247.7" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">450</text>
+<text x="332.6" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">500</text>
+<text x="417.4" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">550</text>
+<text x="502.3" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">600</text>
+<text x="587.1" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">650</text>
+<text x="672.0" y="408" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">700</text>
+<path d="M 78.0,387.9 L 82.2,387.9 L 86.5,387.9 L 90.7,387.9 L 95.0,387.9 L 99.2,387.8 L 103.5,387.8 L 107.7,387.7 L 111.9,387.7 L 116.2,387.6 L 120.4,387.5 L 124.7,387.4 L 128.9,387.2 L 133.2,387.1 L 137.4,386.9 L 141.6,386.7 L 145.9,386.4 L 150.1,386.1 L 154.4,385.7 L 158.6,385.2 L 162.9,384.7 L 167.1,384.1 L 171.3,383.4 L 175.6,382.6 L 179.8,381.7 L 184.1,380.6 L 188.3,379.4 L 192.6,378.1 L 196.8,376.5 L 201.0,374.8 L 205.3,372.9 L 209.5,370.7 L 213.8,368.4 L 218.0,365.7 L 222.3,362.8 L 226.5,359.7 L 230.7,356.2 L 235.0,352.4 L 239.2,348.4 L 243.5,344.0 L 247.7,339.3 L 252.0,334.4 L 256.2,329.1 L 260.4,323.5 L 264.7,317.7 L 268.9,311.5 L 273.2,305.2 L 277.4,298.7 L 281.7,291.9 L 285.9,285.0 L 290.1,278.1 L 294.4,271.0 L 298.6,264.0 L 302.9,257.0 L 307.1,250.1 L 311.4,243.3 L 315.6,236.7 L 319.8,230.3 L 324.1,224.3 L 328.3,218.5 L 332.6,213.1 L 336.8,208.1 L 341.1,203.4 L 345.3,199.1 L 349.5,195.0 L 353.8,191.2 L 358.0,187.6 L 362.3,184.1 L 366.5,180.5 L 370.8,176.8 L 375.0,172.9 L 379.2,168.7 L 383.5,164.2 L 387.7,159.4 L 392.0,154.3 L 396.2,149.3 L 400.5,144.4 L 404.7,140.0 L 408.9,136.4 L 413.2,134.0 L 417.4,133.1 L 421.7,134.1 L 425.9,137.1 L 430.2,142.4 L 434.4,149.8 L 438.6,159.4 L 442.9,170.6 L 447.1,183.3 L 451.4,196.8 L 455.6,210.5 L 459.9,223.8 L 464.1,236.2 L 468.3,247.1 L 472.6,256.0 L 476.8,262.8 L 481.1,267.5 L 485.3,270.3 L 489.6,271.6 L 493.8,272.0 L 498.0,272.2 L 502.3,272.9 L 506.5,274.8 L 510.8,278.3 L 515.0,283.6 L 519.3,290.8 L 523.5,299.6 L 527.7,309.6 L 532.0,320.1 L 536.2,330.7 L 540.5,340.9 L 544.7,350.2 L 549.0,358.4 L 553.2,365.2 L 557.4,370.8 L 561.7,375.3 L 565.9,378.6 L 570.2,381.2 L 574.4,383.0 L 578.7,384.3 L 582.9,385.2 L 587.1,385.9 L 591.4,386.4 L 595.6,386.7 L 599.9,387.0 L 604.1,387.2 L 608.4,387.4 L 612.6,387.5 L 616.8,387.6 L 621.1,387.7 L 625.3,387.7 L 629.6,387.8 L 633.8,387.8 L 638.1,387.9 L 642.3,387.9 L 646.5,387.9 L 650.8,387.9 L 655.0,387.9 L 659.3,388.0 L 663.5,388.0 L 667.8,388.0 L 672.0,388.0 L 672.0,388 L 78.0,388 Z" fill="url(#gCoral)"/>
+<path d="M 78.0,387.2 L 82.2,387.0 L 86.5,386.9 L 90.7,386.7 L 95.0,386.4 L 99.2,386.1 L 103.5,385.8 L 107.7,385.5 L 111.9,385.0 L 116.2,384.6 L 120.4,384.0 L 124.7,383.4 L 128.9,382.7 L 133.2,381.9 L 137.4,381.0 L 141.6,380.0 L 145.9,378.8 L 150.1,377.6 L 154.4,376.2 L 158.6,374.6 L 162.9,372.9 L 167.1,371.0 L 171.3,368.9 L 175.6,366.7 L 179.8,364.2 L 184.1,361.5 L 188.3,358.6 L 192.6,355.4 L 196.8,352.0 L 201.0,348.4 L 205.3,344.5 L 209.5,340.4 L 213.8,336.0 L 218.0,331.3 L 222.3,326.5 L 226.5,321.3 L 230.7,316.0 L 235.0,310.4 L 239.2,304.6 L 243.5,298.6 L 247.7,292.5 L 252.0,286.2 L 256.2,279.8 L 260.4,273.3 L 264.7,266.7 L 268.9,260.2 L 273.2,253.6 L 277.4,247.0 L 281.7,240.6 L 285.9,234.3 L 290.1,228.1 L 294.4,222.1 L 298.6,216.4 L 302.9,211.0 L 307.1,205.8 L 311.4,201.1 L 315.6,196.7 L 319.8,192.8 L 324.1,189.3 L 328.3,186.3 L 332.6,183.9 L 336.8,181.9 L 341.1,180.5 L 345.3,179.7 L 349.5,179.4 L 353.8,179.7 L 358.0,180.5 L 362.3,181.9 L 366.5,183.9 L 370.8,186.3 L 375.0,189.3 L 379.2,192.8 L 383.5,196.7 L 387.7,201.1 L 392.0,205.8 L 396.2,211.0 L 400.5,216.4 L 404.7,222.1 L 408.9,228.1 L 413.2,234.3 L 417.4,240.6 L 421.7,247.0 L 425.9,253.6 L 430.2,260.2 L 434.4,266.7 L 438.6,273.3 L 442.9,279.8 L 447.1,286.2 L 451.4,292.5 L 455.6,298.6 L 459.9,304.6 L 464.1,310.4 L 468.3,316.0 L 472.6,321.3 L 476.8,326.5 L 481.1,331.3 L 485.3,336.0 L 489.6,340.4 L 493.8,344.5 L 498.0,348.4 L 502.3,352.0 L 506.5,355.4 L 510.8,358.6 L 515.0,361.5 L 519.3,364.2 L 523.5,366.7 L 527.7,368.9 L 532.0,371.0 L 536.2,372.9 L 540.5,374.6 L 544.7,376.2 L 549.0,377.6 L 553.2,378.8 L 557.4,380.0 L 561.7,381.0 L 565.9,381.9 L 570.2,382.7 L 574.4,383.4 L 578.7,384.0 L 582.9,384.6 L 587.1,385.0 L 591.4,385.5 L 595.6,385.8 L 599.9,386.1 L 604.1,386.4 L 608.4,386.7 L 612.6,386.9 L 616.8,387.0 L 621.1,387.2 L 625.3,387.3 L 629.6,387.4 L 633.8,387.5 L 638.1,387.6 L 642.3,387.7 L 646.5,387.7 L 650.8,387.8 L 655.0,387.8 L 659.3,387.8 L 663.5,387.9 L 667.8,387.9 L 672.0,387.9 L 672.0,388 L 78.0,388 Z" fill="url(#gNavy)"/>
+<path d="M 78.0,387.2 L 82.2,387.0 L 86.5,386.9 L 90.7,386.7 L 95.0,386.4 L 99.2,386.1 L 103.5,385.8 L 107.7,385.5 L 111.9,385.0 L 116.2,384.6 L 120.4,384.0 L 124.7,383.4 L 128.9,382.7 L 133.2,381.9 L 137.4,381.0 L 141.6,380.0 L 145.9,378.8 L 150.1,377.6 L 154.4,376.2 L 158.6,374.6 L 162.9,372.9 L 167.1,371.0 L 171.3,368.9 L 175.6,366.7 L 179.8,364.2 L 184.1,361.5 L 188.3,358.6 L 192.6,355.4 L 196.8,352.0 L 201.0,348.4 L 205.3,344.5 L 209.5,340.4 L 213.8,336.0 L 218.0,331.3 L 222.3,326.5 L 226.5,321.3 L 230.7,316.0 L 235.0,310.4 L 239.2,304.6 L 243.5,298.6 L 247.7,292.5 L 252.0,286.2 L 256.2,279.8 L 260.4,273.3 L 264.7,266.7 L 268.9,260.2 L 273.2,253.6 L 277.4,247.0 L 281.7,240.6 L 285.9,234.3 L 290.1,228.1 L 294.4,222.1 L 298.6,216.4 L 302.9,211.0 L 307.1,205.8 L 311.4,201.1 L 315.6,196.7 L 319.8,192.8 L 324.1,189.3 L 328.3,186.3 L 332.6,183.9 L 336.8,181.9 L 341.1,180.5 L 345.3,179.7 L 349.5,179.4 L 353.8,179.7 L 358.0,180.5 L 362.3,181.9 L 366.5,183.9 L 370.8,186.3 L 375.0,189.3 L 379.2,192.8 L 383.5,196.7 L 387.7,201.1 L 392.0,205.8 L 396.2,211.0 L 400.5,216.4 L 404.7,222.1 L 408.9,228.1 L 413.2,234.3 L 417.4,240.6 L 421.7,247.0 L 425.9,253.6 L 430.2,260.2 L 434.4,266.7 L 438.6,273.3 L 442.9,279.8 L 447.1,286.2 L 451.4,292.5 L 455.6,298.6 L 459.9,304.6 L 464.1,310.4 L 468.3,316.0 L 472.6,321.3 L 476.8,326.5 L 481.1,331.3 L 485.3,336.0 L 489.6,340.4 L 493.8,344.5 L 498.0,348.4 L 502.3,352.0 L 506.5,355.4 L 510.8,358.6 L 515.0,361.5 L 519.3,364.2 L 523.5,366.7 L 527.7,368.9 L 532.0,371.0 L 536.2,372.9 L 540.5,374.6 L 544.7,376.2 L 549.0,377.6 L 553.2,378.8 L 557.4,380.0 L 561.7,381.0 L 565.9,381.9 L 570.2,382.7 L 574.4,383.4 L 578.7,384.0 L 582.9,384.6 L 587.1,385.0 L 591.4,385.5 L 595.6,385.8 L 599.9,386.1 L 604.1,386.4 L 608.4,386.7 L 612.6,386.9 L 616.8,387.0 L 621.1,387.2 L 625.3,387.3 L 629.6,387.4 L 633.8,387.5 L 638.1,387.6 L 642.3,387.7 L 646.5,387.7 L 650.8,387.8 L 655.0,387.8 L 659.3,387.8 L 663.5,387.9 L 667.8,387.9 L 672.0,387.9" fill="none" stroke="#1F4E79" stroke-width="2.0" stroke-dasharray="5 3"/>
+<path d="M 78.0,387.9 L 82.2,387.9 L 86.5,387.9 L 90.7,387.9 L 95.0,387.9 L 99.2,387.8 L 103.5,387.8 L 107.7,387.7 L 111.9,387.7 L 116.2,387.6 L 120.4,387.5 L 124.7,387.4 L 128.9,387.2 L 133.2,387.1 L 137.4,386.9 L 141.6,386.7 L 145.9,386.4 L 150.1,386.1 L 154.4,385.7 L 158.6,385.2 L 162.9,384.7 L 167.1,384.1 L 171.3,383.4 L 175.6,382.6 L 179.8,381.7 L 184.1,380.6 L 188.3,379.4 L 192.6,378.1 L 196.8,376.5 L 201.0,374.8 L 205.3,372.9 L 209.5,370.7 L 213.8,368.4 L 218.0,365.7 L 222.3,362.8 L 226.5,359.7 L 230.7,356.2 L 235.0,352.4 L 239.2,348.4 L 243.5,344.0 L 247.7,339.3 L 252.0,334.4 L 256.2,329.1 L 260.4,323.5 L 264.7,317.7 L 268.9,311.5 L 273.2,305.2 L 277.4,298.7 L 281.7,291.9 L 285.9,285.0 L 290.1,278.1 L 294.4,271.0 L 298.6,264.0 L 302.9,257.0 L 307.1,250.1 L 311.4,243.3 L 315.6,236.7 L 319.8,230.3 L 324.1,224.3 L 328.3,218.5 L 332.6,213.1 L 336.8,208.1 L 341.1,203.4 L 345.3,199.1 L 349.5,195.0 L 353.8,191.2 L 358.0,187.6 L 362.3,184.1 L 366.5,180.5 L 370.8,176.8 L 375.0,172.9 L 379.2,168.7 L 383.5,164.2 L 387.7,159.4 L 392.0,154.3 L 396.2,149.3 L 400.5,144.4 L 404.7,140.0 L 408.9,136.4 L 413.2,134.0 L 417.4,133.1 L 421.7,134.1 L 425.9,137.1 L 430.2,142.4 L 434.4,149.8 L 438.6,159.4 L 442.9,170.6 L 447.1,183.3 L 451.4,196.8 L 455.6,210.5 L 459.9,223.8 L 464.1,236.2 L 468.3,247.1 L 472.6,256.0 L 476.8,262.8 L 481.1,267.5 L 485.3,270.3 L 489.6,271.6 L 493.8,272.0 L 498.0,272.2 L 502.3,272.9 L 506.5,274.8 L 510.8,278.3 L 515.0,283.6 L 519.3,290.8 L 523.5,299.6 L 527.7,309.6 L 532.0,320.1 L 536.2,330.7 L 540.5,340.9 L 544.7,350.2 L 549.0,358.4 L 553.2,365.2 L 557.4,370.8 L 561.7,375.3 L 565.9,378.6 L 570.2,381.2 L 574.4,383.0 L 578.7,384.3 L 582.9,385.2 L 587.1,385.9 L 591.4,386.4 L 595.6,386.7 L 599.9,387.0 L 604.1,387.2 L 608.4,387.4 L 612.6,387.5 L 616.8,387.6 L 621.1,387.7 L 625.3,387.7 L 629.6,387.8 L 633.8,387.8 L 638.1,387.9 L 642.3,387.9 L 646.5,387.9 L 650.8,387.9 L 655.0,387.9 L 659.3,388.0 L 663.5,388.0 L 667.8,388.0 L 672.0,388.0" fill="none" stroke="#B84A39" stroke-width="2.3"/>
+<text x="439.0" y="144.5" font-size="11" fill="#B84A39">0-1 vibronic (558 nm)</text>
+<text x="518.8" y="272.3" font-size="11" fill="#B84A39">0-0 shoulder (605 nm)</text>
+<rect x="98" y="102" width="234" height="72" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="112" y1="124" x2="142" y2="124" stroke="#1F4E79" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="150" y="128" font-size="11.5" fill="#1F4E79">As-cast: 74.56 Abs·nm</text>
+<line x1="112" y1="152" x2="142" y2="152" stroke="#B84A39" stroke-width="2.2"/>
+<text x="150" y="156" font-size="11.5" fill="#B84A39">Annealed: 84.82 (+13.8%)</text>
+<text x="375.0" y="430" text-anchor="middle" font-size="12" fill="#262626">Wavelength λ (nm)</text>
+<text x="38" y="245.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 38 245.0)">Absorbance (a.u.)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">01d · Integrating Absorption Bands</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 42</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> scipy.integrate <span class="tok-kw">import</span> trapezoid
+
+wl_nm = np.linspace(<span class="tok-num">350.0</span>, <span class="tok-num">700.0</span>, <span class="tok-num">351</span>)
+
+<span class="tok-cm"># As-cast vs. Thermal Annealed (0-0 / 0-1 shoulders)</span>
+area_as_cast  = trapezoid(abs_as_cast,  wl_nm)
+area_annealed = trapezoid(abs_annealed, wl_nm)
+gain_pct = (area_annealed / area_as_cast - <span class="tok-num">1</span>) * <span class="tok-num">100</span>
+
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;As-cast : {area_as_cast:.2f} Abs·nm&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Annealed: {area_annealed:.2f} Abs·nm (+{gain_pct:.1f}%)&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>As-cast : 74.56 Abs·nm
+Annealed: 84.82 Abs·nm (+13.8%)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">QUANTITATIVE SPECTROSCOPY · </span>trapezoid(y, x) numerically integrates discrete experimental spectra (UV-Vis, XRD, DSC, CV) directly on any wavelength or energy grid.</div>
+      </div>
+      <div class="slide-num">14 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Module 01 Complete — Ready for Machine Learning" data-notes="恭喜！到这里第一章《AI for Materials 基础》的 01a–01d 全部讲义已贯通。完成 01d-3 拉曼 D/G 峰比值练习后，我们就正式进入第二章《监督学习》，亲手训练并评估你的第一批材料性质预测模型！">
+      <h2 class="slide-title">Summary: Module 01 Complete — Ready for Machine Learning</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · MATPLOTLIB</div>
+          <div class="card-heading" style="color:#1F4E79;">Publication Plots</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Consistent ai4m_style</li><li>np.polyfit() + extrap warning</li><li>fig, axes = subplots(1, 3)</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · EDA</div>
+          <div class="card-heading" style="color:#B84A39;">AqSolDB Insights</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>1D hist skewness check</li><li>3-var scatter + .clip() cbar</li><li>Shrink s &amp; alpha for 10k pts</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · SEABORN</div>
+          <div class="card-heading" style="color:#1F4E79;">Statistical Vision</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>boxplot() exposes spread</li><li>regplot() trend + 95% CI</li><li>heatmap() finds predictors</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · SCIPY</div>
+          <div class="card-heading" style="color:#B84A39;">Lab Computation</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>curve_fit() + ±pcov errors</li><li>savgol + find_peaks XRD</li><li>trapezoid() spectral area</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT MODULE · 02</span>
+        <span class="next-text">Module 02 · Supervised Learning — Linear Regression, Ridge/Lasso Regularization, Trees &amp; Proper ML Validation</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete Exercise 01d-3 (Carbon Raman D/G band smoothing &amp; ID/IG ratio) and Module 01e exercises before starting Module 02.</div>
+      </div>
+      <div class="slide-num">15 / 15</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 01d Plotting &amp; SciPy</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 15</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>
