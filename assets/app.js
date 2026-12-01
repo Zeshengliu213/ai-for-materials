@@ -131,6 +131,37 @@
     });
   }
 
+  function getAssetsBaseUrl() {
+    var scripts = document.getElementsByTagName("script");
+    for (var i = scripts.length - 1; i >= 0; i--) {
+      var src = scripts[i].getAttribute("src") || "";
+      if (src.indexOf("app.js") !== -1) {
+        try {
+          var abs = new URL(src, window.location.href).href;
+          return abs.slice(0, abs.lastIndexOf("/") + 1);
+        } catch (e) { /* fallback below */ }
+      }
+    }
+    return "assets/";
+  }
+
+  function mountAi4mStyle(pyodide) {
+    var base = getAssetsBaseUrl() + "py/";
+    var files = ["ai4m_style.py", "ai4m.mplstyle"];
+    try { pyodide.FS.mkdirTree("/home/pyodide"); } catch (e) { /* exists */ }
+    return Promise.all(files.map(function (name) {
+      return fetch(base + name)
+        .then(function (res) { return res.ok ? res.arrayBuffer() : null; })
+        .then(function (buf) {
+          if (!buf) return;
+          var data = new Uint8Array(buf);
+          pyodide.FS.writeFile("/home/pyodide/" + name, data);
+          try { pyodide.FS.writeFile("/home/" + name, data); } catch (e) { /* ignore */ }
+        })
+        .catch(function () { /* skip if unavailable */ });
+    }));
+  }
+
   function mountModuleDatasets(pyodide) {
     var el = document.getElementById("pyodide-datasets");
     if (!el) return Promise.resolve();
@@ -159,17 +190,18 @@
       if (onStatus) onStatus("正在加载 Python 运行环境（首次约需 5–10 秒）...");
       await loadScriptOnce(PYODIDE_CDN + "pyodide.js");
       var pyodide = await window.loadPyodide({ indexURL: PYODIDE_CDN });
-      if (onStatus) onStatus("正在挂载本模块数据集...");
-      await mountModuleDatasets(pyodide);
+      if (onStatus) onStatus("正在挂载课程样式与本模块数据集...");
+      await Promise.all([mountAi4mStyle(pyodide), mountModuleDatasets(pyodide)]);
       await pyodide.runPythonAsync(
         "import os, sys, io, base64, traceback, ast, warnings\n" +
         "os.chdir('/home/pyodide')\n" +
+        "if '/home/pyodide' not in sys.path: sys.path.insert(0, '/home/pyodide')\n" +
         "os.environ['MPLBACKEND'] = 'Agg'\n" +
-        "warnings.filterwarnings('ignore', category=DeprecationWarning)\n" +
-        "warnings.filterwarnings('ignore', category=FutureWarning)\n" +
+        "warnings.simplefilter('ignore', DeprecationWarning)\n" +
+        "warnings.simplefilter('ignore', FutureWarning)\n" +
         "def _ai4m_exec(code):\n" +
-        "    warnings.filterwarnings('ignore', category=DeprecationWarning)\n" +
-        "    warnings.filterwarnings('ignore', category=FutureWarning)\n" +
+        "    warnings.simplefilter('ignore', DeprecationWarning)\n" +
+        "    warnings.simplefilter('ignore', FutureWarning)\n" +
         "    out_buf = io.StringIO()\n" +
         "    err_buf = io.StringIO()\n" +
         "    old_out, old_err = sys.stdout, sys.stderr\n" +
