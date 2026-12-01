@@ -83,9 +83,9 @@
   <span>03c</span>      </nav>
       <p class="sec-kicker">Module 03 · Lecture 03c · 经典机器学习与探索</p>
       <h1 id="page-title" class="rh-title">03c · *Science* 科研实战：用共识聚类发现新型双核钯(I)催化剂</h1>
-      <p class="rh-meta">  <code>03c_pd_dimer_discovery.ipynb</code><span aria-hidden="true">·</span>11.5 KB</p>
+      <p class="rh-meta">  <code>03c_pd_dimer_discovery.ipynb</code><span aria-hidden="true">·</span>12.3 KB</p>
       <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
-          data-progress-key="notebooks/03-unsupervised-learning/03c_pd_dimer_discovery.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/03%20-%20Unsupervised%20Learning/03c_pd_dimer_discovery.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/58122b507999-03c_pd_dimer_discovery.ipynb" download="03c_pd_dimer_discovery.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/03-unsupervised-learning/03_unsupervised_solutions.html">参考答案</a></div>
+          data-progress-key="notebooks/03-unsupervised-learning/03c_pd_dimer_discovery.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/03%20-%20Unsupervised%20Learning/03c_pd_dimer_discovery.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/ccb4eb43ea66-03c_pd_dimer_discovery.ipynb" download="03c_pd_dimer_discovery.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/03-unsupervised-learning/03_unsupervised_solutions.html">参考答案</a></div>
     </div>
 
     <aside class="rh-module" aria-label="所属模块">
@@ -223,6 +223,10 @@ aria-current="page">
 <h2 id="2-第一轮粗筛-1-000-次共识聚类-consensus-k-means">2. 第一轮粗筛：1,000 次共识聚类（Consensus K-means）</h2>
 <p>单次 K-means 受初始随机种子影响，边界配体忽进忽出；怎么办？<strong>把 K-means 随机重启跑 200~1,000 次</strong>，统计每个未知配体“有多少比例的次数和 4 个已知正例分在同一个簇”——这就是稳如磐石的<strong>共识得分（Consensus Score）</strong>！</p>
 <p><img src="../../files/03-unsupervised-learning/img/oe_03c_consensus_kmeans.svg" alt="1,000 次共识聚类原理图" /></p>
+<h3 id="深入浅出数学内核-把-不稳定硬聚类-变成-稳健共现概率">📐 深入浅出数学内核：把“不稳定硬聚类”变成“稳健共现概率”</h3>
+<p>设 4 个已知正例配体集合为 <span class="math-inline" data-tex="\mathcal{P} = \{16, 41, 54, 113\}">\(\mathcal{P} = \{16, 41, 54, 113\}\)</span>，将 K-means 独立随机重启 <span class="math-inline" data-tex="N">\(N\)</span> 次（论文取 <span class="math-inline" data-tex="N = 1000">\(N = 1000\)</span>），第 <span class="math-inline" data-tex="r">\(r\)</span> 次运行给配体 <span class="math-inline" data-tex="i">\(i\)</span> 分配的簇号记为 <span class="math-inline" data-tex="c^{(r)}(i)">\(c^{(r)}(i)\)</span>，则配体 <span class="math-inline" data-tex="i">\(i\)</span> 的**共识得分（Consensus Score）**定义为：
+<div class="math-block" data-tex="S(i) = \frac{1}{N} \sum_{r=1}^{N} \mathbb{I}\!\Big(c^{(r)}(i) \in \{c^{(r)}(p) : p \in \mathcal{P}\}\Big) \in [0, 1]">\[S(i) = \frac{1}{N} \sum_{r=1}^{N} \mathbb{I}\!\Big(c^{(r)}(i) \in \{c^{(r)}(p) : p \in \mathcal{P}\}\Big) \in [0, 1]\]</div>
+这个极简公式蕴含了深刻的集成思想：<strong>单次 K-means 只能给出脆弱的 <code>0/1</code> 硬归属，但经过 1,000 次随机初始化投票平均后，就转化成了一个连续、平滑、对随机种子完全免疫的“正例近邻置信度”！</strong></p>
 </div></div>
 <div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [3] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">consensus_score</span><span class="p">(</span><span class="n">X_mat</span><span class="p">,</span> <span class="n">index_ids</span><span class="p">,</span> <span class="n">refs</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">n_runs</span><span class="o">=</span><span class="mi">200</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;将 K-means 随机重启 n_runs 次，统计每个配体与已知正例 refs 同簇的频率（0~1）。&quot;&quot;&quot;</span>
@@ -313,7 +317,7 @@ aria-current="page">
 <nav class="toc" aria-label="本页目录">
   <details class="toc-disclosure" open>
     <summary class="toc-title">本页目录</summary>
-    <ul class="toc-list">      <li class="toc-l2"><a href="#1-第一步-载入-348-个膦配体-lkb-p-与-4-个已知正例">1. 第一步：载入 348 个膦配体（LKB-P）与 4 个已知正例</a></li>      <li class="toc-l2"><a href="#2-第一轮粗筛-1-000-次共识聚类-consensus-k-means">2. 第一轮粗筛：1,000 次共识聚类（Consensus K-means）</a></li>      <li class="toc-l2"><a href="#3-第二轮精筛-补算-36-维二聚体专属-dft-描述符-锁定核心候选">3. 第二轮精筛：补算 36 维二聚体专属 DFT 描述符，锁定核心候选！</a></li>      <li class="toc-l2"><a href="#4-动手实战-两道随堂练习">4. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-03c-1-检查第一轮筛选阈值的敏感性">🏋️ 练习 03c-1：检查第一轮筛选阈值的敏感性</a></li>      <li class="toc-l3"><a href="#练习-03c-2-检验第二轮结果对簇数-k-的稳健性">🏋️ 练习 03c-2：检验第二轮结果对簇数 k 的稳健性</a></li>      <li class="toc-l2"><a href="#模块-03-小结">模块 03 小结</a></li>    </ul>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#1-第一步-载入-348-个膦配体-lkb-p-与-4-个已知正例">1. 第一步：载入 348 个膦配体（LKB-P）与 4 个已知正例</a></li>      <li class="toc-l2"><a href="#2-第一轮粗筛-1-000-次共识聚类-consensus-k-means">2. 第一轮粗筛：1,000 次共识聚类（Consensus K-means）</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-把-不稳定硬聚类-变成-稳健共现概率">📐 深入浅出数学内核：把“不稳定硬聚类”变成“稳健共现概率”</a></li>      <li class="toc-l2"><a href="#3-第二轮精筛-补算-36-维二聚体专属-dft-描述符-锁定核心候选">3. 第二轮精筛：补算 36 维二聚体专属 DFT 描述符，锁定核心候选！</a></li>      <li class="toc-l2"><a href="#4-动手实战-两道随堂练习">4. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-03c-1-检查第一轮筛选阈值的敏感性">🏋️ 练习 03c-1：检查第一轮筛选阈值的敏感性</a></li>      <li class="toc-l3"><a href="#练习-03c-2-检验第二轮结果对簇数-k-的稳健性">🏋️ 练习 03c-2：检验第二轮结果对簇数 k 的稳健性</a></li>      <li class="toc-l2"><a href="#模块-03-小结">模块 03 小结</a></li>    </ul>
   </details>
 </nav></div>
 <footer class="footer">

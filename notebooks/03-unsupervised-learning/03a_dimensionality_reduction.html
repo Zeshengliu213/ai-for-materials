@@ -83,9 +83,9 @@
   <span>03a</span>      </nav>
       <p class="sec-kicker">Module 03 · Lecture 03a · 经典机器学习与探索</p>
       <h1 id="page-title" class="rh-title">03a · 降维与化学空间地图：维数灾难、PCA 与 t-SNE</h1>
-      <p class="rh-meta">  <code>03a_dimensionality_reduction.ipynb</code><span aria-hidden="true">·</span>12.8 KB</p>
+      <p class="rh-meta">  <code>03a_dimensionality_reduction.ipynb</code><span aria-hidden="true">·</span>14.9 KB</p>
       <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
-          data-progress-key="notebooks/03-unsupervised-learning/03a_dimensionality_reduction.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/03%20-%20Unsupervised%20Learning/03a_dimensionality_reduction.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/ba0c918667e6-03a_dimensionality_reduction.ipynb" download="03a_dimensionality_reduction.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/03-unsupervised-learning/03_unsupervised_solutions.html">参考答案</a></div>
+          data-progress-key="notebooks/03-unsupervised-learning/03a_dimensionality_reduction.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/03%20-%20Unsupervised%20Learning/03a_dimensionality_reduction.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/a76140bab0f1-03a_dimensionality_reduction.ipynb" download="03a_dimensionality_reduction.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/03-unsupervised-learning/03_unsupervised_solutions.html">参考答案</a></div>
     </div>
 
     <aside class="rh-module" aria-label="所属模块">
@@ -197,6 +197,14 @@ aria-current="page">
 <p>维度一旦飙升（比如 20 维、200 维），空间会变得极度空旷，任意两个分子之间的距离变得几乎一样远（<strong>维数灾难</strong>）。<br />
 **PCA（主成分分析）**的思路非常形象：<strong>给一团三维/高维分子点云找一个“信息量最大的拍照角度”</strong>——让第一根新坐标轴 <code>PC1</code> 对准数据铺得最开（方差最大）的方向，把 17 个高度冗余的特征压成少数几个互相垂直的“超级特征”！</p>
 <p><img src="../../files/03-unsupervised-learning/img/oe_03a_curse_and_pca.svg" alt="维数灾难与 PCA 原理图" /></p>
+<h3 id="深入浅出数学内核-pca-的协方差分解与-svd-视角">📐 深入浅出数学内核：PCA 的协方差分解与 SVD 视角</h3>
+<p>把标准化后的特征矩阵 <span class="math-inline" data-tex="\mathbf{X}_s \in \mathbb{R}^{n \times d}">\(\mathbf{X}_s \in \mathbb{R}^{n \times d}\)</span> 投影到单位方向向量 <span class="math-inline" data-tex="\mathbf{v}">\(\mathbf{v}\)</span> 上，投影后的方差为 <span class="math-inline" data-tex="\mathbf{v}^\top \mathbf{S} \mathbf{v}">\(\mathbf{v}^\top \mathbf{S} \mathbf{v}\)</span>，其中 <span class="math-inline" data-tex="\mathbf{S} = \frac{1}{n}\mathbf{X}_s^\top \mathbf{X}_s">\(\mathbf{S} = \frac{1}{n}\mathbf{X}_s^\top \mathbf{X}_s\)</span> 是特征协方差矩阵。<br />
+最大化投影方差直接导向经典的特征值方程（或等价的奇异值分解 SVD：<span class="math-inline" data-tex="\mathbf{X}_s = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^\top">\(\mathbf{X}_s = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^\top\)</span>）：
+<div class="math-block" data-tex="\mathbf{S}\mathbf{v}_k = \lambda_k \mathbf{v}_k, \qquad \text{第 } k \text{ 主成分解释方差比} = \frac{\lambda_k}{\sum_{j=1}^{d} \lambda_j}">\[\mathbf{S}\mathbf{v}_k = \lambda_k \mathbf{v}_k, \qquad \text{第 } k \text{ 主成分解释方差比} = \frac{\lambda_k}{\sum_{j=1}^{d} \lambda_j}\]</div></p>
+<ul>
+<li><strong>特征向量 <span class="math-inline" data-tex="\mathbf{v}_k">\(\mathbf{v}_k\)</span></strong> 就是每个原始描述符的<strong>载荷（Loadings）</strong>，互相严格正交（彻底消除多重共线性！）；</li>
+<li><strong>特征值 <span class="math-inline" data-tex="\lambda_k">\(\lambda_k\)</span></strong> 代表这条新坐标轴捕获了多少信息量——这就是为什么必须先 <code>StandardScaler</code>，否则量纲最大的列（如 <code>MolWt</code>）会直接垄断第一主轴！</li>
+</ul>
 </div></div>
 <div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [2] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -270,6 +278,14 @@ Name: PC2, dtype: float64
 <p>PCA 只能做“刚性旋转拍扁”，如果高维化学空间像<strong>瑞士卷</strong>一样弯曲折叠，PCA 会把不同层压糊在一起。<br />
 这时候就需要非线性流形展开神器——<strong>t-SNE</strong>！它会极力保持“原本挨得很近的邻居在 2D 地图上依然抱团”，把复杂分子库自动展成一座座清晰的化学岛屿。</p>
 <p><img src="../../files/03-unsupervised-learning/img/oe_03a_pca_vs_tsne.svg" alt="PCA vs t-SNE 与读图三条铁律" /></p>
+<h3 id="深入浅出数学内核-t-sne-如何把-局部邻居-展开成岛屿">📐 深入浅出数学内核：t-SNE 如何把“局部邻居”展开成岛屿？</h3>
+<p>t-SNE 分两步把高维点云搬进二维平面：</p>
+<ol>
+<li><strong>高维空间（用高斯分布度量近邻相似度）</strong>：点 <span class="math-inline" data-tex="i">\(i\)</span> 选点 <span class="math-inline" data-tex="j">\(j\)</span> 当邻居的概率 <span class="math-inline" data-tex="p_{j|i} \propto \exp\!\left(-\frac{\|\mathbf{x}_i - \mathbf{x}_j\|^2}{2\sigma_i^2}\right)">\(p_{j|i} \propto \exp\!\left(-\frac{\|\mathbf{x}_i - \mathbf{x}_j\|^2}{2\sigma_i^2}\right)\)</span>；</li>
+<li><strong>二维地图（用重尾学生 <span class="math-inline" data-tex="t">\(t\)</span> 分布防“拥挤”）</strong>：<span class="math-inline" data-tex="q_{ij} \propto \big(1 + \|\mathbf{z}_i - \mathbf{z}_j\|^2\big)^{-1}">\(q_{ij} \propto \big(1 + \|\mathbf{z}_i - \mathbf{z}_j\|^2\big)^{-1}\)</span>，然后最小化两者的 <strong>KL 散度</strong>：
+<div class="math-block" data-tex="\mathcal{L}_{\text{t-SNE}} = \sum_{i \ne j} p_{ij} \ln \frac{p_{ij}}{q_{ij}}">\[\mathcal{L}_{\text{t-SNE}} = \sum_{i \ne j} p_{ij} \ln \frac{p_{ij}}{q_{ij}}\]</div>
+因为公式里乘了权重 <span class="math-inline" data-tex="p_{ij}">\(p_{ij}\)</span>：<strong>高维原本挨得很近的分子（<span class="math-inline" data-tex="p_{ij}">\(p_{ij}\)</span> 大），如果在二维里被扯远了会受重罚；但原本就很远的两座岛（<span class="math-inline" data-tex="p_{ij} \approx 0">\(p_{ij} \approx 0\)</span>），在二维里放多远几乎不扣分！</strong> 这正是“别量 t-SNE 岛间距离”的数学根源。</li>
+</ol>
 <blockquote>
 <p>📄 <strong>顶刊趣味实战（用低维流形“化学星图”导航数万种分子与晶体）</strong>：<br />
 <strong>De et al., <em>Phys. Chem. Chem. Phys.</em> 18, 13754 (2016)</strong> &amp; <strong>Cheng et al., <em>Acc. Chem. Res.</em> 53, 1981 (2020)</strong> — 团队用高维原子环境描述符配合非线性流形降维，把成千上万种有机晶体多晶型与硅/碳同素异形体铺成一张直观的“材料星图”，让化学家一眼就能在图上看到不同晶相的分布岛屿与尚未探索的空白无人区！</p>
@@ -339,7 +355,7 @@ Name: PC2, dtype: float64
 <nav class="toc" aria-label="本页目录">
   <details class="toc-disclosure" open>
     <summary class="toc-title">本页目录</summary>
-    <ul class="toc-list">      <li class="toc-l2"><a href="#1-为什么要降维-维数灾难-与-pca-主成分分析">1. 为什么要降维？——“维数灾难”与 PCA 主成分分析</a></li>      <li class="toc-l2"><a href="#2-解码-aqsoldb-的-17-维-pca-机器自动找出两大化学驱动力">2. 解码 AqSolDB 的 17 维 PCA：机器自动找出两大化学驱动力！</a></li>      <li class="toc-l2"><a href="#3-线性-pca-vs-非线性-t-sne-流形展开-与读图铁律">3. 线性 PCA vs 非线性 t-SNE（流形展开）与读图铁律</a></li>      <li class="toc-l2"><a href="#4-动手实战-两道随堂练习">4. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-03a-1-检视-pc2-两端的极端分子">🏋️ 练习 03a-1：检视 PC2 两端的极端分子</a></li>      <li class="toc-l3"><a href="#练习-03a-2-不缩放直接做-pca-会发生什么-灾难">🏋️ 练习 03a-2：不缩放直接做 PCA 会发生什么“灾难”？</a></li>      <li class="toc-l2"><a href="#小结">小结</a></li>    </ul>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#1-为什么要降维-维数灾难-与-pca-主成分分析">1. 为什么要降维？——“维数灾难”与 PCA 主成分分析</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-pca-的协方差分解与-svd-视角">📐 深入浅出数学内核：PCA 的协方差分解与 SVD 视角</a></li>      <li class="toc-l2"><a href="#2-解码-aqsoldb-的-17-维-pca-机器自动找出两大化学驱动力">2. 解码 AqSolDB 的 17 维 PCA：机器自动找出两大化学驱动力！</a></li>      <li class="toc-l2"><a href="#3-线性-pca-vs-非线性-t-sne-流形展开-与读图铁律">3. 线性 PCA vs 非线性 t-SNE（流形展开）与读图铁律</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-t-sne-如何把-局部邻居-展开成岛屿">📐 深入浅出数学内核：t-SNE 如何把“局部邻居”展开成岛屿？</a></li>      <li class="toc-l2"><a href="#4-动手实战-两道随堂练习">4. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-03a-1-检视-pc2-两端的极端分子">🏋️ 练习 03a-1：检视 PC2 两端的极端分子</a></li>      <li class="toc-l3"><a href="#练习-03a-2-不缩放直接做-pca-会发生什么-灾难">🏋️ 练习 03a-2：不缩放直接做 PCA 会发生什么“灾难”？</a></li>      <li class="toc-l2"><a href="#小结">小结</a></li>    </ul>
   </details>
 </nav></div>
 <footer class="footer">
