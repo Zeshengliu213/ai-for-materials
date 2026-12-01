@@ -83,9 +83,9 @@
   <span>02b</span>      </nav>
       <p class="sec-kicker">Module 02 · Lecture 02b · 经典机器学习与探索</p>
       <h1 id="page-title" class="rh-title">02b · 线性分类家族：感知机、逻辑回归、Softmax 与分类评估</h1>
-      <p class="rh-meta">  <code>02b_linear_classification.ipynb</code><span aria-hidden="true">·</span>23.8 KB</p>
+      <p class="rh-meta">  <code>02b_linear_classification.ipynb</code><span aria-hidden="true">·</span>26.2 KB</p>
       <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
-          data-progress-key="notebooks/02-supervised-learning/02b_linear_classification.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02b_linear_classification.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/09036214383d-02b_linear_classification.ipynb" download="02b_linear_classification.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
+          data-progress-key="notebooks/02-supervised-learning/02b_linear_classification.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02b_linear_classification.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/7636b13f56b6-02b_linear_classification.ipynb" download="02b_linear_classification.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
     </div>
 
     <aside class="rh-module" aria-label="所属模块">
@@ -333,7 +333,11 @@ aria-current="page">
 </li>
 </ol>
 <h3 id="感知机的两个致命痛点">感知机的两个致命痛点</h3>
-<p>虽然 6 行代码就能实现，但在真实材料数据上跑一下你立刻会看到它的硬伤：</p>
+<h3 id="深入浅出数学内核-感知机的误分类损失与-novikoff-定理">📐 深入浅出数学内核：感知机的误分类损失与 Novikoff 定理</h3>
+<p>若把两类标签写成 <span class="math-inline" data-tex="y_i \in \{-1, +1\}">\(y_i \in \{-1, +1\}\)</span>，那么只要满足 <span class="math-inline" data-tex="y_i(\mathbf{w}^\top\mathbf{x}_i + b) &gt; 0">\(y_i(\mathbf{w}^\top\mathbf{x}_i + b) &gt; 0\)</span> 就代表分类正确；所有分错的样本集合记为 <span class="math-inline" data-tex="M">\(M\)</span>，感知机最小化的正是<strong>所有错题到分界线的总距离</strong>：
+<div class="math-block" data-tex="\mathcal{L}_{\text{perc}}(\mathbf{w}, b) = -\sum_{i \in M} y_i(\mathbf{w}^\top\mathbf{x}_i + b)">\[\mathcal{L}_{\text{perc}}(\mathbf{w}, b) = -\sum_{i \in M} y_i(\mathbf{w}^\top\mathbf{x}_i + b)\]</div>
+对任意错题求一次负梯度，直接导出 <span class="math-inline" data-tex="\mathbf{w} \leftarrow \mathbf{w} + \eta y_i \mathbf{x}_i">\(\mathbf{w} \leftarrow \mathbf{w} + \eta y_i \mathbf{x}_i\)</span>！经典的 <strong>Novikoff 收敛定理</strong>证明：只要数据线性可分，感知机必在有限步停机；但一旦数据线性不可分，它就会永不收敛、来回震荡。
+虽然 6 行代码就能实现，但在真实材料数据上跑一下你立刻会看到它的硬伤：</p>
 <ol>
 <li><strong>太“非黑即白”，给不出把握度（概率）</strong>：一个稳稳在难溶区深处的分子（<span class="math-inline" data-tex="z = +10">\(z = +10\)</span>）和一个紧贴分界线边缘的分子（<span class="math-inline" data-tex="z = +0.001">\(z = +0.001\)</span>），感知机都冷冰冰吐出一个 <code>1</code>——科研人员没法知道“哪些分子是 99% 板上钉钉的废品，哪些只有 51% 把握”；</li>
 <li><strong>遇到切不干净的数据会剧烈震荡</strong>：真实化学空间里可溶和难溶分子在边界处必然交错（<strong>线性不可分</strong>）。由于 0/1 阶跃函数不可导、无法用梯度下降求平稳碗底，感知机的分界线会在训练最后几步被边界错题拉得来回乱晃！</li>
@@ -344,6 +348,15 @@ aria-current="page">
 <strong>把感知机那个生硬的 0/1 阶跃开关，换成一条处处光滑的 S 型挤压曲线——Sigmoid 函数：</strong>
 <div class="math-block" data-tex="\hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}}">\[\hat{p} = \sigma(z) = \frac{1}{1 + e^{-z}}\]</div></p>
 <p><img src="../../files/02-supervised-learning/img/oe_02b_perceptron_vs_sigmoid.svg" alt="感知机 vs 逻辑回归原理图" /></p>
+<h3 id="深入浅出数学内核-对数几率-log-odds-与交叉熵损失">📐 深入浅出数学内核：对数几率（Log-Odds）与交叉熵损失</h3>
+<p>把 Sigmoid 公式 <span class="math-inline" data-tex="\hat{p} = \frac{1}{1+e^{-z}}">\(\hat{p} = \frac{1}{1+e^{-z}}\)</span> 反解出来，会发现一个极其优雅的物理/统计含义：
+<div class="math-block" data-tex="\ln \frac{\hat{p}}{1 - \hat{p}} = \mathbf{w}^\top \mathbf{x} + b">\[\ln \frac{\hat{p}}{1 - \hat{p}} = \mathbf{w}^\top \mathbf{x} + b\]</div>
+左边叫<strong>对数几率（Log-Odds）</strong>——它告诉我们：<strong>特征 <span class="math-inline" data-tex="x_j">\(x_j\)</span> 每增加 1 个标准差，该分子“难溶与可溶的概率比值”就会乘以 <span class="math-inline" data-tex="e^{w_j}">\(e^{w_j}\)</span> 倍！</strong></p>
+<p>逻辑回归用<strong>二元交叉熵（Binary Cross-Entropy / 负对数似然）<strong>作为损失函数：
+<div class="math-block" data-tex="\mathcal{L}(\mathbf{w}, b) = -\frac{1}{n}\sum_{i=1}^{n} \Big[ y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i) \Big]">\[\mathcal{L}(\mathbf{w}, b) = -\frac{1}{n}\sum_{i=1}^{n} \Big[ y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i) \Big]\]</div>
+神奇的是，这个看似复杂的对数损失对权重求偏导后，结果竟然与线性回归长得分毫不差：
+<div class="math-block" data-tex="\frac{\partial \mathcal{L}}{\partial w_j} = \frac{1}{n}\sum_{i=1}^{n} (\hat{p}_i - y_i)\, x_{ij}">\[\frac{\partial \mathcal{L}}{\partial w_j} = \frac{1}{n}\sum_{i=1}^{n} (\hat{p}_i - y_i)\, x_{ij}\]</div>
+而且它是严格的</strong>光滑凸函数</strong>，梯度下降保证收敛到唯一全局最优解！</p>
 <blockquote>
 <p>📄 <strong>顶刊趣味实战（把“失败实验本”变废为宝的二分类模型）</strong>：<br />
 <strong>Raccuglia et al., <em>Nature</em> 533, 73–76 (2016)</strong> — <em>“Machine-learning-assisted materials discovery using failed experiments”</em>。传统论文只报道成功的合成，但这个团队把实验室抽屉里积灰多年的<strong>失败合成记录本</strong>全翻了出来当负例（<code>0</code>），成功结晶当正例（<code>1</code>），训练分类模型预测有机模板钒亚硒酸盐的水热合成成功率——在全新未见反应上命中率高达 <strong>89%</strong>，一举超越人类资深化学家的直觉（78%）！</p>
@@ -408,6 +421,10 @@ aria-current="page">
 </ul>
 <p>怎么办？把 Sigmoid 推广成 <strong>Softmax 回归</strong>！</p>
 <p><img src="../../files/02-supervised-learning/img/oe_02b_softmax_multiclass.svg" alt="Softmax 三分类原理图" /></p>
+<h3 id="深入浅出数学内核-softmax-与多类交叉熵">📐 深入浅出数学内核：Softmax 与多类交叉熵</h3>
+<p>对于 <span class="math-inline" data-tex="K">\(K\)</span> 分类问题，第 <span class="math-inline" data-tex="k">\(k\)</span> 类的预测概率与多类交叉熵损失定义为：
+<div class="math-block" data-tex="\hat{p}_{i,k} = P(y_i = k \mid \mathbf{x}_i) = \frac{e^{\mathbf{w}_k^\top \mathbf{x}_i + b_k}}{\sum_{m=1}^{K} e^{\mathbf{w}_m^\top \mathbf{x}_i + b_m}}, \qquad \mathcal{L} = -\frac{1}{n}\sum_{i=1}^{n} \ln \hat{p}_{i,\, y_i}">\[\hat{p}_{i,k} = P(y_i = k \mid \mathbf{x}_i) = \frac{e^{\mathbf{w}_k^\top \mathbf{x}_i + b_k}}{\sum_{m=1}^{K} e^{\mathbf{w}_m^\top \mathbf{x}_i + b_m}}, \qquad \mathcal{L} = -\frac{1}{n}\sum_{i=1}^{n} \ln \hat{p}_{i,\, y_i}\]</div>
+损失函数只盯着“正确类别 <span class="math-inline" data-tex="y_i">\(y_i\)</span> 分配到的概率”——正确类别概率越接近 <code>1</code>，<span class="math-inline" data-tex="-\ln(1) = 0">\(-\ln(1) = 0\)</span>（零惩罚）；越接近 <code>0</code>，惩罚趋近 <span class="math-inline" data-tex="+\infty">\(+\infty\)</span>！</p>
 <blockquote>
 <p>📄 <strong>顶刊趣味实战（多分类一键区分金属 / 半导体 / 绝缘体与非晶合金）</strong>：<br />
 <strong>Ward et al., <em>npj Computational Materials</em> 2, 16028 (2016)</strong> — 仅凭化学成分构造通用物理描述符，用多分类模型在高通量无机材料库上快速划分金属/非金属与<strong>金属玻璃形成能力（非晶 / 部分非晶 / 晶态三分类）</strong>，把原本需要数月试错的新合金初筛压缩到了几秒钟！</p>
@@ -526,7 +543,7 @@ Softmax 三分类 | Accuracy = 0.722 | Macro-F1 = 0.725
 <nav class="toc" aria-label="本页目录">
   <details class="toc-disclosure" open>
     <summary class="toc-title">本页目录</summary>
-    <ul class="toc-list">      <li class="toc-l2"><a href="#1-分类第一大坑-先踩一次-准确率陷阱-accuracy-trap">1. 分类第一大坑：先踩一次“准确率陷阱（Accuracy Trap）”！</a></li>      <li class="toc-l3"><a href="#为什么绝对不能只看-准确率-accuracy">为什么绝对不能只看“准确率（Accuracy）”？</a></li>      <li class="toc-l2"><a href="#2-算法-1-感知机-perceptron-知错就改的铁面裁判">2. 算法 1：感知机（Perceptron）——“知错就改的铁面裁判”</a></li>      <li class="toc-l3"><a href="#感知机到底是怎么-学习-画分界线的">感知机到底是怎么“学习”画分界线的？</a></li>      <li class="toc-l3"><a href="#感知机的两个致命痛点">感知机的两个致命痛点</a></li>      <li class="toc-l2"><a href="#3-算法-2-逻辑回归-logistic-regression-装上-sigmoid-概率开关">3. 算法 2：逻辑回归（Logistic Regression）——装上“Sigmoid 概率开关”</a></li>      <li class="toc-l3"><a href="#为什么这一小改如此天才-3-个核心直觉">为什么这一小改如此天才？（3 个核心直觉）</a></li>      <li class="toc-l2"><a href="#4-算法-3-softmax-回归-从-是非题-升级为-三档单选题">4. 算法 3：Softmax 回归——从“是非题”升级为“三档单选题”</a></li>      <li class="toc-l3"><a href="#手算一遍-softmax-一辈子忘不掉">手算一遍 Softmax，一辈子忘不掉</a></li>      <li class="toc-l2"><a href="#5-动手实战-两道分层随堂练习">5. 动手实战：两道分层随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02b-1-新手上手-为高通量筛选定制-绝不漏网-阈值">🏋️ 练习 02b-1（新手上手）：为高通量筛选定制“绝不漏网”阈值</a></li>      <li class="toc-l3"><a href="#练习-02b-2-进阶挑战-给-softmax-调-正则化松紧旋钮-c">🏋️ 练习 02b-2（进阶挑战）：给 Softmax 调“正则化松紧旋钮 C”</a></li>      <li class="toc-l2"><a href="#小结-线性分类三兄弟进化表">小结：线性分类三兄弟进化表</a></li>    </ul>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#1-分类第一大坑-先踩一次-准确率陷阱-accuracy-trap">1. 分类第一大坑：先踩一次“准确率陷阱（Accuracy Trap）”！</a></li>      <li class="toc-l3"><a href="#为什么绝对不能只看-准确率-accuracy">为什么绝对不能只看“准确率（Accuracy）”？</a></li>      <li class="toc-l2"><a href="#2-算法-1-感知机-perceptron-知错就改的铁面裁判">2. 算法 1：感知机（Perceptron）——“知错就改的铁面裁判”</a></li>      <li class="toc-l3"><a href="#感知机到底是怎么-学习-画分界线的">感知机到底是怎么“学习”画分界线的？</a></li>      <li class="toc-l3"><a href="#感知机的两个致命痛点">感知机的两个致命痛点</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-感知机的误分类损失与-novikoff-定理">📐 深入浅出数学内核：感知机的误分类损失与 Novikoff 定理</a></li>      <li class="toc-l2"><a href="#3-算法-2-逻辑回归-logistic-regression-装上-sigmoid-概率开关">3. 算法 2：逻辑回归（Logistic Regression）——装上“Sigmoid 概率开关”</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-对数几率-log-odds-与交叉熵损失">📐 深入浅出数学内核：对数几率（Log-Odds）与交叉熵损失</a></li>      <li class="toc-l3"><a href="#为什么这一小改如此天才-3-个核心直觉">为什么这一小改如此天才？（3 个核心直觉）</a></li>      <li class="toc-l2"><a href="#4-算法-3-softmax-回归-从-是非题-升级为-三档单选题">4. 算法 3：Softmax 回归——从“是非题”升级为“三档单选题”</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-softmax-与多类交叉熵">📐 深入浅出数学内核：Softmax 与多类交叉熵</a></li>      <li class="toc-l3"><a href="#手算一遍-softmax-一辈子忘不掉">手算一遍 Softmax，一辈子忘不掉</a></li>      <li class="toc-l2"><a href="#5-动手实战-两道分层随堂练习">5. 动手实战：两道分层随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02b-1-新手上手-为高通量筛选定制-绝不漏网-阈值">🏋️ 练习 02b-1（新手上手）：为高通量筛选定制“绝不漏网”阈值</a></li>      <li class="toc-l3"><a href="#练习-02b-2-进阶挑战-给-softmax-调-正则化松紧旋钮-c">🏋️ 练习 02b-2（进阶挑战）：给 Softmax 调“正则化松紧旋钮 C”</a></li>      <li class="toc-l2"><a href="#小结-线性分类三兄弟进化表">小结：线性分类三兄弟进化表</a></li>    </ul>
   </details>
 </nav></div>
 <footer class="footer">

@@ -83,9 +83,9 @@
   <span>02d</span>      </nav>
       <p class="sec-kicker">Module 02 · Lecture 02d · 经典机器学习与探索</p>
       <h1 id="page-title" class="rh-title">02d · 树模型与集成学习：决策树、随机森林与梯度提升树（XGBoost）</h1>
-      <p class="rh-meta">  <code>02d_trees_and_ensembles.ipynb</code><span aria-hidden="true">·</span>20.8 KB</p>
+      <p class="rh-meta">  <code>02d_trees_and_ensembles.ipynb</code><span aria-hidden="true">·</span>23.2 KB</p>
       <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
-          data-progress-key="notebooks/02-supervised-learning/02d_trees_and_ensembles.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02d_trees_and_ensembles.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/92e8136ec430-02d_trees_and_ensembles.ipynb" download="02d_trees_and_ensembles.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
+          data-progress-key="notebooks/02-supervised-learning/02d_trees_and_ensembles.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02d_trees_and_ensembles.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/33c11c682c4a-02d_trees_and_ensembles.ipynb" download="02d_trees_and_ensembles.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
     </div>
 
     <aside class="rh-module" aria-label="所属模块">
@@ -240,6 +240,13 @@ aria-current="page">
 <li>选出让误差下降最猛的那一刀当“根节点”，然后对左右两堆继续递归切分，直到触碰停止条件（比如最大深度 <code>max_depth</code>），最后每片<strong>叶子节点</strong>直接输出落入这片叶子的训练样本平均值！</li>
 </ol>
 <p><img src="../../files/02-supervised-learning/img/oe_02d_decision_tree.svg" alt="决策树原理图" /></p>
+<h3 id="深入浅出数学内核-cart-贪心切分怎么定量打分">📐 深入浅出数学内核：CART 贪心切分怎么定量打分？</h3>
+<p>面对特征 <span class="math-inline" data-tex="j">\(j\)</span> 与候选切分阈值 <span class="math-inline" data-tex="s">\(s\)</span>，把当前节点样本分成左堆 <span class="math-inline" data-tex="L">\(L\)</span>（<span class="math-inline" data-tex="n_L">\(n_L\)</span> 个）与右堆 <span class="math-inline" data-tex="R">\(R\)</span>（<span class="math-inline" data-tex="n_R">\(n_R\)</span> 个），CART 选择让加权不纯度最小的那一刀：</p>
+<ul>
+<li><strong>回归树（加权 MSE）</strong>：<span class="math-inline" data-tex="\min_{j, s}\; \frac{n_L}{n}\text{MSE}(L) + \frac{n_R}{n}\text{MSE}(R)">\(\min_{j, s}\; \frac{n_L}{n}\text{MSE}(L) + \frac{n_R}{n}\text{MSE}(R)\)</span>，其中每片叶子输出均值 <span class="math-inline" data-tex="\bar{y}_{\text{leaf}}">\(\bar{y}_{\text{leaf}}\)</span>；</li>
+<li><strong>分类树（基尼不纯度 Gini）</strong>：<span class="math-inline" data-tex="\text{Gini} = 1 - \sum_{k=1}^{K} p_k^2">\(\text{Gini} = 1 - \sum_{k=1}^{K} p_k^2\)</span>。<br />
+<em>手算验证</em>：如果一堆里 100% 都是可溶分子，<span class="math-inline" data-tex="\text{Gini} = 1 - 1^2 = \mathbf{0}">\(\text{Gini} = 1 - 1^2 = \mathbf{0}\)</span>（极度纯净）；如果可溶和难溶五五开，<span class="math-inline" data-tex="\text{Gini} = 1 - (0.5^2 + 0.5^2) = \mathbf{0.5}">\(\text{Gini} = 1 - (0.5^2 + 0.5^2) = \mathbf{0.5}\)</span>（最混乱）！</li>
+</ul>
 <h3 id="1-2-决策树的-2-个天然优势与-1-个致命软肋">1.2 决策树的 2 个天然优势与 1 个致命软肋</h3>
 <ul>
 <li><strong>优势 1 · 彻底免疫特征量纲</strong>：切 <code>MolLogP &lt;= 2.5</code> 和切 <code>MolWt &lt;= 220</code> 各切各的、不涉及任何距离或乘法，所以<strong>树模型完全不需要 <code>StandardScaler</code></strong>！</li>
@@ -291,6 +298,22 @@ aria-current="page">
 <p>单棵决策树就像“一个刚毕业的实习医生”，容易走极端、换一批训练分子长出来的树就面目全非（<strong>高方差</strong>）。<br />
 怎么办？<strong>三个臭皮匠顶个诸葛亮（集成学习 Ensemble Learning）</strong>！把几百棵树组合起来，演化出机器学习历史上最强的两大流派：</p>
 <p><img src="../../files/02-supervised-learning/img/oe_02d_bagging_vs_boosting.svg" alt="随机森林 vs 梯度提升树原理图" /></p>
+<h3 id="深入浅出数学内核-一行公式看穿随机森林与梯度提升树">📐 深入浅出数学内核：一行公式看穿随机森林与梯度提升树！</h3>
+<ol>
+<li>
+<p><strong>随机森林为什么必须“双重随机”？</strong><br />
+设 <span class="math-inline" data-tex="M">\(M\)</span> 棵单树各自方差均为 <span class="math-inline" data-tex="\sigma^2">\(\sigma^2\)</span>、两两相关系数为 <span class="math-inline" data-tex="\rho">\(\rho\)</span>，求平均后的集成总方差严格为：
+<div class="math-block" data-tex="\text{Var}\!\left(\frac{1}{M}\sum_{m=1}^{M} \hat{f}_m\right) = \rho\,\sigma^2 + \frac{1 - \rho}{M}\,\sigma^2">\[\text{Var}\!\left(\frac{1}{M}\sum_{m=1}^{M} \hat{f}_m\right) = \rho\,\sigma^2 + \frac{1 - \rho}{M}\,\sigma^2\]</div>
+单纯增加树数（<span class="math-inline" data-tex="M \to \infty">\(M \to \infty\)</span>）只能消掉第二项；<strong>必须靠 <code>max_features=&quot;sqrt&quot;</code> 强行降低树间相关性 <span class="math-inline" data-tex="\rho">\(\rho\)</span>，才能真正把总方差压下去！</strong><br />
+至于免费 <strong>OOB 袋外样本比例</strong>：每个样本在 <span class="math-inline" data-tex="n">\(n\)</span> 次有放回抽样中一次都没被抽中的概率为 <span class="math-inline" data-tex="(1 - \frac{1}{n})^n \xrightarrow{n\to\infty} e^{-1} \approx \mathbf{36.8\%}">\((1 - \frac{1}{n})^n \xrightarrow{n\to\infty} e^{-1} \approx \mathbf{36.8\%}\)</span>！</p>
+</li>
+<li>
+<p><strong>梯度提升树（GBDT）为什么等于“拟合残差”？</strong><br />
+加法模型逐步迭代 <span class="math-inline" data-tex="F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta\, h_m(\mathbf{x})">\(F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta\, h_m(\mathbf{x})\)</span>。对于均方误差 <span class="math-inline" data-tex="\ell(y, F) = \frac{1}{2}(y - F)^2">\(\ell(y, F) = \frac{1}{2}(y - F)^2\)</span>，损失对当前预测值的<strong>负梯度</strong>为：
+<div class="math-block" data-tex="-\frac{\partial \ell(y_i, F)}{\partial F}\Big|_{F=F_{m-1}} = y_i - F_{m-1}(\mathbf{x}_i)">\[-\frac{\partial \ell(y_i, F)}{\partial F}\Big|_{F=F_{m-1}} = y_i - F_{m-1}(\mathbf{x}_i)\]</div>
+<strong>负梯度恰好就是残差！</strong> 所以第 <span class="math-inline" data-tex="m">\(m\)</span> 棵树拟合残差，本质上是在函数空间里做梯度下降！而 <strong>XGBoost</strong> 还在目标函数里额外加上了树复杂度正则项 <span class="math-inline" data-tex="\Omega(h) = \gamma T + \frac{1}{2}\lambda \sum_{t=1}^T w_t^2">\(\Omega(h) = \gamma T + \frac{1}{2}\lambda \sum_{t=1}^T w_t^2\)</span>（同时惩罚叶子数 <span class="math-inline" data-tex="T">\(T\)</span> 和叶权重大小），因此精度与防过拟合能力更上一层楼。</p>
+</li>
+</ol>
 <blockquote>
 <p>📄 <strong>顶刊趣味实战 1（随机森林一战封神：预测钯催化反应产率）</strong>：<br />
 <strong>Ahneman et al., <em>Science</em> 360, 186–190 (2018)</strong> — 普林斯顿 Doyle 课题组用高通量机器人测了 4,608 个 Buchwald–Hartwig 钯催化 C–N 偶联反应，把线性回归、kNN、SVM、神经网络和<strong>随机森林</strong>拉上同一个擂台比拼——结果<strong>随机森林以 <span class="math-inline" data-tex="R^2 = 0.92">\(R^2 = 0.92\)</span> 完胜所有复杂模型</strong>，从此确立了随机森林在化学表格数据里的“默认王者”地位！</p>
@@ -475,7 +498,7 @@ Pentacene (5环·外推)      |          -6.38 |        -7.25
 <nav class="toc" aria-label="本页目录">
   <details class="toc-disclosure" open>
     <summary class="toc-title">本页目录</summary>
-    <ul class="toc-list">      <li class="toc-l2"><a href="#1-单棵决策树-cart-像医生问诊一样层层做-是非题">1. 单棵决策树（CART）：像医生问诊一样层层做“是非题”</a></li>      <li class="toc-l3"><a href="#1-1-电脑到底是怎么挑出-第一刀-的">1.1 电脑到底是怎么挑出“第一刀”的？</a></li>      <li class="toc-l3"><a href="#1-2-决策树的-2-个天然优势与-1-个致命软肋">1.2 决策树的 2 个天然优势与 1 个致命软肋</a></li>      <li class="toc-l2"><a href="#2-集成学习两大王者-随机森林-bagging-vs-梯度提升树-boosting-xgboost">2. 集成学习两大王者：随机森林（Bagging） vs 梯度提升树（Boosting / XGBoost）</a></li>      <li class="toc-l3"><a href="#2-1-流派-a-随机森林-random-forest-并行投票降方差">2.1 流派 A：随机森林（Random Forest · 并行投票降方差）</a></li>      <li class="toc-l3"><a href="#2-2-流派-b-梯度提升树-xgboost-boosting-串行接力降偏差">2.2 流派 B：梯度提升树 / XGBoost（Boosting · 串行接力降偏差）</a></li>      <li class="toc-l2"><a href="#3-材料科学致命警示-并苯同系物外推-水平截断-陷阱">3. 材料科学致命警示：并苯同系物外推“水平截断”陷阱</a></li>      <li class="toc-l3"><a href="#为什么所有树模型都天生无法外推-extrapolate">为什么所有树模型都天生无法外推（Extrapolate）？</a></li>      <li class="toc-l2"><a href="#4-动手实战-两道随堂练习">4. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02d-1-验证随机森林袋外评分-oob_score_-的准确性">🏋️ 练习 02d-1：验证随机森林袋外评分（oob_score_）的准确性</a></li>      <li class="toc-l3"><a href="#练习-02d-2-诊断-boosting-激进参数过拟合-vs-稳健参数">🏋️ 练习 02d-2：诊断 Boosting 激进参数过拟合 vs 稳健参数</a></li>      <li class="toc-l2"><a href="#小结-一张表记住树模型与集成学习">小结：一张表记住树模型与集成学习</a></li>    </ul>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#1-单棵决策树-cart-像医生问诊一样层层做-是非题">1. 单棵决策树（CART）：像医生问诊一样层层做“是非题”</a></li>      <li class="toc-l3"><a href="#1-1-电脑到底是怎么挑出-第一刀-的">1.1 电脑到底是怎么挑出“第一刀”的？</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-cart-贪心切分怎么定量打分">📐 深入浅出数学内核：CART 贪心切分怎么定量打分？</a></li>      <li class="toc-l3"><a href="#1-2-决策树的-2-个天然优势与-1-个致命软肋">1.2 决策树的 2 个天然优势与 1 个致命软肋</a></li>      <li class="toc-l2"><a href="#2-集成学习两大王者-随机森林-bagging-vs-梯度提升树-boosting-xgboost">2. 集成学习两大王者：随机森林（Bagging） vs 梯度提升树（Boosting / XGBoost）</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-一行公式看穿随机森林与梯度提升树">📐 深入浅出数学内核：一行公式看穿随机森林与梯度提升树！</a></li>      <li class="toc-l3"><a href="#2-1-流派-a-随机森林-random-forest-并行投票降方差">2.1 流派 A：随机森林（Random Forest · 并行投票降方差）</a></li>      <li class="toc-l3"><a href="#2-2-流派-b-梯度提升树-xgboost-boosting-串行接力降偏差">2.2 流派 B：梯度提升树 / XGBoost（Boosting · 串行接力降偏差）</a></li>      <li class="toc-l2"><a href="#3-材料科学致命警示-并苯同系物外推-水平截断-陷阱">3. 材料科学致命警示：并苯同系物外推“水平截断”陷阱</a></li>      <li class="toc-l3"><a href="#为什么所有树模型都天生无法外推-extrapolate">为什么所有树模型都天生无法外推（Extrapolate）？</a></li>      <li class="toc-l2"><a href="#4-动手实战-两道随堂练习">4. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02d-1-验证随机森林袋外评分-oob_score_-的准确性">🏋️ 练习 02d-1：验证随机森林袋外评分（oob_score_）的准确性</a></li>      <li class="toc-l3"><a href="#练习-02d-2-诊断-boosting-激进参数过拟合-vs-稳健参数">🏋️ 练习 02d-2：诊断 Boosting 激进参数过拟合 vs 稳健参数</a></li>      <li class="toc-l2"><a href="#小结-一张表记住树模型与集成学习">小结：一张表记住树模型与集成学习</a></li>    </ul>
   </details>
 </nav></div>
 <footer class="footer">

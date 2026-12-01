@@ -83,9 +83,9 @@
   <span>02c</span>      </nav>
       <p class="sec-kicker">Module 02 · Lecture 02c · 经典机器学习与探索</p>
       <h1 id="page-title" class="rh-title">02c · 距离与核边界算法：kNN（物以类聚）与支持向量机（SVM / SVR）</h1>
-      <p class="rh-meta">  <code>02c_knn_and_svm.ipynb</code><span aria-hidden="true">·</span>18.5 KB</p>
+      <p class="rh-meta">  <code>02c_knn_and_svm.ipynb</code><span aria-hidden="true">·</span>20.7 KB</p>
       <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
-          data-progress-key="notebooks/02-supervised-learning/02c_knn_and_svm.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02c_knn_and_svm.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/3bc44591d645-02c_knn_and_svm.ipynb" download="02c_knn_and_svm.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
+          data-progress-key="notebooks/02-supervised-learning/02c_knn_and_svm.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02c_knn_and_svm.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/9f45001db928-02c_knn_and_svm.ipynb" download="02c_knn_and_svm.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
     </div>
 
     <aside class="rh-module" aria-label="所属模块">
@@ -252,6 +252,14 @@ aria-current="page">
 看到了吗？决定氢键能力的特征在距离里占比不到 <strong>万分之一</strong>，直接被分子量彻底淹没！kNN 会变成一个“只看分子量挑邻居的瞎子”。<br />
 而加上 <code>StandardScaler</code> 把每个特征统一换算成“均值 0、标准差 1”的同一把尺子后，所有化学性质立刻获得公平的话语权！</p>
 <p><img src="../../files/02-supervised-learning/img/oe_02c_knn_scaling.svg" alt="kNN 物以类聚与特征缩放原理图" /></p>
+<h3 id="深入浅出数学内核-距离度量与加权预测公式">📐 深入浅出数学内核：距离度量与加权预测公式</h3>
+<p>kNN 最通用的距离尺子叫<strong>闵可夫斯基距离（Minkowski Distance）</strong>：
+<div class="math-block" data-tex="d_p(\mathbf{x}, \mathbf{x}&#x27;) = \left(\sum_{j=1}^{d} |x_j - x&#x27;_j|^p\right)^{1/p}">\[d_p(\mathbf{x}, \mathbf{x}&#x27;) = \left(\sum_{j=1}^{d} |x_j - x&#x27;_j|^p\right)^{1/p}\]</div></p>
+<ul>
+<li><span class="math-inline" data-tex="p = 2">\(p = 2\)</span> 即最常用的<strong>欧氏距离</strong>（直线距离）；<span class="math-inline" data-tex="p = 1">\(p = 1\)</span> 即<strong>曼哈顿距离</strong>（网格折线距离，对个别极端特征异常值更稳健）。</li>
+<li>开启 <code>weights=&quot;distance&quot;</code> 时，回归预测值变为<strong>反距离加权平均</strong>（越近的化学近亲权重越大）：
+<div class="math-block" data-tex="\hat{y}(\mathbf{x}) = \frac{\sum_{i \in \mathcal{N}_k(\mathbf{x})} \frac{1}{d_i}\, y_i}{\sum_{i \in \mathcal{N}_k(\mathbf{x})} \frac{1}{d_i}}">\[\hat{y}(\mathbf{x}) = \frac{\sum_{i \in \mathcal{N}_k(\mathbf{x})} \frac{1}{d_i}\, y_i}{\sum_{i \in \mathcal{N}_k(\mathbf{x})} \frac{1}{d_i}}\]</div></li>
+</ul>
 <blockquote>
 <p>📄 <strong>顶刊趣味实战（用“化学近亲推荐引擎”寻找新热电材料）</strong>：<br />
 <strong>Gaultois et al., <em>APL Materials</em> 4, 053213 (2016)</strong> — 就像音乐软件“猜你喜欢”一样，作者把 25,000 种无机化合物映射到标准化理化特征空间，以已知明星热电材料为圆心，用**近邻相似度（kNN 思路）**自动推荐最像的“化学近亲”，快速锁定了一批全新的低热导率、高热电优值候选化合物！</p>
@@ -326,6 +334,15 @@ aria-current="page">
 SVM 的绝招叫</strong>核技巧（Kernel Trick）</strong>：把二维桌面上的点按离中心的距离“弹到三维空中”（内圈弹得高、外圈趴在桌上），在三维空间里**横着切一刀（一个平面）**就分得干干净净！<br />
 在代码里你完全不用手动构造高维坐标，只要传一个 <strong><code>kernel=&quot;rbf&quot;</code></strong>（高斯径向基核，本质是用高斯相似度 <span class="math-inline" data-tex="K(x, x&#x27;) = \exp(-\gamma \|x - x&#x27;\|^2)">\(K(x, x&#x27;) = \exp(-\gamma \|x - x&#x27;\|^2)\)</span> 隐式把每个样本变成高维空间的一座小山峰），SVM 自动帮你完成升维一刀切！</p>
 <p><img src="../../files/02-supervised-learning/img/oe_02c_svm_margin_kernel.svg" alt="SVM 最大间隔与 RBF 核升维原理图" /></p>
+<h3 id="深入浅出数学内核-为什么-最宽马路-等价于最小化-frac-1-2-mathbf-w-_2-2">📐 深入浅出数学内核：为什么“最宽马路”等价于最小化 <span class="math-inline" data-tex="\frac{1}{2}\|\mathbf{w}\|_2^2">\(\frac{1}{2}\|\mathbf{w}\|_2^2\)</span>？</h3>
+<p>设正负两类的安全路边分别为 <span class="math-inline" data-tex="\mathbf{w}^\top\mathbf{x} + b = +1">\(\mathbf{w}^\top\mathbf{x} + b = +1\)</span> 与 <span class="math-inline" data-tex="\mathbf{w}^\top\mathbf{x} + b = -1">\(\mathbf{w}^\top\mathbf{x} + b = -1\)</span>。由高中解析几何点到平面距离公式，两条平行路边之间的<strong>马路总宽度严格等于 <span class="math-inline" data-tex="\frac{2}{\|\mathbf{w}\|_2}">\(\frac{2}{\|\mathbf{w}\|_2}\)</span></strong>！<br />
+因此“把马路修到最宽”等价于<strong>最小化 <span class="math-inline" data-tex="\frac{1}{2}\|\mathbf{w}\|_2^2">\(\frac{1}{2}\|\mathbf{w}\|_2^2\)</span></strong>。面对现实中略微交错的数据，允许每个点有违章越界量 <span class="math-inline" data-tex="\xi_i \ge 0">\(\xi_i \ge 0\)</span>，即得到 <strong>软间隔 SVM 优化目标</strong>：
+<div class="math-block" data-tex="\min_{\mathbf{w}, b, \boldsymbol{\xi}}\; \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{n} \xi_i \qquad \text{s.t. } y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1 - \xi_i,\; \xi_i \ge 0">\[\min_{\mathbf{w}, b, \boldsymbol{\xi}}\; \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{n} \xi_i \qquad \text{s.t. } y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1 - \xi_i,\; \xi_i \ge 0\]</div></p>
+<ul>
+<li><strong>一秒看懂 <code>C</code></strong>：<code>C</code> 越大，违章总罚款越重，模型越不敢放过任何边界点（容易过拟合）；</li>
+<li><strong>RBF 核函数</strong>：<span class="math-inline" data-tex="K(\mathbf{x}, \mathbf{x}&#x27;) = \exp\!\left(-\gamma \|\mathbf{x} - \mathbf{x}&#x27;\|_2^2\right)">\(K(\mathbf{x}, \mathbf{x}&#x27;) = \exp\!\left(-\gamma \|\mathbf{x} - \mathbf{x}&#x27;\|_2^2\right)\)</span>，无需显式算出高维坐标，直接用点对相似度隐式完成无限维映射！</li>
+<li><strong>SVR 的 <span class="math-inline" data-tex="\varepsilon">\(\varepsilon\)</span>-不敏感损失</strong>：<span class="math-inline" data-tex="\mathcal{L}_\varepsilon(y, \hat{y}) = \max\!\big(0,\; |y - \hat{y}| - \varepsilon\big)">\(\mathcal{L}_\varepsilon(y, \hat{y}) = \max\!\big(0,\; |y - \hat{y}| - \varepsilon\big)\)</span>——误差在 <span class="math-inline" data-tex="\pm\varepsilon">\(\pm\varepsilon\)</span> 管道内直接记 0 分，绝不瞎折腾实验噪声！</li>
+</ul>
 <h3 id="2-3-svr-回归-varepsilon-容错管道-与两个必懂旋钮-c-和-gamma">2.3 SVR 回归（<span class="math-inline" data-tex="\varepsilon">\(\varepsilon\)</span> 容错管道）与两个必懂旋钮（<code>C</code> 和 <code>gamma</code>）</h3>
 <p>把“最宽马路”翻过来用在回归上，就是 <strong>RBF-SVR（支持向量回归）</strong>：<br />
 它在弯曲的非线性趋势线上下套一条宽度为 <span class="math-inline" data-tex="2\varepsilon">\(2\varepsilon\)</span> 的<strong>平滑容错管道</strong>——真实实验测溶解度本来就有 <span class="math-inline" data-tex="\pm 0.1\sim 0.2">\(\pm 0.1\sim 0.2\)</span> 的随机误差，<strong>落在管道里的点一律不算错</strong>，模型只集中精力去惩罚跑出管道外的离群点！</p>
@@ -437,7 +454,7 @@ SVM 的绝招叫</strong>核技巧（Kernel Trick）</strong>：把二维桌面�
 <nav class="toc" aria-label="本页目录">
   <details class="toc-disclosure" open>
     <summary class="toc-title">本页目录</summary>
-    <ul class="toc-list">      <li class="toc-l2"><a href="#1-算法-1-k-近邻-knn-物以类聚-找最像的邻居抄作业">1. 算法 1：k 近邻（kNN）——“物以类聚，找最像的邻居抄作业”</a></li>      <li class="toc-l3"><a href="#knn-到底是怎么工作的">kNN 到底是怎么工作的？</a></li>      <li class="toc-l3"><a href="#1-1-必踩神坑-算一笔账看懂为什么不缩放-knn-直接变-瞎子">1.1 必踩神坑：算一笔账看懂为什么不缩放 kNN 直接变“瞎子”！</a></li>      <li class="toc-l3"><a href="#1-2-邻居数-k-怎么选-与-knn-的两大天然短板">1.2 邻居数 \(k\) 怎么选？与 kNN 的两大天然短板</a></li>      <li class="toc-l2"><a href="#2-算法-2-支持向量机-svm-svr-画最宽马路-升维一刀切">2. 算法 2：支持向量机（SVM / SVR）——“画最宽马路 + 升维一刀切”</a></li>      <li class="toc-l3"><a href="#2-1-最大间隔-maximum-margin-与-支持向量">2.1 最大间隔（Maximum Margin）与“支持向量”</a></li>      <li class="toc-l3"><a href="#2-2-核技巧-rbf-kernel-同心圆-拍桌子升维">2.2 核技巧（RBF Kernel）：同心圆“拍桌子升维”！</a></li>      <li class="toc-l3"><a href="#2-3-svr-回归-varepsilon-容错管道-与两个必懂旋钮-c-和-gamma">2.3 SVR 回归（\(\varepsilon\) 容错管道）与两个必懂旋钮（C 和 gamma）</a></li>      <li class="toc-l2"><a href="#3-动手实战-两道分层随堂练习">3. 动手实战：两道分层随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02c-1-新手上手-给-knn-加上-按距离远近加权">🏋️ 练习 02c-1（新手上手）：给 kNN 加上“按距离远近加权”</a></li>      <li class="toc-l3"><a href="#练习-02c-2-进阶挑战-拧动-rbf-svr-的-c-gamma-旋钮诊断过拟合">🏋️ 练习 02c-2（进阶挑战）：拧动 RBF-SVR 的 (C, gamma) 旋钮诊断过拟合</a></li>      <li class="toc-l2"><a href="#小结-距离与核算法全景对比">小结：距离与核算法全景对比</a></li>    </ul>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#1-算法-1-k-近邻-knn-物以类聚-找最像的邻居抄作业">1. 算法 1：k 近邻（kNN）——“物以类聚，找最像的邻居抄作业”</a></li>      <li class="toc-l3"><a href="#knn-到底是怎么工作的">kNN 到底是怎么工作的？</a></li>      <li class="toc-l3"><a href="#1-1-必踩神坑-算一笔账看懂为什么不缩放-knn-直接变-瞎子">1.1 必踩神坑：算一笔账看懂为什么不缩放 kNN 直接变“瞎子”！</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-距离度量与加权预测公式">📐 深入浅出数学内核：距离度量与加权预测公式</a></li>      <li class="toc-l3"><a href="#1-2-邻居数-k-怎么选-与-knn-的两大天然短板">1.2 邻居数 \(k\) 怎么选？与 kNN 的两大天然短板</a></li>      <li class="toc-l2"><a href="#2-算法-2-支持向量机-svm-svr-画最宽马路-升维一刀切">2. 算法 2：支持向量机（SVM / SVR）——“画最宽马路 + 升维一刀切”</a></li>      <li class="toc-l3"><a href="#2-1-最大间隔-maximum-margin-与-支持向量">2.1 最大间隔（Maximum Margin）与“支持向量”</a></li>      <li class="toc-l3"><a href="#2-2-核技巧-rbf-kernel-同心圆-拍桌子升维">2.2 核技巧（RBF Kernel）：同心圆“拍桌子升维”！</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-为什么-最宽马路-等价于最小化-frac-1-2-mathbf-w-_2-2">📐 深入浅出数学内核：为什么“最宽马路”等价于最小化 \(\frac{1}{2}\|\mathbf{w}\|_2^2\)？</a></li>      <li class="toc-l3"><a href="#2-3-svr-回归-varepsilon-容错管道-与两个必懂旋钮-c-和-gamma">2.3 SVR 回归（\(\varepsilon\) 容错管道）与两个必懂旋钮（C 和 gamma）</a></li>      <li class="toc-l2"><a href="#3-动手实战-两道分层随堂练习">3. 动手实战：两道分层随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02c-1-新手上手-给-knn-加上-按距离远近加权">🏋️ 练习 02c-1（新手上手）：给 kNN 加上“按距离远近加权”</a></li>      <li class="toc-l3"><a href="#练习-02c-2-进阶挑战-拧动-rbf-svr-的-c-gamma-旋钮诊断过拟合">🏋️ 练习 02c-2（进阶挑战）：拧动 RBF-SVR 的 (C, gamma) 旋钮诊断过拟合</a></li>      <li class="toc-l2"><a href="#小结-距离与核算法全景对比">小结：距离与核算法全景对比</a></li>    </ul>
   </details>
 </nav></div>
 <footer class="footer">

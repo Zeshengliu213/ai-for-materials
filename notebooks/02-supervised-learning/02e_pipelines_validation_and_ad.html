@@ -83,9 +83,9 @@
   <span>02e</span>      </nav>
       <p class="sec-kicker">Module 02 · Lecture 02e · 经典机器学习与探索</p>
       <h1 id="page-title" class="rh-title">02e · 科研防坑工程：流水线（Pipeline）、交叉验证与适用域（AD）</h1>
-      <p class="rh-meta">  <code>02e_pipelines_validation_and_ad.ipynb</code><span aria-hidden="true">·</span>21.5 KB</p>
+      <p class="rh-meta">  <code>02e_pipelines_validation_and_ad.ipynb</code><span aria-hidden="true">·</span>22.8 KB</p>
       <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
-          data-progress-key="notebooks/02-supervised-learning/02e_pipelines_validation_and_ad.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02e_pipelines_validation_and_ad.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/a3ff2f88a4d2-02e_pipelines_validation_and_ad.ipynb" download="02e_pipelines_validation_and_ad.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
+          data-progress-key="notebooks/02-supervised-learning/02e_pipelines_validation_and_ad.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/02%20-%20Supervised%20Learning/02e_pipelines_validation_and_ad.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/9f374f8008a8-02e_pipelines_validation_and_ad.ipynb" download="02e_pipelines_validation_and_ad.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/02-supervised-learning/02_supervised_solutions.html">参考答案</a></div>
     </div>
 
     <aside class="rh-module" aria-label="所属模块">
@@ -241,6 +241,10 @@ aria-current="page">
 <p>最常见的新手致命错误是：<strong>先对整张表（含测试集！）做缺失值中位数填补、做 <code>StandardScaler</code> 标准化、或者做特征相关性筛选，然后再 <code>train_test_split</code>！</strong><br />
 这相当于考试前先偷看了一眼期末考卷的平均分和分布范围——哪怕你的模型本身一无是处，测试分数也会被悄悄虚高！</p>
 <p><img src="../../files/02-supervised-learning/img/oe_02e_pipeline_leakage.svg" alt="数据泄漏 vs Pipeline 原理图" /></p>
+<h3 id="深入浅出数学内核-防泄漏标准化的严格数学表达">📐 深入浅出数学内核：防泄漏标准化的严格数学表达</h3>
+<p>设训练集第 <span class="math-inline" data-tex="j">\(j\)</span> 列特征的均值与标准差为 <span class="math-inline" data-tex="\mu_{j,\,\text{train}},\; \sigma_{j,\,\text{train}}">\(\mu_{j,\,\text{train}},\; \sigma_{j,\,\text{train}}\)</span>，则测试集（以及未来任何新分子）<strong>必须严格使用训练集的尺子</strong>进行变换：
+<div class="math-block" data-tex="\tilde{x}_{j,\,\text{test}} = \frac{x_{j,\,\text{test}} - \mu_{j,\,\text{train}}}{\sigma_{j,\,\text{train}}}">\[\tilde{x}_{j,\,\text{test}} = \frac{x_{j,\,\text{test}} - \mu_{j,\,\text{train}}}{\sigma_{j,\,\text{train}}}\]</div>
+如果在划分前就用全集算 <span class="math-inline" data-tex="\mu_{j,\,\text{all}}">\(\mu_{j,\,\text{all}}\)</span>，测试集的信息就已经通过均值和方差悄悄泄漏进了模型训练过程！</p>
 <h3 id="工业级防泄漏铁律-columntransformer-pipeline">工业级防泄漏铁律：<code>ColumnTransformer</code> + <code>Pipeline</code></h3>
 <p><code>sklearn</code> 用两件神器从代码机制上<strong>100% 杜绝数据泄漏</strong>：</p>
 <ol>
@@ -384,6 +388,10 @@ aria-current="page">
 </li>
 </ol>
 <p><img src="../../files/02-supervised-learning/img/oe_02e_applicability_domain.svg" alt="适用域警戒圈原理图" /></p>
+<h3 id="深入浅出数学内核-5-nn-适用域距离警戒线">📐 深入浅出数学内核：5-NN 适用域距离警戒线</h3>
+<p>在按训练集标准化后的特征空间里，定义任意新分子 <span class="math-inline" data-tex="\tilde{\mathbf{x}}_{\text{new}}">\(\tilde{\mathbf{x}}_{\text{new}}\)</span> 到训练集最近 5 个邻居 <span class="math-inline" data-tex="\mathcal{N}_5">\(\mathcal{N}_5\)</span> 的平均欧氏距离：
+<div class="math-block" data-tex="d_{\text{AD}}(\tilde{\mathbf{x}}_{\text{new}}) = \frac{1}{5} \sum_{i \in \mathcal{N}_5(\tilde{\mathbf{x}}_{\text{new}})} \|\tilde{\mathbf{x}}_{\text{new}} - \tilde{\mathbf{x}}_i\|_2">\[d_{\text{AD}}(\tilde{\mathbf{x}}_{\text{new}}) = \frac{1}{5} \sum_{i \in \mathcal{N}_5(\tilde{\mathbf{x}}_{\text{new}})} \|\tilde{\mathbf{x}}_{\text{new}} - \tilde{\mathbf{x}}_i\|_2\]</div>
+取所有训练样本留一 5-NN 距离的 <strong>95% 经验分位数 <span class="math-inline" data-tex="Q_{0.95}">\(Q_{0.95}\)</span></strong> 作为警戒阈值：凡是 <span class="math-inline" data-tex="d_{\text{AD}} &gt; Q_{0.95}">\(d_{\text{AD}} &gt; Q_{0.95}\)</span> 的新分子，说明其已显著偏离训练分布，必须自动触发越界预警！</p>
 </div></div>
 <div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [5] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 在 17 维标准化训练集上建 5-NN 距离雷达，取 95% 分位数作为“安全适用域警戒线”</span>
 <span class="n">sc_ad</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
@@ -467,7 +475,7 @@ Rubrene (超大稠环芳烃)           | 5-NN 距离 =  4.23 | ⚠️ 严重越�
 <nav class="toc" aria-label="本页目录">
   <details class="toc-disclosure" open>
     <summary class="toc-title">本页目录</summary>
-    <ul class="toc-list">      <li class="toc-l2"><a href="#1-第一大坑-脏表格预处理与-数据泄漏-data-leakage">1. 第一大坑：脏表格预处理与“数据泄漏（Data Leakage）”</a></li>      <li class="toc-l3"><a href="#什么是数据泄漏-为什么审稿人一抓就拒稿">什么是数据泄漏？为什么审稿人一抓就拒稿？</a></li>      <li class="toc-l3"><a href="#工业级防泄漏铁律-columntransformer-pipeline">工业级防泄漏铁律：ColumnTransformer + Pipeline</a></li>      <li class="toc-l2"><a href="#2-第二大坑-单次划分靠运气-在测试集上反复调参">2. 第二大坑：单次划分靠运气 &amp; “在测试集上反复调参”</a></li>      <li class="toc-l3"><a href="#正规三段式隔离-训练集-5-折交叉验证-模拟考-密封测试集-期末考">正规三段式隔离：训练集 → 5 折交叉验证（模拟考）→ 密封测试集（期末考）</a></li>      <li class="toc-l2"><a href="#3-第三大坑-随机划分太乐观-结构家族分组与跨尺寸外推">3. 第三大坑：随机划分太乐观 → 结构家族分组与跨尺寸外推</a></li>      <li class="toc-l3"><a href="#为什么-随机划分-会严重高估真实外推能力">为什么“随机划分”会严重高估真实外推能力？</a></li>      <li class="toc-l2"><a href="#4-第四大坑-给模型装上-越界报警雷达-适用域-applicability-domain-ad">4. 第四大坑：给模型装上“越界报警雷达”——适用域（Applicability Domain, AD）</a></li>      <li class="toc-l3"><a href="#怎么让模型学会-不懂就亮红灯拒答">怎么让模型学会“不懂就亮红灯拒答”？</a></li>      <li class="toc-l2"><a href="#5-动手实战-两道随堂练习">5. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02e-1-用防泄漏-pipeline-gridsearchcv-调优距离加权-knn">🏋️ 练习 02e-1：用防泄漏 Pipeline + GridSearchCV 调优距离加权 kNN</a></li>      <li class="toc-l3"><a href="#练习-02e-2-把异构-columntransformer-流水线升级为随机森林">🏋️ 练习 02e-2：把异构 ColumnTransformer 流水线升级为随机森林</a></li>      <li class="toc-l2"><a href="#模块-02-终极防坑清单">模块 02 终极防坑清单</a></li>    </ul>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#1-第一大坑-脏表格预处理与-数据泄漏-data-leakage">1. 第一大坑：脏表格预处理与“数据泄漏（Data Leakage）”</a></li>      <li class="toc-l3"><a href="#什么是数据泄漏-为什么审稿人一抓就拒稿">什么是数据泄漏？为什么审稿人一抓就拒稿？</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-防泄漏标准化的严格数学表达">📐 深入浅出数学内核：防泄漏标准化的严格数学表达</a></li>      <li class="toc-l3"><a href="#工业级防泄漏铁律-columntransformer-pipeline">工业级防泄漏铁律：ColumnTransformer + Pipeline</a></li>      <li class="toc-l2"><a href="#2-第二大坑-单次划分靠运气-在测试集上反复调参">2. 第二大坑：单次划分靠运气 &amp; “在测试集上反复调参”</a></li>      <li class="toc-l3"><a href="#正规三段式隔离-训练集-5-折交叉验证-模拟考-密封测试集-期末考">正规三段式隔离：训练集 → 5 折交叉验证（模拟考）→ 密封测试集（期末考）</a></li>      <li class="toc-l2"><a href="#3-第三大坑-随机划分太乐观-结构家族分组与跨尺寸外推">3. 第三大坑：随机划分太乐观 → 结构家族分组与跨尺寸外推</a></li>      <li class="toc-l3"><a href="#为什么-随机划分-会严重高估真实外推能力">为什么“随机划分”会严重高估真实外推能力？</a></li>      <li class="toc-l2"><a href="#4-第四大坑-给模型装上-越界报警雷达-适用域-applicability-domain-ad">4. 第四大坑：给模型装上“越界报警雷达”——适用域（Applicability Domain, AD）</a></li>      <li class="toc-l3"><a href="#怎么让模型学会-不懂就亮红灯拒答">怎么让模型学会“不懂就亮红灯拒答”？</a></li>      <li class="toc-l3"><a href="#深入浅出数学内核-5-nn-适用域距离警戒线">📐 深入浅出数学内核：5-NN 适用域距离警戒线</a></li>      <li class="toc-l2"><a href="#5-动手实战-两道随堂练习">5. 动手实战：两道随堂练习</a></li>      <li class="toc-l3"><a href="#练习-02e-1-用防泄漏-pipeline-gridsearchcv-调优距离加权-knn">🏋️ 练习 02e-1：用防泄漏 Pipeline + GridSearchCV 调优距离加权 kNN</a></li>      <li class="toc-l3"><a href="#练习-02e-2-把异构-columntransformer-流水线升级为随机森林">🏋️ 练习 02e-2：把异构 ColumnTransformer 流水线升级为随机森林</a></li>      <li class="toc-l2"><a href="#模块-02-终极防坑清单">模块 02 终极防坑清单</a></li>    </ul>
   </details>
 </nav></div>
 <footer class="footer">
