@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="&lt;! colab badge 07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割 本习题集紧扣第七讲三大主干模块——07a（感知机 XOR 空间折叠、Autograd 与 MLP）、07b（手写反向传播、He 初始化、BatchNorm 与 MC Dropout）与 07c（二维卷积尺寸推导、残差块 " />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割 | AI for Materials Science" />
+  <meta property="og:description" content="&lt;! colab badge 07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割 本习题集紧扣第七讲三大主干模块——07a（感知机 XOR 空间折叠、Autograd 与 MLP）、07b（手写反向传播、He 初始化、BatchNorm 与 MC Dropout）与 07c（二维卷积尺寸推导、残差块 " />
+  <meta property="og:site_name" content="AI for Materials Science" />  <link rel="canonical" href="https://zeshengliu213.github.io/ai-for-materials/notebooks/07-neural-networks-and-cnns/07d_exercises.html" />
+  <meta property="og:url" content="https://zeshengliu213.github.io/ai-for-materials/notebooks/07-neural-networks-and-cnns/07d_exercises.html" />  <meta property="og:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />
+  <meta name="twitter:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;7&#39; fill=&#39;%23141a24&#39;/%3E%3Ccircle cx=&#39;25&#39; cy=&#39;7&#39; r=&#39;2.4&#39; fill=&#39;%23c2412d&#39;/%3E%3Ctext x=&#39;16&#39; y=&#39;21&#39; font-size=&#39;13&#39; font-family=&#39;Georgia,serif&#39; font-weight=&#39;bold&#39; fill=&#39;%23faf9f5&#39; text-anchor=&#39;middle&#39;%3EAI%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="../../assets/pygments.css?v=9c888a4a" />
+  <link rel="stylesheet" href="../../assets/style.css?v=9c888a4a" />
+  <link rel="stylesheet" href="../../assets/components.css?v=9c888a4a" />
+  <script>
+    window.AI4M_BASE = "../../";
+    (function () {
+      try {
+        var stored = localStorage.getItem("ai4m-theme");
+        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) { /* default light */ }
+    })();
+  </script>
+  <script defer src="../../assets/vendor/katex/katex.min.js"></script>
+  <script defer src="../../assets/search-index.js?v=9c888a4a"></script>
+  <script defer src="../../assets/app.js?v=9c888a4a"></script>  <link rel="stylesheet" href="../../assets/catalog.css" />
+  <link rel="stylesheet" href="../../assets/reader.css" />
+  <title>07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割 | AI for Materials Science</title>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到正文</a>
+<svg class="vz-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="vz-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"
+            orient="auto-start-reverse">
+      <path d="M0 1l8 4-8 4z" />
+    </marker>
+  </defs>
+</svg>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../../index.html">
+      <div class="brand-seal">AI4M</div>
+      <div class="brand-text">
+        <span class="brand-title">AI for Materials Science</span>
+        <span class="brand-sub">材料人工智能实战课程 · 研究生课程门户</span>
+      </div>
+    </a>
+    <div class="global-search">
+      <input id="site-search" type="search" autocomplete="off"
+             placeholder="搜索全站课件与讲义（如 Scaffold Split / GNN）"
+             aria-label="搜索全站课件与讲义" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <div id="site-search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="../../index.html">首页</a>
+      <a href="../../syllabus.html" class="active">课程大纲</a>
+      <a href="../../guide.html">学习指南</a>
+      <a href="../../slides.html">幻灯片</a>
+      <a href="../../exercises.html">习题与答案</a>
+      <button type="button" id="auth-btn" class="auth-btn" aria-haspopup="dialog" title="登录或注册账号以云端保存学习进度">登录 / 注册</button>
+      <button type="button" id="theme-toggle" class="theme-toggle"
+              aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
+        <span aria-hidden="true" class="theme-icon-light">☀</span>
+        <span aria-hidden="true" class="theme-icon-dark">☾</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<section class="rh pt-s5" aria-labelledby="page-title">
+  <div class="rh-inner">
+    <div class="rh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="../../index.html">首页</a><span aria-hidden="true">/</span>
+        <a href="../../modules/07-neural-networks-and-cnns.html">模块 07 · 神经网络、训练动力学与显微视觉分割</a><span aria-hidden="true">/</span>
+<a href="../../exercises.html">习题</a><span aria-hidden="true">/</span>  <span>07d</span>      </nav>
+      <p class="sec-kicker">Module 07 · Exercise · 深度视觉与科学大模型</p>
+      <h1 id="page-title" class="rh-title">07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割</h1>
+      <p class="rh-meta"><span class="kind-badge kind-exercise">习题</span>  <code>07d_exercises.ipynb</code><span aria-hidden="true">·</span>14.8 KB</p>
+      <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
+          data-progress-key="notebooks/07-neural-networks-and-cnns/07d_exercises.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/07%20-%20Neural%20Networks%20and%20CNNs/07d_exercises.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/9cca08eec9a9-07d_exercises.ipynb" download="07d_exercises.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/07-neural-networks-and-cnns/07_exercises_solutions.html">参考答案</a></div>
+    </div>
+
+    <aside class="rh-module" aria-label="所属模块">
+      <a class="rh-tile" href="../../modules/07-neural-networks-and-cnns.html" title="返回模块 07：神经网络、训练动力学与显微视觉分割">
+        <span class="rh-tile-num">07</span>
+        <span class="rh-tile-sym">Cn</span>
+        <span class="rh-tile-name">深度视觉分割</span>
+      </a>
+      <div class="rh-steps-wrap">
+        <p class="rh-steps-label">本模块第 <strong>4</strong> / 4 份        </p>
+        <ol class="rh-steps">          <li>
+            <a class="rh-step"
+               href="../../notebooks/07-neural-networks-and-cnns/07a_mlp_foundations_and_multitask.html"
+               data-progress-mark="notebooks/07-neural-networks-and-cnns/07a_mlp_foundations_and_multitask.html"
+               title="07a · 多层感知机基础、空间折叠与多任务表征学习（MLP Foundations &amp; Multi-Task Learning）"
+>
+              <span class="visually-hidden">07a · 多层感知机基础、空间折叠与多任务表征学习（MLP Foundations &amp; Multi-Task Learning）</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step"
+               href="../../notebooks/07-neural-networks-and-cnns/07b_deep_training_dynamics_and_uncertainty.html"
+               data-progress-mark="notebooks/07-neural-networks-and-cnns/07b_deep_training_dynamics_and_uncertainty.html"
+               title="07b · 深度网络训练动力学、正则化与不确定性校准（Deep Training Dynamics &amp; Uncertainty）"
+>
+              <span class="visually-hidden">07b · 深度网络训练动力学、正则化与不确定性校准（Deep Training Dynamics &amp; Uncertainty）</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step"
+               href="../../notebooks/07-neural-networks-and-cnns/07c_cnn_resnet_and_microstructure_segmentation.html"
+               data-progress-mark="notebooks/07-neural-networks-and-cnns/07c_cnn_resnet_and_microstructure_segmentation.html"
+               title="07c · 卷积网络、残差连接与显微组织语义分割（CNN, ResNet &amp; Microstructure Segmentation）"
+>
+              <span class="visually-hidden">07c · 卷积网络、残差连接与显微组织语义分割（CNN, ResNet &amp; Microstructure Segmentation）</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step is-current is-ex"
+               href="../../notebooks/07-neural-networks-and-cnns/07d_exercises.html"
+               data-progress-mark="notebooks/07-neural-networks-and-cnns/07d_exercises.html"
+               title="07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割"
+aria-current="page">
+              <span class="visually-hidden">07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割</span>
+            </a>
+          </li>        </ol>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="rd-layout pt-s5 has-toc">
+  <aside class="rd-rail" aria-label="本模块课件">
+    <p class="rail-label">本模块课件</p>
+    <ol class="rd-lessons">      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/07-neural-networks-and-cnns/07a_mlp_foundations_and_multitask.html"
+           data-progress-mark="notebooks/07-neural-networks-and-cnns/07a_mlp_foundations_and_multitask.html"
+>
+          <span class="rd-lesson-idx">07a</span>
+          <span class="rd-lesson-title">多层感知机基础、空间折叠与多任务表征学习（MLP Foundations &amp; Multi-Task Learning）</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/07-neural-networks-and-cnns/07b_deep_training_dynamics_and_uncertainty.html"
+           data-progress-mark="notebooks/07-neural-networks-and-cnns/07b_deep_training_dynamics_and_uncertainty.html"
+>
+          <span class="rd-lesson-idx">07b</span>
+          <span class="rd-lesson-title">深度网络训练动力学、正则化与不确定性校准（Deep Training Dynamics &amp; Uncertainty）</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/07-neural-networks-and-cnns/07c_cnn_resnet_and_microstructure_segmentation.html"
+           data-progress-mark="notebooks/07-neural-networks-and-cnns/07c_cnn_resnet_and_microstructure_segmentation.html"
+>
+          <span class="rd-lesson-idx">07c</span>
+          <span class="rd-lesson-title">卷积网络、残差连接与显微组织语义分割（CNN, ResNet &amp; Microstructure Segmentation）</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson is-current is-ex"
+           href="../../notebooks/07-neural-networks-and-cnns/07d_exercises.html"
+           data-progress-mark="notebooks/07-neural-networks-and-cnns/07d_exercises.html"
+aria-current="page">
+          <span class="rd-lesson-idx">练</span>
+          <span class="rd-lesson-title">第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割</span>
+        </a>
+      </li>    </ol>
+    <a class="rail-link" href="../../modules/07-neural-networks-and-cnns.html"><span aria-hidden="true">←</span> 返回模块 07</a>
+  </aside>
+
+  <main class="rd-main" id="main-content">
+<article class="rd-article">
+  <div class="nb-cell nb-cell-markdown"><div class="markdown-body"><!-- colab-badge -->
+<p><a href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/07%20-%20Neural%20Networks%20and%20CNNs/07d_exercises.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab" /></a></p>
+</div></div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h1>07d · 第七讲基础巩固习题：MLP、深层训练动力学与显微视觉分割</h1>
+<p>本习题集紧扣第七讲三大主干模块——<code>07a</code>（感知机 XOR 空间折叠、Autograd 与 MLP）、<code>07b</code>（手写反向传播、He 初始化、BatchNorm 与 MC Dropout）与 <code>07c</code>（二维卷积尺寸推导、残差块 <code>ResBlock</code> 与显微语义分割 IoU/Dice 指标）——设计了 <strong>8 道自包含编程练习</strong>。</p>
+<ul>
+<li>请在 <code># TODO</code> 位置补全代码并运行自检断言；</li>
+<li>完整参考答案见 <code>solutions/07_exercises_solutions.ipynb</code>。</li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [1] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># colab-setup (本地运行时自动跳过)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span>
+
+<span class="k">if</span> <span class="s2">&quot;google.colab&quot;</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+    <span class="n">_repo_dir</span> <span class="o">=</span> <span class="s2">&quot;/content/ai-for-materials&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">_repo_dir</span><span class="p">):</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">system</span><span class="p">(</span><span class="s2">&quot;git clone --depth 1 https://github.com/Zeshengliu213/ai-for-materials.git &quot;</span> <span class="o">+</span> <span class="n">_repo_dir</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">chdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_repo_dir</span><span class="p">,</span> <span class="s2">&quot;07 - Neural Networks and CNNs&quot;</span><span class="p">))</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [2] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">&quot;ignore&quot;</span><span class="p">)</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+
+<span class="o">%</span><span class="n">matplotlib</span> <span class="n">inline</span>
+<span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><!-- ai4m-style -->
+<blockquote>
+<p><strong>📘 课程统一绘图风格</strong>：加载课程自带的 <code>ai4m.mplstyle</code> 与配色 <code>C</code>（本地与 <code>solutions/</code> 子目录自动兼容）。</p>
+</blockquote>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [3] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span>
+
+<span class="k">for</span> <span class="n">cand</span> <span class="ow">in</span> <span class="p">[</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">&quot;ai4m_style.py&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">cand</span><span class="p">))</span>
+        <span class="k">break</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ai4m_style</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ai4m</span>
+<span class="n">C</span> <span class="o">=</span> <span class="n">ai4m</span><span class="o">.</span><span class="n">use</span><span class="p">()</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-1-xor-双掺杂协同效应与二维-relu-隐藏层-空间折叠-对应-07a">习题 1：XOR 双掺杂协同效应与二维 ReLU 隐藏层“空间折叠”（对应 <code>07a</code>）</h2>
+<p>给定 4 个双元素掺杂角点 <code>X_xor</code>（形状 <code>(4, 2)</code>）与目标活性标签 <code>y_xor = [0, 1, 1, 0]</code>：</p>
+<ol>
+<li>用矩阵运算实现 2 单元隐藏层映射 <span class="math-inline" data-tex="\mathbf{H} = \operatorname{ReLU}(\mathbf{X}\mathbf{W}_1 + \mathbf{b}_1)">\(\mathbf{H} = \operatorname{ReLU}(\mathbf{X}\mathbf{W}_1 + \mathbf{b}_1)\)</span>，其中 <span class="math-inline" data-tex="\mathbf{W}_1 = \begin{bmatrix}1 &amp; 1 \\ 1 &amp; 1\end{bmatrix}">\(\mathbf{W}_1 = \begin{bmatrix}1 &amp; 1 \\ 1 &amp; 1\end{bmatrix}\)</span>，<span class="math-inline" data-tex="\mathbf{b}_1 = \begin{bmatrix}0 &amp; -1\end{bmatrix}">\(\mathbf{b}_1 = \begin{bmatrix}0 &amp; -1\end{bmatrix}\)</span>；</li>
+<li>用输出层权重 <span class="math-inline" data-tex="\mathbf{w}_2 = \begin{bmatrix}1 \\ -2\end{bmatrix}">\(\mathbf{w}_2 = \begin{bmatrix}1 \\ -2\end{bmatrix}\)</span>、偏置 <span class="math-inline" data-tex="b_2 = 0">\(b_2 = 0\)</span> 计算预测值 <code>y_pred = (H @ w2) + b2</code>，验证它精确还原了线性不可分的 <code>[0, 1, 1, 0]</code>！</li>
+</ol>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [4] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">X_xor</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]])</span>
+<span class="n">y_xor</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+
+<span class="c1"># TODO: 构造 W1, b1, w2 并计算折叠后的隐藏层表示 H 与最终预测 y_pred</span>
+<span class="n">H</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="kc">None</span>
+
+<span class="c1"># print(&quot;Folded hidden representations H:\n&quot;, H)</span>
+<span class="c1"># print(&quot;Exact XOR predictions:&quot;, y_pred)</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-2-用-autograd-求固溶体自由能偏导并排查梯度累加陷阱-对应-07a">习题 2：用 Autograd 求固溶体自由能偏导并排查梯度累加陷阱（对应 <code>07a</code>）</h2>
+<p>设某二元固溶体自由能函数在温度 <span class="math-inline" data-tex="T = 3.0">\(T = 3.0\)</span>、组分 <span class="math-inline" data-tex="c = 2.0">\(c = 2.0\)</span> 处的简化模型为：</p>
+<div class="math-block" data-tex="G(T, c) = 2 c^3 - 3 T c^2 + T^2">\[G(T, c) = 2 c^3 - 3 T c^2 + T^2\]</div>
+<ol>
+<li>创建开启 <code>requires_grad=True</code> 的标量张量 <code>T</code> 与 <code>c</code>，计算 <code>G</code> 并调用 <code>G.backward()</code> 得到化学势项偏导 <span class="math-inline" data-tex="\partial G / \partial T">\(\partial G / \partial T\)</span> 与 <span class="math-inline" data-tex="\partial G / \partial c">\(\partial G / \partial c\)</span>；</li>
+<li><strong>梯度清零练习</strong>：将 <code>T.grad.zero_()</code> 与 <code>c.grad.zero_()</code> 清零后，重新计算 <span class="math-inline" data-tex="G_2 = T \cdot c">\(G_2 = T \cdot c\)</span> 的偏导数，确保旧梯度没有残留累加。</li>
+</ol>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [5] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># TODO: 1) 定义 T=3.0, c=2.0 (requires_grad=True)，求 G 的偏导数 dG_dT, dG_dc</span>
+<span class="c1">#       2) 调用 .grad.zero_() 清零后，再求 (T * c) 的偏导数</span>
+<span class="n">T</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">c</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">dG_dT</span><span class="p">,</span> <span class="n">dG_dc</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-3-手写双层感知机反向传播并与-pytorch-autograd-精确对拍-对应-07b">习题 3：手写双层感知机反向传播并与 PyTorch <code>autograd</code> 精确对拍（对应 <code>07b</code>）</h2>
+<p>给定单隐藏层 <code>Tanh</code> 网络：<span class="math-inline" data-tex="\mathbf{Z}_1 = \mathbf{X}\mathbf{W}_1 + \mathbf{b}_1">\(\mathbf{Z}_1 = \mathbf{X}\mathbf{W}_1 + \mathbf{b}_1\)</span>，<span class="math-inline" data-tex="\mathbf{A}_1 = \tanh(\mathbf{Z}_1)">\(\mathbf{A}_1 = \tanh(\mathbf{Z}_1)\)</span>，<span class="math-inline" data-tex="\hat{\mathbf{Y}} = \mathbf{A}_1 \mathbf{W}_2 + \mathbf{b}_2">\(\hat{\mathbf{Y}} = \mathbf{A}_1 \mathbf{W}_2 + \mathbf{b}_2\)</span>，损失函数 <span class="math-inline" data-tex="L = \frac{1}{N}\sum (\hat{y}_i - y_i)^2">\(L = \frac{1}{N}\sum (\hat{y}_i - y_i)^2\)</span>。
+已知 <span class="math-inline" data-tex="\tanh&#x27;(z) = 1 - \tanh^2(z) = 1 - a^2">\(\tanh&#x27;(z) = 1 - \tanh^2(z) = 1 - a^2\)</span>，请用纯 NumPy 写出 <code>dW2_np, db2_np, dW1_np, db1_np</code>，并验证与 PyTorch <code>autograd</code> 的最大绝对误差 <span class="math-inline" data-tex="&lt; 10^{-7}">\(&lt; 10^{-7}\)</span>！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [6] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">RandomState</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">X_np</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">Y_np</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">W1_np</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.4</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">b1_np</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">W2_np</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.4</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">b2_np</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+
+<span class="c1"># TODO: 用纯 NumPy 计算 Z1, A1=np.tanh(Z1), Y_hat 以及反向梯度 dW2_np, db2_np, dW1_np, db1_np</span>
+<span class="n">dW1_np</span><span class="p">,</span> <span class="n">db1_np</span><span class="p">,</span> <span class="n">dW2_np</span><span class="p">,</span> <span class="n">db2_np</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-4-手写-kaiming-he-正态初始化稳定-6-层深层-relu-激活方差-对应-07b">习题 4：手写 Kaiming (He) 正态初始化稳定 6 层深层 ReLU 激活方差（对应 <code>07b</code>）</h2>
+<p>给定一个 6 层无偏置 <code>ReLU</code> 网络（每层宽度 <span class="math-inline" data-tex="n_{\text{in}} = n_{\text{out}} = 128">\(n_{\text{in}} = n_{\text{out}} = 128\)</span>）与标准正态输入 <code>x_in = torch.randn(512, 128)</code>。
+请编写函数 <code>he_init_depth_std(x_in, depth=6)</code>：不用 <code>nn.init.kaiming_normal_</code>，而是直接按公式从 <span class="math-inline" data-tex="\mathcal{N}(0, \sigma_w^2)">\(\mathcal{N}(0, \sigma_w^2)\)</span>（其中 <span class="math-inline" data-tex="\sigma_w = \sqrt{2 / n_{\text{in}}}">\(\sigma_w = \sqrt{2 / n_{\text{in}}}\)</span>）采样每层权重矩阵，返回第 6 层经过 <code>ReLU</code> 后的激活标准差 <code>std_l6</code>，验证它稳定在 <span class="math-inline" data-tex="[0.5, 1.2]">\([0.5, 1.2]\)</span> 的健康区间内（而朴素 <code>std=0.02</code> 会坍缩到 <span class="math-inline" data-tex="&lt; 10^{-5}">\(&lt; 10^{-5}\)</span>）！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [7] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<span class="n">x_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">128</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">he_init_depth_std</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="mi">6</span><span class="p">):</span>
+    <span class="c1"># TODO: 按 sigma_w = sqrt(2 / n_in) 生成每层权重矩阵并前向穿过 6 层 ReLU，返回末尾激活的 std().item()</span>
+    <span class="k">pass</span>
+
+<span class="c1"># print(&quot;Layer-6 activation std:&quot;, he_init_depth_std(x_in))</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-5-同时含-batchnorm1d-与-dropout-时的安全-mc-dropout-采样-对应-07b">习题 5：同时含 <code>BatchNorm1d</code> 与 <code>Dropout</code> 时的安全 MC Dropout 采样（对应 <code>07b</code>）</h2>
+<p>下面为您预训练好了一个同时包含 <code>nn.BatchNorm1d</code> 与 <code>nn.Dropout(0.25)</code> 的回归网络 <code>bn_drop_net</code>（训练区间 <span class="math-inline" data-tex="x \in [-2, 2]">\(x \in [-2, 2]\)</span>）。
+如果要对<strong>单个分子样本</strong>（<code>batch_size = 1</code>！）执行 <span class="math-inline" data-tex="T = 80">\(T = 80\)</span> 次 MC Dropout 采样，直接调用 <code>bn_drop_net.train()</code> 会直接触发 <code>ValueError: Expected more than 1 value per channel when training</code>（因为 <code>BatchNorm1d</code> 无法在单样本上计算批方差！）。</p>
+<p>请实现函数 <code>safe_mc_dropout(model, x_single, T=80)</code>：</p>
+<ol>
+<li>先调用 <code>model.eval()</code> 冻结 <code>BatchNorm1d</code> 的全局移动平均统计量；</li>
+<li>仅将模型中属于 <code>nn.Dropout</code> 的子模块单独切换为 <code>.train()</code>；</li>
+<li>在 <code>torch.no_grad()</code> 下重复前向计算 <span class="math-inline" data-tex="T">\(T\)</span> 次，分别返回内插点 <span class="math-inline" data-tex="x=0.5">\(x=0.5\)</span> 与外推点 <span class="math-inline" data-tex="x=6.0">\(x=6.0\)</span> 的预测标准差 <code>(std_in, std_out)</code>，验证单样本推理不报错且 <code>std_out &gt; 2.0 * std_in</code>！</li>
+</ol>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [8] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">bn_drop_net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+    <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">64</span><span class="p">),</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="mi">64</span><span class="p">),</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="mf">0.25</span><span class="p">),</span>
+    <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">64</span><span class="p">),</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="mi">64</span><span class="p">),</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="mf">0.25</span><span class="p">),</span>
+    <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">x_tr5</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mi">96</span><span class="p">)</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">y_tr5</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mf">1.5</span> <span class="o">*</span> <span class="n">x_tr5</span><span class="p">)</span>
+<span class="n">opt5</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span><span class="n">bn_drop_net</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">1e-2</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">160</span><span class="p">):</span>
+    <span class="n">bn_drop_net</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+    <span class="n">l5</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">mse_loss</span><span class="p">(</span><span class="n">bn_drop_net</span><span class="p">(</span><span class="n">x_tr5</span><span class="p">),</span> <span class="n">y_tr5</span><span class="p">)</span>
+    <span class="n">opt5</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">();</span> <span class="n">l5</span><span class="o">.</span><span class="n">backward</span><span class="p">();</span> <span class="n">opt5</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">safe_mc_dropout</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x_single</span><span class="p">,</span> <span class="n">T</span><span class="o">=</span><span class="mi">80</span><span class="p">):</span>
+    <span class="c1"># TODO: 冻结 BatchNorm (eval)，仅开启 nn.Dropout (train)，对单样本 x_single 采样 T 次返回 (mean, std)</span>
+    <span class="k">pass</span>
+
+<span class="c1"># _, std_in = safe_mc_dropout(bn_drop_net, torch.tensor([[0.5]]))</span>
+<span class="c1"># _, std_out = safe_mc_dropout(bn_drop_net, torch.tensor([[6.0]]))</span>
+<span class="c1"># print(std_in, std_out)</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-6-推导编码器下采样与转置卷积上采样的特征图尺寸-对应-07c">习题 6：推导编码器下采样与转置卷积上采样的特征图尺寸（对应 <code>07c</code>）</h2>
+<p>给定单通道显微图批次 <code>x_img = torch.zeros(4, 1, 48, 48)</code>，依次经过：</p>
+<ol>
+<li><code>enc1 = nn.Conv2d(1, 12, kernel_size=3, stride=1, padding=1)</code></li>
+<li><code>pool = nn.MaxPool2d(kernel_size=2, stride=2)</code></li>
+<li><code>bot  = nn.Conv2d(12, 24, kernel_size=3, stride=2, padding=1)</code>（注意步幅 <code>stride=2</code>！）</li>
+<li><code>up   = nn.ConvTranspose2d(24, 12, kernel_size=2, stride=2)</code></li>
+</ol>
+<p>请先心算第 3 步 <code>bot</code> 输出与第 4 步 <code>up</code> 输出的空间形状，再编写代码构建上述层，验证 <code>up</code> 的输出恰好与第 2 步 <code>pool(enc1(x_img))</code> 空间尺寸一致，从而可以沿通道维 <code>dim=1</code> 执行 U-Net 跳跃拼接 <code>torch.cat</code>！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [9] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">x_img</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">48</span><span class="p">,</span> <span class="mi">48</span><span class="p">)</span>
+
+<span class="c1"># TODO: 构建 enc1, pool, bot, up 并验证 torch.cat([h_up, h_enc], dim=1) 的形状为 (4, 24, 24, 24)</span>
+<span class="n">h_cat</span> <span class="o">=</span> <span class="kc">None</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-7-实现二维残差块-simpleresblock-并验证恒等梯度高速公路-对应-07c">习题 7：实现二维残差块 <code>SimpleResBlock</code> 并验证恒等梯度高速公路（对应 <code>07c</code>）</h2>
+<p>请实现继承自 <code>nn.Module</code> 的残差模块 <code>SimpleResBlock(channels)</code>：</p>
+<ul>
+<li>主分支 <code>self.conv_path</code>：<code>Conv2d(c, c, 3, padding=1) -&gt; ReLU -&gt; Conv2d(c, c, 3, padding=1)</code>；</li>
+<li>前向传播：<code>return F.relu(self.conv_path(x) + x)</code>。</li>
+</ul>
+<p><strong>梯度高速公路检验</strong>：将 <code>self.conv_path</code> 中的所有权重和偏置全部手工置零（此时普通无跳跃网络梯度会彻底死绝为 <code>0</code>！），对非负输入 <code>x = torch.rand(2, 8, 16, 16, requires_grad=True)</code> 计算 <code>y = block(x); y.sum().backward()</code>，验证输入梯度 <code>x.grad</code> 全等于 <code>1.0</code>！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [10] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SimpleResBlock</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channels</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="c1"># TODO: 定义双层 3x3 卷积残差支路</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="c1"># TODO: 返回 F.relu(conv_path(x) + x)</span>
+        <span class="k">pass</span>
+
+<span class="c1"># TODO: 将 conv_path 参数置零，验证正值输入 x_res 的反向传播梯度恒为 1.0</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-8-手写显微图像语义分割的交并比-iou-与-dice-评估函数-对应-07c">习题 8：手写显微图像语义分割的交并比（IoU）与 Dice 评估函数（对应 <code>07c</code>）</h2>
+<p>给定单张 <span class="math-inline" data-tex="32\times 32">\(32\times 32\)</span> 显微图的真实析出相二值掩膜 <code>true_mask</code> 与分割模型预测掩膜 <code>pred_mask</code>（元素为 <code>0</code> 或 <code>1</code>）：</p>
+<ol>
+<li>实现函数 <code>seg_metrics(pred_mask, true_mask)</code>，精确计算并返回字典：
+<ul>
+<li><code>&quot;pixel_acc&quot;</code>：全部像素分类正确的比例（观察它在前景稀疏时有多具欺骗性！）；</li>
+<li><code>&quot;iou&quot;</code>：<span class="math-inline" data-tex="\frac{|P \cap G|}{|P \cup G|}">\(\frac{|P \cap G|}{|P \cup G|}\)</span>；</li>
+<li><code>&quot;dice&quot;</code>：<span class="math-inline" data-tex="\frac{2|P \cap G|}{|P| + |G|}">\(\frac{2|P \cap G|}{|P| + |G|}\)</span>；</li>
+<li><code>&quot;area_frac_abs_err&quot;</code>：<span class="math-inline" data-tex="|\bar{P} - \bar{G}|">\(|\bar{P} - \bar{G}|\)</span>（面积分数绝对误差）。</li>
+</ul>
+</li>
+<li>验证数学恒等关系：<span class="math-inline" data-tex="\operatorname{Dice} = \frac{2 \operatorname{IoU}}{1 + \operatorname{IoU}}">\(\operatorname{Dice} = \frac{2 \operatorname{IoU}}{1 + \operatorname{IoU}}\)</span>！</li>
+</ol>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [11] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">yy</span><span class="p">,</span> <span class="n">xx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mgrid</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">32</span><span class="p">,</span> <span class="mi">0</span><span class="p">:</span><span class="mi">32</span><span class="p">]</span>
+<span class="n">true_mask</span> <span class="o">=</span> <span class="p">(((</span><span class="n">yy</span> <span class="o">-</span> <span class="mi">14</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="n">xx</span> <span class="o">-</span> <span class="mi">14</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">6</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<span class="n">pred_mask</span> <span class="o">=</span> <span class="p">(((</span><span class="n">yy</span> <span class="o">-</span> <span class="mi">16</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="n">xx</span> <span class="o">-</span> <span class="mi">15</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">6</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">seg_metrics</span><span class="p">(</span><span class="n">pred</span><span class="p">,</span> <span class="n">target</span><span class="p">):</span>
+    <span class="c1"># TODO: 计算并返回 {&quot;pixel_acc&quot;: ..., &quot;iou&quot;: ..., &quot;dice&quot;: ..., &quot;area_frac_abs_err&quot;: ...}</span>
+    <span class="k">pass</span>
+
+<span class="c1"># m8 = seg_metrics(pred_mask, true_mask)</span>
+<span class="c1"># print(m8)</span>
+</pre></div>
+</div>
+</article>
+<script id="pyodide-datasets" type="application/json">
+[{"name": "apistox.csv", "url": "../../files/_shared/837330a82cc3-apistox.csv"},{"name": "solubility.csv", "url": "../../files/_shared/f274636a3ed2-solubility.csv"},{"name": "tco_algaino_nomad.csv", "url": "../../files/_shared/ef7be660fedf-tco_algaino_nomad.csv"}]
+</script>
+
+<section class="rd-end" aria-label="读完之后">
+  <div>
+    <p class="sec-kicker">做完了？</p>
+    <p class="rd-end-text">先对照参考答案检查一遍，再标记完成。</p>
+  </div>
+  <div class="rd-end-actions">
+    <button type="button" class="btn btn-progress" data-progress-toggle
+            data-progress-key="notebooks/07-neural-networks-and-cnns/07d_exercises.html" aria-pressed="false">☐ 标记为已学完</button>    <a class="act act-sol" href="../../solutions/07-neural-networks-and-cnns/07_exercises_solutions.html">参考答案</a>    <a class="act" href="../../modules/07-neural-networks-and-cnns.html">返回模块 07</a>    <a class="act" href="../../exercises.html">全部习题汇总</a>  </div>
+</section>
+<nav class="pager" aria-label="课程顺序导航">  <a class="pager-link pager-prev" href="../../notebooks/07-neural-networks-and-cnns/07c_cnn_resnet_and_microstructure_segmentation.html" rel="prev">
+    <span class="pager-label">← 上一讲</span>
+    <span class="pager-title">07c · 卷积网络、残差连接与显微组织语义分割（CNN, ResNet &amp; Microstructure Segmentation）</span>
+  </a>  <a class="pager-link pager-next" href="../../modules/08-sequence-models-and-transformers.html" rel="next">
+    <span class="pager-label">下一讲 →</span>
+    <span class="pager-title">模块 08 · 序列注意力、Transformer 与科研大模型</span>
+  </a></nav>  </main>
+
+<nav class="toc" aria-label="本页目录">
+  <details class="toc-disclosure" open>
+    <summary class="toc-title">本页目录</summary>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#习题-1-xor-双掺杂协同效应与二维-relu-隐藏层-空间折叠-对应-07a">习题 1：XOR 双掺杂协同效应与二维 ReLU 隐藏层“空间折叠”（对应 07a）</a></li>      <li class="toc-l2"><a href="#习题-2-用-autograd-求固溶体自由能偏导并排查梯度累加陷阱-对应-07a">习题 2：用 Autograd 求固溶体自由能偏导并排查梯度累加陷阱（对应 07a）</a></li>      <li class="toc-l2"><a href="#习题-3-手写双层感知机反向传播并与-pytorch-autograd-精确对拍-对应-07b">习题 3：手写双层感知机反向传播并与 PyTorch autograd 精确对拍（对应 07b）</a></li>      <li class="toc-l2"><a href="#习题-4-手写-kaiming-he-正态初始化稳定-6-层深层-relu-激活方差-对应-07b">习题 4：手写 Kaiming (He) 正态初始化稳定 6 层深层 ReLU 激活方差（对应 07b）</a></li>      <li class="toc-l2"><a href="#习题-5-同时含-batchnorm1d-与-dropout-时的安全-mc-dropout-采样-对应-07b">习题 5：同时含 BatchNorm1d 与 Dropout 时的安全 MC Dropout 采样（对应 07b）</a></li>      <li class="toc-l2"><a href="#习题-6-推导编码器下采样与转置卷积上采样的特征图尺寸-对应-07c">习题 6：推导编码器下采样与转置卷积上采样的特征图尺寸（对应 07c）</a></li>      <li class="toc-l2"><a href="#习题-7-实现二维残差块-simpleresblock-并验证恒等梯度高速公路-对应-07c">习题 7：实现二维残差块 SimpleResBlock 并验证恒等梯度高速公路（对应 07c）</a></li>      <li class="toc-l2"><a href="#习题-8-手写显微图像语义分割的交并比-iou-与-dice-评估函数-对应-07c">习题 8：手写显微图像语义分割的交并比（IoU）与 Dice 评估函数（对应 07c）</a></li>    </ul>
+  </details>
+</nav></div>
+<footer class="footer">
+  <div>AI for Materials Science · 零基础材料研究生一学期实战课程</div>
+  <div class="footer-sub">融合 LiU AI for Materials Science 脉络与 EPFL CH-457 互动实战设计 · 公开课程资源</div>
+</footer>
+<div id="auth-modal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+  <div class="auth-modal-backdrop" data-auth-close></div>
+  <div class="auth-modal-card">
+    <button type="button" class="auth-modal-close" data-auth-close aria-label="关闭">×</button>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <h2 id="auth-modal-title" class="auth-modal-title">登录以云端保存进度</h2>
+    <p class="auth-modal-desc">登录后将自动合并本浏览器的学习记录，更换设备也能同步。</p>
+    <form id="auth-form" class="auth-form">
+      <label class="auth-field" id="auth-name-wrap" hidden>
+        <span>昵称（选填）</span>
+        <input type="text" id="auth-name" name="name" maxlength="40" autocomplete="nickname" placeholder="例如：张三" />
+      </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <input type="email" id="auth-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@example.com" />
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input type="password" id="auth-password" name="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" id="auth-submit" class="auth-submit">登录</button>
+    </form>
+    <div id="auth-account-panel" class="auth-account-panel" hidden>
+      <div class="auth-user-info">
+        <div class="auth-user-name" id="auth-user-name"></div>
+        <div class="auth-user-email" id="auth-user-email"></div>
+      </div>
+      <p class="auth-sync-note">已开启云端同步，每次勾选「已学完」都会自动保存。</p>
+      <button type="button" id="auth-logout" class="auth-logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

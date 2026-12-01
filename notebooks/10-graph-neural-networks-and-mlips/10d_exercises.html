@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="&lt;! colab badge 10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP 本习题集配套第 10 讲（10a 分子图与 GCN/MPNN/GAT、10b Chemprop 有向消息传递、10c 晶体图 CGCNN、三体等变性与机器学习势函数），共 8 道自包含编程练习 ，全部可在" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP | AI for Materials Science" />
+  <meta property="og:description" content="&lt;! colab badge 10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP 本习题集配套第 10 讲（10a 分子图与 GCN/MPNN/GAT、10b Chemprop 有向消息传递、10c 晶体图 CGCNN、三体等变性与机器学习势函数），共 8 道自包含编程练习 ，全部可在" />
+  <meta property="og:site_name" content="AI for Materials Science" />  <link rel="canonical" href="https://zeshengliu213.github.io/ai-for-materials/notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html" />
+  <meta property="og:url" content="https://zeshengliu213.github.io/ai-for-materials/notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html" />  <meta property="og:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />
+  <meta name="twitter:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;7&#39; fill=&#39;%23141a24&#39;/%3E%3Ccircle cx=&#39;25&#39; cy=&#39;7&#39; r=&#39;2.4&#39; fill=&#39;%23c2412d&#39;/%3E%3Ctext x=&#39;16&#39; y=&#39;21&#39; font-size=&#39;13&#39; font-family=&#39;Georgia,serif&#39; font-weight=&#39;bold&#39; fill=&#39;%23faf9f5&#39; text-anchor=&#39;middle&#39;%3EAI%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="../../assets/pygments.css?v=9c888a4a" />
+  <link rel="stylesheet" href="../../assets/style.css?v=9c888a4a" />
+  <link rel="stylesheet" href="../../assets/components.css?v=9c888a4a" />
+  <script>
+    window.AI4M_BASE = "../../";
+    (function () {
+      try {
+        var stored = localStorage.getItem("ai4m-theme");
+        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) { /* default light */ }
+    })();
+  </script>
+  <script defer src="../../assets/vendor/katex/katex.min.js"></script>
+  <script defer src="../../assets/search-index.js?v=9c888a4a"></script>
+  <script defer src="../../assets/app.js?v=9c888a4a"></script>  <link rel="stylesheet" href="../../assets/catalog.css" />
+  <link rel="stylesheet" href="../../assets/reader.css" />
+  <title>10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP | AI for Materials Science</title>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到正文</a>
+<svg class="vz-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="vz-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"
+            orient="auto-start-reverse">
+      <path d="M0 1l8 4-8 4z" />
+    </marker>
+  </defs>
+</svg>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../../index.html">
+      <div class="brand-seal">AI4M</div>
+      <div class="brand-text">
+        <span class="brand-title">AI for Materials Science</span>
+        <span class="brand-sub">材料人工智能实战课程 · 研究生课程门户</span>
+      </div>
+    </a>
+    <div class="global-search">
+      <input id="site-search" type="search" autocomplete="off"
+             placeholder="搜索全站课件与讲义（如 Scaffold Split / GNN）"
+             aria-label="搜索全站课件与讲义" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <div id="site-search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="../../index.html">首页</a>
+      <a href="../../syllabus.html" class="active">课程大纲</a>
+      <a href="../../guide.html">学习指南</a>
+      <a href="../../slides.html">幻灯片</a>
+      <a href="../../exercises.html">习题与答案</a>
+      <button type="button" id="auth-btn" class="auth-btn" aria-haspopup="dialog" title="登录或注册账号以云端保存学习进度">登录 / 注册</button>
+      <button type="button" id="theme-toggle" class="theme-toggle"
+              aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
+        <span aria-hidden="true" class="theme-icon-light">☀</span>
+        <span aria-hidden="true" class="theme-icon-dark">☾</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<section class="rh pt-s6" aria-labelledby="page-title">
+  <div class="rh-inner">
+    <div class="rh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="../../index.html">首页</a><span aria-hidden="true">/</span>
+        <a href="../../modules/10-graph-neural-networks-and-mlips.html">模块 10 · 图神经网络、等变几何与机器学习势函数</a><span aria-hidden="true">/</span>
+<a href="../../exercises.html">习题</a><span aria-hidden="true">/</span>  <span>10d</span>      </nav>
+      <p class="sec-kicker">Module 10 · Exercise · 生成设计与等变图网络</p>
+      <h1 id="page-title" class="rh-title">10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP</h1>
+      <p class="rh-meta"><span class="kind-badge kind-exercise">习题</span>  <code>10d_exercises.ipynb</code><span aria-hidden="true">·</span>11.6 KB</p>
+      <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
+          data-progress-key="notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act act-colab" href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/10%20-%20Graph%20Neural%20Networks%20and%20MLIPs/10d_exercises.ipynb" target="_blank" rel="noopener">在 Colab 中打开 ↗</a>  <a class="act" href="../../files/_shared/2e4bbc6910aa-10d_exercises.ipynb" download="10d_exercises.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/10-graph-neural-networks-and-mlips/10_exercises_solutions.html">参考答案</a></div>
+    </div>
+
+    <aside class="rh-module" aria-label="所属模块">
+      <a class="rh-tile" href="../../modules/10-graph-neural-networks-and-mlips.html" title="返回模块 10：图神经网络、等变几何与机器学习势函数">
+        <span class="rh-tile-num">10</span>
+        <span class="rh-tile-sym">Gn</span>
+        <span class="rh-tile-name">图网络与势函数</span>
+      </a>
+      <div class="rh-steps-wrap">
+        <p class="rh-steps-label">本模块第 <strong>4</strong> / 4 份        </p>
+        <ol class="rh-steps">          <li>
+            <a class="rh-step"
+               href="../../notebooks/10-graph-neural-networks-and-mlips/10a_graph_neural_networks.html"
+               data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10a_graph_neural_networks.html"
+               title="10a · 图神经网络：让模型直接“看”分子（从手算消息传递到 GCN / MPNN / GAT）"
+>
+              <span class="visually-hidden">10a · 图神经网络：让模型直接“看”分子（从手算消息传递到 GCN / MPNN / GAT）</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step"
+               href="../../notebooks/10-graph-neural-networks-and-mlips/10b_chemprop.html"
+               data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10b_chemprop.html"
+               title="10b · Chemprop 与有向消息传递（D-MPNN）：一行命令训练分子图网络与十讲模型总榜单"
+>
+              <span class="visually-hidden">10b · Chemprop 与有向消息传递（D-MPNN）：一行命令训练分子图网络与十讲模型总榜单</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step"
+               href="../../notebooks/10-graph-neural-networks-and-mlips/10c_crystal_gnn_and_mlips.html"
+               data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10c_crystal_gnn_and_mlips.html"
+               title="10c · 晶体图神经网络（CGCNN）、三维几何等变性与机器学习原子间势函数（MLIP）"
+>
+              <span class="visually-hidden">10c · 晶体图神经网络（CGCNN）、三维几何等变性与机器学习原子间势函数（MLIP）</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step is-current is-ex"
+               href="../../notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html"
+               data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html"
+               title="10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP"
+aria-current="page">
+              <span class="visually-hidden">10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP</span>
+            </a>
+          </li>        </ol>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="rd-layout pt-s6 has-toc">
+  <aside class="rd-rail" aria-label="本模块课件">
+    <p class="rail-label">本模块课件</p>
+    <ol class="rd-lessons">      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/10-graph-neural-networks-and-mlips/10a_graph_neural_networks.html"
+           data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10a_graph_neural_networks.html"
+>
+          <span class="rd-lesson-idx">10a</span>
+          <span class="rd-lesson-title">图神经网络：让模型直接“看”分子（从手算消息传递到 GCN / MPNN / GAT）</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/10-graph-neural-networks-and-mlips/10b_chemprop.html"
+           data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10b_chemprop.html"
+>
+          <span class="rd-lesson-idx">10b</span>
+          <span class="rd-lesson-title">Chemprop 与有向消息传递（D-MPNN）：一行命令训练分子图网络与十讲模型总榜单</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/10-graph-neural-networks-and-mlips/10c_crystal_gnn_and_mlips.html"
+           data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10c_crystal_gnn_and_mlips.html"
+>
+          <span class="rd-lesson-idx">10c</span>
+          <span class="rd-lesson-title">晶体图神经网络（CGCNN）、三维几何等变性与机器学习原子间势函数（MLIP）</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson is-current is-ex"
+           href="../../notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html"
+           data-progress-mark="notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html"
+aria-current="page">
+          <span class="rd-lesson-idx">练</span>
+          <span class="rd-lesson-title">第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP</span>
+        </a>
+      </li>    </ol>
+    <a class="rail-link" href="../../modules/10-graph-neural-networks-and-mlips.html"><span aria-hidden="true">←</span> 返回模块 10</a>
+  </aside>
+
+  <main class="rd-main" id="main-content">
+<article class="rd-article">
+  <div class="nb-cell nb-cell-markdown"><div class="markdown-body"><!-- colab-badge -->
+<p><a href="https://colab.research.google.com/github/Zeshengliu213/ai-for-materials/blob/main/10%20-%20Graph%20Neural%20Networks%20and%20MLIPs/10d_exercises.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab" /></a></p>
+</div></div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h1>10d · 第十讲基础习题集：图神经网络、图注意力（GAT）、晶体图与等变 MLIP</h1>
+<p>本习题集配套第 10 讲（<code>10a</code> 分子图与 GCN/MPNN/GAT、<code>10b</code> Chemprop 有向消息传递、<code>10c</code> 晶体图 CGCNN、三体等变性与机器学习势函数），共 <strong>8 道自包含编程练习</strong>，全部可在纯 CPU 上数秒内独立运行检验。完整参考答案见 <code>solutions/10_exercises_solutions.ipynb</code>。</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [1] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># colab-setup (本地运行时自动跳过)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span>
+
+<span class="k">if</span> <span class="s2">&quot;google.colab&quot;</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+    <span class="n">_repo_dir</span> <span class="o">=</span> <span class="s2">&quot;/content/ai-for-materials&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">_repo_dir</span><span class="p">):</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">system</span><span class="p">(</span><span class="s2">&quot;git clone --depth 1 https://github.com/Zeshengliu213/ai-for-materials.git &quot;</span> <span class="o">+</span> <span class="n">_repo_dir</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">chdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_repo_dir</span><span class="p">,</span> <span class="s2">&quot;10 - Graph Neural Networks and MLIPs&quot;</span><span class="p">))</span>
+    <span class="n">get_ipython</span><span class="p">()</span><span class="o">.</span><span class="n">run_line_magic</span><span class="p">(</span><span class="s2">&quot;pip&quot;</span><span class="p">,</span> <span class="s2">&quot;install -q rdkit pymatgen&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [2] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pymatgen.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lattice</span><span class="p">,</span> <span class="n">Structure</span>
+
+<span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Module 10 exercises environment ready.&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-1-把分子-smiles-转成无向分子图-原子序数与双向-edge_index">习题 1：把分子 SMILES 转成无向分子图（原子序数与双向 <code>edge_index</code>）</h2>
+<p>给定分子 SMILES（如噻吩 <code>c1ccsc1</code>），编写函数 <code>smiles_to_graph(smiles)</code>：</p>
+<ol>
+<li>返回重原子序数张量 <code>x</code>（形状 <code>(N,)</code>，<code>dtype=torch.long</code>）；</li>
+<li>返回双向稀疏边索引 <code>edge_index</code>（形状 <code>(2, 2 * num_bonds)</code>，每根化学键正反各写一次），并验证列数等于化学键数的 2 倍。</li>
+</ol>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [3] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">smiles_to_graph</span><span class="p">(</span><span class="n">smiles</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+    <span class="c1"># TODO: 使用 RDKit 解析分子，提取原子序数张量 x 和双向边索引 edge_index</span>
+    <span class="k">pass</span>
+
+<span class="c1"># 运行自检</span>
+<span class="c1"># x, edge_index = smiles_to_graph(&quot;c1ccsc1&quot;)</span>
+<span class="c1"># print(x.tolist(), edge_index.shape)</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-2-验证-index_add_-消息传递的节点置换等变性与图读出置换不变性">习题 2：验证 <code>index_add_</code> 消息传递的节点置换等变性与图读出置换不变性</h2>
+<p>对一个 5 原子分子图的特征矩阵 <code>x_feat</code>（形状 <code>(5, 8)</code>）按置换 <code>perm = [3, 0, 4, 1, 2]</code> 打乱原子顺序（并同步重映射 <code>edge_index</code>）：</p>
+<ol>
+<li>验证消息传递层输出满足<strong>节点置换等变性</strong> <code>h_out_perm == h_out[perm]</code>；</li>
+<li>验证对原子求和读出后的分子向量满足<strong>图级置换不变性</strong> <code>g_out_perm == g_out</code>。</li>
+</ol>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [4] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># TODO: 实现单层 index_add_ 消息传递函数 mp_step(h, ei)，同时检验节点置换等变性与图读出置换不变性</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-3-手写图注意力网络-gat-稀疏邻居-softmax-注意力权重-alpha_-ij">习题 3：手写图注意力网络（GAT）稀疏邻居 Softmax 注意力权重 <span class="math-inline" data-tex="\alpha_{ij}">\(\alpha_{ij}\)</span></h2>
+<p>给定有向边索引 <code>edge_index = [src, dst]</code>（形状 <code>(2, E)</code>，节点总数 <code>num_nodes</code>）以及每条有向边的未归一化注意力打分 <code>edge_logits</code>（形状 <code>(E,)</code>）：</p>
+<p>请使用纯 PyTorch 的 <code>index_add_</code> 实现稀疏邻居 Softmax 函数 <code>gat_neighbor_softmax(edge_logits, dst, num_nodes)</code>：
+<div class="math-block" data-tex="\alpha_e = \frac{\exp(s_e)}{\sum_{e&#x27;:\,\text{dst}(e&#x27;) = \text{dst}(e)} \exp(s_{e&#x27;})}">\[\alpha_e = \frac{\exp(s_e)}{\sum_{e&#x27;:\,\text{dst}(e&#x27;) = \text{dst}(e)} \exp(s_{e&#x27;})}\]</div>
+并验证每个目标节点收到的所有入边注意力权重之和严格等于 <code>1.0</code>！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [5] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">gat_neighbor_softmax</span><span class="p">(</span><span class="n">edge_logits</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">dst</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">num_nodes</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+    <span class="c1"># TODO: 用 torch.exp 与 index_add_ 计算每个终点节点邻居范围内的归一化注意力权重 alpha</span>
+    <span class="k">pass</span>
+
+<span class="c1"># 运行自检</span>
+<span class="c1"># _, ei = smiles_to_graph(&quot;Cc1ccsc1&quot;)</span>
+<span class="c1"># logits = torch.linspace(-1.0, 2.0, ei.shape[1])</span>
+<span class="c1"># alpha = gat_neighbor_softmax(logits, ei[1], num_nodes=6)</span>
+<span class="c1"># print(&quot;Per-node attention sum:&quot;, torch.zeros(6).index_add_(0, ei[1], alpha))</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-4-求和读出-sum-readout-vs-平均读出-mean-readout-的广延性外推对比">习题 4：求和读出（Sum Readout）vs. 平均读出（Mean Readout）的广延性外推对比</h2>
+<p>假设同系物分子（苯 6 个碳、萘 10 个碳、并五苯 22 个碳）中每个芳香碳学习到的局部嵌入向量近似为常数向量 <span class="math-inline" data-tex="\mathbf{h}_c">\(\mathbf{h}_c\)</span>。请编写代码对比 <code>sum</code> 读出与 <code>mean</code> 读出在三种分子尺寸下的图表示范数，解释为什么分子总雾化能、<span class="math-inline" data-tex="\log P">\(\log P\)</span> 与水溶解度趋势等<strong>广延/可加性质</strong>适合求和读出，而每原子形成能等<strong>强度性质</strong>适合平均读出。</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [6] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># TODO: 构造苯 (6)、萘 (10)、并五苯 (22) 的原子特征张量，对比 sum(dim=0) 与 mean(dim=0) 的输出</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-5-用-pymatgen-构造周期性晶体近邻多图并统计第一近邻配位数">习题 5：用 <code>pymatgen</code> 构造周期性晶体近邻多图并统计第一近邻配位数</h2>
+<p>构造金刚石硅（<code>Fd-3m</code>, <span class="math-inline" data-tex="a = 5.431\,\text{\AA}">\(a = 5.431\,\text{\AA}\)</span>）和体心立方铁（<code>Im-3m</code>, <span class="math-inline" data-tex="a = 2.866\,\text{\AA}">\(a = 2.866\,\text{\AA}\)</span>），在截断半径 <span class="math-inline" data-tex="r_{\text{cut}} = 2.60\,\text{\AA}">\(r_{\text{cut}} = 2.60\,\text{\AA}\)</span> 下调用 <code>get_all_neighbors</code> 统计每个原子的第一近邻配位数（验证分别为四面体配位 <code>4</code> 与体心立方配位 <code>8</code>）。</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [7] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># TODO: 构造 Diamond Si 与 BCC Fe 晶体，验证第一近邻配位数分别为 4 和 8</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-6-实现连续原子间距的高斯径向基展开-gbf">习题 6：实现连续原子间距的高斯径向基展开（GBF）</h2>
+<p>实现函数 <code>gaussian_basis(dist, dmin=1.5, dmax=5.5, n_bins=16)</code>：在 <code>[dmin, dmax]</code> 上均匀取 <code>n_bins</code> 个中心 <span class="math-inline" data-tex="\mu_k">\(\mu_k\)</span>（步长 <span class="math-inline" data-tex="\Delta">\(\Delta\)</span>），计算 <span class="math-inline" data-tex="\exp(-((d - \mu_k)/\Delta)^2)">\(\exp(-((d - \mu_k)/\Delta)^2)\)</span>，将距离张量 <code>[2.35, 2.86, 3.61]</code> 展开为形状 <code>(3, 16)</code> 的平滑特征矩阵。</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [8] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">gaussian_basis</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="n">dmin</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">dmax</span><span class="o">=</span><span class="mf">5.5</span><span class="p">,</span> <span class="n">n_bins</span><span class="o">=</span><span class="mi">16</span><span class="p">):</span>
+    <span class="c1"># TODO: 返回 (gbf_features, centers)</span>
+    <span class="k">pass</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-7-计算三维配位环境的三体键角余弦-cos-theta_-jik-破除两体距离简并">习题 7：计算三维配位环境的三体键角余弦 <span class="math-inline" data-tex="\cos\theta_{jik}">\(\cos\theta_{jik}\)</span> 破除两体距离简并</h2>
+<p>在 <code>10c</code> 第 4 节中，我们证明了键长均为 <span class="math-inline" data-tex="2.00\,\text{\AA}">\(2.00\,\text{\AA}\)</span> 的**平面四方（Square-Planar）<strong>与</strong>正四面体（Tetrahedral）**配位具有完全相同的中心–配体两体距离，必须依靠三体键角余弦加以区分：
+<div class="math-block" data-tex="\cos\theta_{jik} = \frac{(\mathbf{R}_j - \mathbf{R}_i) \cdot (\mathbf{R}_k - \mathbf{R}_i)}{\|\mathbf{R}_j - \mathbf{R}_i\|_2 \,\|\mathbf{R}_k - \mathbf{R}_i\|_2}, \qquad 1 \le j &lt; k \le 4">\[\cos\theta_{jik} = \frac{(\mathbf{R}_j - \mathbf{R}_i) \cdot (\mathbf{R}_k - \mathbf{R}_i)}{\|\mathbf{R}_j - \mathbf{R}_i\|_2 \,\|\mathbf{R}_k - \mathbf{R}_i\|_2}, \qquad 1 \le j &lt; k \le 4\]</div></p>
+<p>请实现函数 <code>triplet_bond_angle_cosines(center_pos, ligand_positions)</code>，返回排序后的全部 6 个配体对键角余弦张量，验证平面四方返回 <code>[-1, -1, 0, 0, 0, 0]</code>（即 <span class="math-inline" data-tex="180^\circ \times 2, 90^\circ \times 4">\(180^\circ \times 2, 90^\circ \times 4\)</span>），而正四面体返回 6 个全等的 <code>-0.3333</code>（即 <span class="math-inline" data-tex="109.47^\circ \times 6">\(109.47^\circ \times 6\)</span>）！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [9] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">triplet_bond_angle_cosines</span><span class="p">(</span><span class="n">center_pos</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">ligand_positions</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+    <span class="c1"># TODO: 计算中心原子到各配体的单位方向向量，提取上三角 (j &lt; k) 点积并升序排列返回</span>
+    <span class="k">pass</span>
+
+<span class="c1"># 运行自检</span>
+<span class="c1"># c0 = torch.zeros(3)</span>
+<span class="c1"># lig_sq  = torch.tensor([[2.,0.,0.], [-2.,0.,0.], [0.,2.,0.], [0.,-2.,0.]])</span>
+<span class="c1"># s = 2.0 / math.sqrt(3.0)</span>
+<span class="c1"># lig_tet = torch.tensor([[s,s,s], [s,-s,-s], [-s,s,-s], [-s,-s,s]])</span>
+<span class="c1"># print(&quot;Square-planar cos(θ):&quot;, triplet_bond_angle_cosines(c0, lig_sq))</span>
+<span class="c1"># print(&quot;Tetrahedral   cos(θ):&quot;, triplet_bond_angle_cosines(c0, lig_tet))</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="习题-8-用-pytorch-autograd-grad-计算三维多原子保守力-mathbf-f-_i-nabla_-mathbf-r-_i-e-与牛顿第三定律验证">习题 8：用 PyTorch <code>autograd.grad</code> 计算三维多原子保守力 <span class="math-inline" data-tex="\mathbf{F}_i = -\nabla_{\mathbf{R}_i} E">\(\mathbf{F}_i = -\nabla_{\mathbf{R}_i} E\)</span> 与牛顿第三定律验证</h2>
+<p>给定三维空间中 <span class="math-inline" data-tex="N">\(N\)</span> 个原子的坐标张量 <code>positions</code>（形状 <code>(N, 3)</code>，<code>requires_grad=True</code>），设总势能为所有原子对 <span class="math-inline" data-tex="(i &lt; j)">\((i &lt; j)\)</span> 简谐弹簧势之和：
+<div class="math-block" data-tex="E(\mathbf{R}) = \sum_{i &lt; j} \frac{1}{2} k \left(\|\mathbf{R}_i - \mathbf{R}_j\|_2 - r_0\right)^2, \qquad (k = 10.0,\; r_0 = 2.5)">\[E(\mathbf{R}) = \sum_{i &lt; j} \frac{1}{2} k \left(\|\mathbf{R}_i - \mathbf{R}_j\|_2 - r_0\right)^2, \qquad (k = 10.0,\; r_0 = 2.5)\]</div></p>
+<p>请实现函数 <code>compute_conservative_forces(positions, k=10.0, r0=2.5)</code>，用 <code>torch.autograd.grad</code> 一次性求出三维原子受力矩阵 <span class="math-inline" data-tex="\mathbf{F} = -\nabla_{\mathbf{R}} E">\(\mathbf{F} = -\nabla_{\mathbf{R}} E\)</span>（形状 <code>(N, 3)</code>），并验证由于势能具备平移不变性，<strong>系统合外力恒严格为零向量 <span class="math-inline" data-tex="\sum_{i=1}^N \mathbf{F}_i = \mathbf{0}">\(\sum_{i=1}^N \mathbf{F}_i = \mathbf{0}\)</span>（动量守恒 / 牛顿第三定律）</strong>！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [10] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">compute_conservative_forces</span><span class="p">(</span><span class="n">positions</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span> <span class="n">r0</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.5</span><span class="p">):</span>
+    <span class="c1"># TODO: 计算成对距离总势能 E，并用 -torch.autograd.grad(E, positions)[0] 返回 (E, forces)</span>
+    <span class="k">pass</span>
+
+<span class="c1"># 运行自检</span>
+<span class="c1"># pos_demo = torch.tensor([[0.0, 0.0, 0.0], [2.8, 0.0, 0.0], [1.2, 2.3, 0.4]])</span>
+<span class="c1"># E_val, F_mat = compute_conservative_forces(pos_demo)</span>
+<span class="c1"># print(&quot;Forces:\n&quot;, F_mat, &quot;\nNet Force Sum:&quot;, F_mat.sum(dim=0))</span>
+</pre></div>
+</div>
+</article>
+<script id="pyodide-datasets" type="application/json">
+[{"name": "solubility.csv", "url": "../../files/_shared/f274636a3ed2-solubility.csv"}]
+</script>
+
+<section class="rd-end" aria-label="读完之后">
+  <div>
+    <p class="sec-kicker">做完了？</p>
+    <p class="rd-end-text">先对照参考答案检查一遍，再标记完成。</p>
+  </div>
+  <div class="rd-end-actions">
+    <button type="button" class="btn btn-progress" data-progress-toggle
+            data-progress-key="notebooks/10-graph-neural-networks-and-mlips/10d_exercises.html" aria-pressed="false">☐ 标记为已学完</button>    <a class="act act-sol" href="../../solutions/10-graph-neural-networks-and-mlips/10_exercises_solutions.html">参考答案</a>    <a class="act" href="../../modules/10-graph-neural-networks-and-mlips.html">返回模块 10</a>    <a class="act" href="../../exercises.html">全部习题汇总</a>  </div>
+</section>
+<nav class="pager" aria-label="课程顺序导航">  <a class="pager-link pager-prev" href="../../notebooks/10-graph-neural-networks-and-mlips/10c_crystal_gnn_and_mlips.html" rel="prev">
+    <span class="pager-label">← 上一讲</span>
+    <span class="pager-title">10c · 晶体图神经网络（CGCNN）、三维几何等变性与机器学习原子间势函数（MLIP）</span>
+  </a><span></span></nav>  </main>
+
+<nav class="toc" aria-label="本页目录">
+  <details class="toc-disclosure" open>
+    <summary class="toc-title">本页目录</summary>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#习题-1-把分子-smiles-转成无向分子图-原子序数与双向-edge_index">习题 1：把分子 SMILES 转成无向分子图（原子序数与双向 edge_index）</a></li>      <li class="toc-l2"><a href="#习题-2-验证-index_add_-消息传递的节点置换等变性与图读出置换不变性">习题 2：验证 index_add_ 消息传递的节点置换等变性与图读出置换不变性</a></li>      <li class="toc-l2"><a href="#习题-3-手写图注意力网络-gat-稀疏邻居-softmax-注意力权重-alpha_-ij">习题 3：手写图注意力网络（GAT）稀疏邻居 Softmax 注意力权重 \(\alpha_{ij}\)</a></li>      <li class="toc-l2"><a href="#习题-4-求和读出-sum-readout-vs-平均读出-mean-readout-的广延性外推对比">习题 4：求和读出（Sum Readout）vs. 平均读出（Mean Readout）的广延性外推对比</a></li>      <li class="toc-l2"><a href="#习题-5-用-pymatgen-构造周期性晶体近邻多图并统计第一近邻配位数">习题 5：用 pymatgen 构造周期性晶体近邻多图并统计第一近邻配位数</a></li>      <li class="toc-l2"><a href="#习题-6-实现连续原子间距的高斯径向基展开-gbf">习题 6：实现连续原子间距的高斯径向基展开（GBF）</a></li>      <li class="toc-l2"><a href="#习题-7-计算三维配位环境的三体键角余弦-cos-theta_-jik-破除两体距离简并">习题 7：计算三维配位环境的三体键角余弦 \(\cos\theta_{jik}\) 破除两体距离简并</a></li>      <li class="toc-l2"><a href="#习题-8-用-pytorch-autograd-grad-计算三维多原子保守力-mathbf-f-_i-nabla_-mathbf-r-_i-e-与牛顿第三定律验证">习题 8：用 PyTorch autograd.grad 计算三维多原子保守力 \(\mathbf{F}_i = -\nabla_{\mathbf{R}_i} E\) 与牛顿第三定律验证</a></li>    </ul>
+  </details>
+</nav></div>
+<footer class="footer">
+  <div>AI for Materials Science · 零基础材料研究生一学期实战课程</div>
+  <div class="footer-sub">融合 LiU AI for Materials Science 脉络与 EPFL CH-457 互动实战设计 · 公开课程资源</div>
+</footer>
+<div id="auth-modal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+  <div class="auth-modal-backdrop" data-auth-close></div>
+  <div class="auth-modal-card">
+    <button type="button" class="auth-modal-close" data-auth-close aria-label="关闭">×</button>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <h2 id="auth-modal-title" class="auth-modal-title">登录以云端保存进度</h2>
+    <p class="auth-modal-desc">登录后将自动合并本浏览器的学习记录，更换设备也能同步。</p>
+    <form id="auth-form" class="auth-form">
+      <label class="auth-field" id="auth-name-wrap" hidden>
+        <span>昵称（选填）</span>
+        <input type="text" id="auth-name" name="name" maxlength="40" autocomplete="nickname" placeholder="例如：张三" />
+      </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <input type="email" id="auth-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@example.com" />
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input type="password" id="auth-password" name="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" id="auth-submit" class="auth-submit">登录</button>
+    </form>
+    <div id="auth-account-panel" class="auth-account-panel" hidden>
+      <div class="auth-user-info">
+        <div class="auth-user-name" id="auth-user-name"></div>
+        <div class="auth-user-email" id="auth-user-email"></div>
+      </div>
+      <p class="auth-sync-note">已开启云端同步，每次勾选「已学完」都会自动保存。</p>
+      <button type="button" id="auth-logout" class="auth-logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
