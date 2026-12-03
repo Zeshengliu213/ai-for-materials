@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 · 图神经网络与机器学习原子间势函数（GNN &amp; MLIP）</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F5F9;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --accent: #B45309;
+      --accent-light: #FFFBEB;
+      --accent-border: #FDE68A;
+      --danger: #B91C1C;
+      --danger-light: #FEF2F2;
+      --danger-border: #FECACA;
+      --teal: #0F766E;
+      --teal-light: #F0FDFA;
+      --teal-border: #99F6E4;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    section:first-of-type {
+      border-top: none;
+    }
+
+    /* Typography */
+    h1, h2, h3 {
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    h1 {
+      font-size: 2.125rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    p {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-lead {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 760px;
+      margin-bottom: 28px;
+    }
+
+    .caption {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .formula-box {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      margin: 12px 0 18px;
+      color: var(--text);
+      overflow-x: auto;
+      line-height: 1.75;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    /* Linear Icons */
+    .icon {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 250, 252, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-link {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background: var(--surface);
+      color: var(--primary);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 180px;
+      padding: 6px 10px 6px 32px;
+      font-size: 0.8125rem;
+      font-family: var(--font-sans);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, width 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      width: 220px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 48px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-desc {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 720px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: #1E40AF;
+      border-color: #1E40AF;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.375rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .grid-2 > *, .grid-3 > *, .kpi-grid > * {
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-subtle {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    /* Callouts */
+    .callout {
+      display: flex;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: 20px;
+    }
+
+    .callout-info {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: #1E3A8A;
+    }
+
+    .callout-warn {
+      background: var(--accent-light);
+      border-color: var(--accent-border);
+      color: #78350F;
+    }
+
+    .callout-danger {
+      background: var(--danger-light);
+      border-color: var(--danger-border);
+      color: #7F1D1D;
+    }
+
+    .callout-teal {
+      background: var(--teal-light);
+      border-color: var(--teal-border);
+      color: #134E4A;
+    }
+
+    .callout p {
+      color: inherit;
+      font-size: 0.9375rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8125rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tag-primary {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .tag-warn {
+      background: var(--accent-light);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .tag-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .tag-teal {
+      background: var(--teal-light);
+      color: var(--teal);
+      border-color: var(--teal-border);
+    }
+
+    /* 4-Step Stepper */
+    .stepper-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: all 0.15s;
+    }
+
+    .step-btn:hover {
+      border-color: var(--primary-border);
+    }
+
+    .step-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .step-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .step-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Tabs & Control Bars */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      max-width: 100%;
+      text-align: left;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ctrl-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ctrl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 20px;
+    }
+
+    .ctrl-row > *, .ctrl-panel > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+      max-width: 100%;
+    }
+
+    .toggle-btn.active {
+      background: var(--teal-light);
+      color: var(--teal);
+      border-color: var(--teal-border);
+    }
+
+    /* Slider */
+    .slider-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      margin: 10px 0;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+      min-width: 120px;
+    }
+
+    /* Collapsible / Details */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-top: 16px;
+    }
+
+    summary {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details[open] summary {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Bar Chart (CSS) */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 220px 1fr 72px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-row:last-child {
+      border-bottom: none;
+    }
+
+    .bar-label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 22px;
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 4px;
+      transition: width 0.35s ease;
+    }
+
+    .bar-fill.baseline { background: #94A3B8; }
+    .bar-fill.best { background: var(--teal); }
+    .bar-fill.warn { background: var(--accent); }
+    .bar-fill.danger { background: var(--danger); }
+    .bar-fill.teal { background: var(--teal); }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    svg.chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* Search Highlight / Filter */
+    .section-hidden {
+      display: none;
+    }
+
+    /* Back to Top */
+    .back-to-top {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .back-to-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .back-to-top:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    footer {
+      padding: 36px 0;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .stepper-4 { grid-template-columns: repeat(2, 1fr); }
+      .navbar-inner { gap: 8px; padding: 10px 14px; }
+      .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.875rem; }
+      .search-box { flex-shrink: 1; min-width: 0; }
+      .search-input { width: 120px; }
+      .search-input:focus { width: 138px; }
+      .bar-row { grid-template-columns: 115px 1fr 52px; gap: 8px; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">10</span>
+        <span>GNN &amp; MLIP 原子间势</span>
+      </a>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-workflow" class="nav-link">核心闭环</a>
+        <a href="#sec-benchmark" class="nav-link">图网络与榜单</a>
+        <a href="#sec-oversmooth" class="nav-link">过平滑实验</a>
+        <a href="#sec-equivariance" class="nav-link">晶体与等变性</a>
+        <a href="#sec-cutoff" class="nav-link">截断包络与MD</a>
+        <a href="#sec-pitfalls" class="nav-link">科研避坑</a>
+      </nav>
+      <div class="search-box">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="筛选章节或关键词..." aria-label="筛选章节" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.9 7.6-3.8M8.2 13.1l7.6 3.8"/></svg>
+        AI for Materials · 第 10 讲（10a / 10b / 10c）
+      </div>
+      <h1>图神经网络与机器学习原子间势函数（GNN &amp; MLIP）</h1>
+      <p class="hero-desc">
+        从二维分子拓扑图（<code>GCN</code> / <code>MPNN</code> / <code>GAT</code> / 有向 <code>D-MPNN</code>）打通深度过平滑诊断与 AqSolDB 全课程决算，再到周期性晶体多图（<code>CGCNN</code>）、三体几何与 <code>E(3)</code> 等变性，最终构建严格满足 <code>F = −∇<sub>R</sub> E</code> 保守律与光滑截断包络的分子动力学 MLIP。
+      </p>
+      <div class="hero-actions">
+        <a href="#sec-oversmooth" class="btn btn-primary">
+          <span>启动 GNN 过平滑沙盒</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </a>
+        <a href="#sec-cutoff" class="btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M5 17c4-8 7 4 14-10"/></svg>
+          <span>MLIP 截断包络与 NVE MD</span>
+        </a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">AqSolDB 最优图模型</div>
+          <div class="kpi-value" style="color: var(--teal);">RMSE = 1.04</div>
+          <div class="kpi-sub">MPNN/GAT 击败特征工程 1.11，D-MPNN 1.05</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">GNN 推荐黄金深度</div>
+          <div class="kpi-value" style="color: var(--primary);">L = 3–5 层</div>
+          <div class="kpi-sub">过深触发 Dirichlet 能量指数归零过平滑</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">几何简并能量差</div>
+          <div class="kpi-value" style="color: var(--accent);">5.96 × 10<sup>−8</sup></div>
+          <div class="kpi-sub">仅两体距离的 CGCNN 无法区分 D<sub>4h</sub> 与 T<sub>d</sub></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">400 步 NVE 能量漂移</div>
+          <div class="kpi-value">−1.65 × 10<sup>−5</sup> eV</div>
+          <div class="kpi-sub">自动微分保守力 vs 非保守直接力 +0.034 eV</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 4-Step Learning Loop -->
+    <section id="sec-workflow" data-keywords="核心闭环 消息传递 过平滑 晶体多图 等变性 保守力 MLIP">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        1. 第 10 讲四步教学闭环：从分子图到物理守恒原子势
+      </h2>
+      <p class="section-lead">
+        用同一套“局部邻域聚合 + 物理对称性约束”主线，串联起分子性质预测、深层图退化机理、三维晶体几何表征与可微分子动力学。
+      </p>
+
+      <div class="stepper-4" id="ch10Stepper">
+        <button class="step-btn active" data-step="0">
+          <span class="step-num">STEP 01</span>
+          <span class="step-title">分子图与消息传递</span>
+        </button>
+        <button class="step-btn" data-step="1">
+          <span class="step-num">STEP 02</span>
+          <span class="step-title">过平滑与深层退化</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">STEP 03</span>
+          <span class="step-title">晶体多图与三体等变性</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">STEP 04</span>
+          <span class="step-title">保守力 MLIP 与截断包络</span>
+        </button>
+      </div>
+
+      <div class="card" id="stepDetailCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <h3 id="stepDetailTitle" style="margin:0;">STEP 01 · 分子图与消息传递</h3>
+          <span id="stepDetailTag" class="tag tag-primary">10a / 10b</span>
+        </div>
+        <p id="stepDetailDesc">将原子与化学键编码为 (x, edge_index, edge_attr)，验证节点置换等变性与图读出置换不变性，对比 GCN（忽略键特征）、MPNN（拼接边向量）、GAT（注意力权重 α<sub>ij</sub>）与 Chemprop 有向 D-MPNN（消除 Tottering 折返）。</p>
+        <div id="stepDetailEq" class="formula-box">h<sub>i</sub><sup>(l+1)</sup> = Update( h<sub>i</sub><sup>(l)</sup>,  Σ<sub>j∈N(i)</sub> M(h<sub>i</sub><sup>(l)</sup>, h<sub>j</sub><sup>(l)</sup>, e<sub>ij</sub>) )</div>
+      </div>
+    </section>
+
+    <!-- Section 2: GNN Architectures & AqSolDB Benchmark -->
+    <section id="sec-benchmark" data-keywords="GCN MPNN GAT D-MPNN Chemprop AqSolDB 榜单 Halicin Tottering">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16h8M7 11h12M7 6h5"/></svg>
+        2. 分子图架构谱系与 AqSolDB 全课程总榜单（1,896 测试分子）
+      </h2>
+      <p class="section-lead">
+        在严格锁定的同一批 1,896 个 AqSolDB 测试分子上，直接以“原子与化学键图”端到端学习的 MPNN / GAT（<strong>RMSE = 1.04</strong>）与 Chemprop D-MPNN（<strong>RMSE = 1.05, R² = 0.81</strong>）全面击败传统人类描述符与指纹组合（1.11）。
+      </p>
+
+      <div class="card" style="margin-bottom: 22px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <h3 style="margin: 0;">同一测试集（1,896 分子）RMSE 天梯对比（越短越好）</h3>
+          <div class="tabs" id="leaderTabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-filter="all">全部模型 (02a–10b)</button>
+            <button class="tab-btn" data-filter="tabular">传统描述符 / 指纹</button>
+            <button class="tab-btn" data-filter="gnn">图神经网络 (10a/10b)</button>
+          </div>
+        </div>
+        <div id="aqsolLeaderboard"></div>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom: 18px;">
+        <table>
+          <thead>
+            <tr>
+              <th>图架构</th>
+              <th>单层消息更新核心公式</th>
+              <th>边特征 e<sub>ij</sub></th>
+              <th>物理与化学机制特点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>GCN</strong><br><span class="caption">Kipf &amp; Welling</span></td>
+              <td><code>h<sub>i</sub>' = ReLU( Σ<sub>j∈N(i)∪{i}</sub> (d̃<sub>i</sub> d̃<sub>j</sub>)<sup>−1/2</sup> W h<sub>j</sub> )</code></td>
+              <td><span class="tag tag-warn">忽略不用</span></td>
+              <td>仅由节点度静态归一化；易将单键、双键、芳香键混为一谈。</td>
+            </tr>
+            <tr>
+              <td><strong>MPNN</strong><br><span class="caption">10a 手写图网络</span></td>
+              <td><code>h<sub>i</sub>' = ReLU( W<sub>u</sub> [ h<sub>i</sub> ‖ Σ<sub>j∈N(i)</sub> ReLU(W<sub>m</sub>[h<sub>j</sub> ‖ e<sub>ij</sub>]) ] )</code></td>
+              <td><span class="tag tag-primary">显式拼接</span></td>
+              <td>把键级、共轭、成环特征直接编入消息向量，AqSolDB 达 <strong>1.04</strong>。</td>
+            </tr>
+            <tr>
+              <td><strong>GAT</strong><br><span class="caption">图注意力网络</span></td>
+              <td><code>α<sub>j→i</sub> = Softmax<sub>j∈N(i)</sub>( LeakyReLU(a<sup>T</sup> [W h<sub>i</sub> ‖ W h<sub>j</sub> ‖ W<sub>e</sub> e<sub>ij</sub>]) )</code></td>
+              <td><span class="tag tag-primary">参与打分</span></td>
+              <td>动态分配极性杂原子/共轭键权重，可直观定位溶解度贡献官能团。</td>
+            </tr>
+            <tr>
+              <td><strong>D-MPNN</strong><br><span class="caption">Chemprop (10b)</span></td>
+              <td><code>m<sub>vw</sub><sup>(t+1)</sup> = τ( m<sub>vw</sub><sup>(0)</sup> + Σ<sub>k∈N(v)\{w}</sub> W<sub>m</sub> m<sub>kv</sub><sup>(t)</sup> )</code></td>
+              <td><span class="tag tag-teal">有向边消息</span></td>
+              <td>排除反向边 <code>w→v</code>，消除无向图原路折返（Tottering: <code>Tr(B²) = 0</code>）。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-teal">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+        <p><strong>里程碑复盘 · <em>Cell</em> 2020 广谱抗生素 Halicin：</strong>Chemprop D-MPNN 在约 2,335 个已知抑菌活性分子上训练后，跨骨架筛查 ZINC15 亿级分子库，从与传统 β-内酰胺毫无结构相似性的区域锁定 <strong>Halicin</strong>（原本是糖尿病在研老药 SU-3327），展现图神经网络强大的跨骨架表征与分子筛选能力。</p>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看代码：50 行纯 PyTorch 分子消息传递层（<code>index_add_</code> 稀疏聚合）</span>
+          <span class="caption">10a_graph_neural_networks.ipynb</span>
+        </summary>
+        <pre><code>class MPNNLayer(nn.Module):
+    def __init__(self, hidden_dim: int, edge_dim: int):
+        super().__init__()
+        self.msg_mlp = nn.Sequential(
+            nn.Linear(hidden_dim + edge_dim, hidden_dim),
+            nn.ReLU(),
+        )
+        self.upd_mlp = nn.Sequential(
+            nn.Linear(2 * hidden_dim, hidden_dim),
+            nn.ReLU(),
+        )
+
+    def forward(self, h, edge_index, edge_attr):
+        src, dst = edge_index[0], edge_index[1]          # src -> dst
+        msg = self.msg_mlp(torch.cat([h[src], edge_attr], dim=-1))
+        agg = torch.zeros_like(h)
+        agg.index_add_(0, dst, msg)                      # 置换等变稀疏求和
+        return self.upd_mlp(torch.cat([h, agg], dim=-1))</code></pre>
+      </details>
+    </section>
+
+    <!-- Section 3: M4.3-F7 GNN Message Passing & Over-Smoothing -->
+    <section id="sec-oversmooth" data-keywords="M4.3-F7 过平滑 Over-Smoothing Dirichlet Energy 余弦相似度 感受野 残差连接 自环 Benzene Naphthalene Perovskite Bipartite">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h7M6 8.5v7M18 8.5v7M8.5 18h7"/></svg>
+        3. 交互沙盒 M4.3-F7：GNN 消息传递、感受野扩展与深层过平滑
+      </h2>
+      <p class="section-lead">
+        每一层图卷积都在执行一次<strong>图拉普拉斯低通滤波</strong>：当网络层数 <code>L</code> 远超分子图直径时，原子节点表征的 <strong>Dirichlet 能量</strong> 呈指数衰减、平均余弦相似度趋近 <code>1.0</code>，所有杂原子与碳骨架坍缩成毫无区分度的同一向量。
+      </p>
+
+      <div class="formula-box">
+        <div>对称归一化传播：<code>H<sup>(l+1)</sup> = σ( D̂<sup>−1/2</sup> Â D̂<sup>−1/2</sup> H<sup>(l)</sup> W )</code>，其中 <code>Â = A + γ I</code>（<code>γ ∈ {0, 1}</code>），残差连接（<code>α = 0.35</code>）：<code>H<sup>(l+1)</sup> = normalize( H<sup>(l)</sup> + 0.35 · P H<sup>(l)</sup> )</code></div>
+        <div>Dirichlet 能量：<code>E(H<sup>(l)</sup>) = (1/2) Σ<sub>(u,v)∈E</sub> ∥ h<sub>u</sub><sup>(l)</sup> − h<sub>v</sub><sup>(l)</sup> ∥<sub>2</sub>²</code> ｜ 平均余弦相似度：<code>S̄<sub>cos</sub><sup>(l)</sup> = [ 2 / (N(N−1)) ] Σ<sub>u&lt;v</sub> (h<sub>u</sub><sup>(l)</sup> · h<sub>v</sub><sup>(l)</sup>) / (∥h<sub>u</sub><sup>(l)</sup>∥<sub>2</sub> ∥h<sub>v</sub><sup>(l)</sup>∥<sub>2</sub>)</code></div>
+      </div>
+
+      <!-- Controls -->
+      <div class="ctrl-panel">
+        <div class="ctrl-row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div>
+            <div class="caption" style="margin-bottom: 6px; font-weight: 600;">选择化学 / 材料图拓扑（Topology）</div>
+            <div class="tabs" id="topoTabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-topo="benzene">Benzene (C<sub>6</sub> 六元环)</button>
+              <button class="tab-btn" data-topo="naphthalene">Naphthalene (C<sub>10</sub> 并苯)</button>
+              <button class="tab-btn" data-topo="perovskite">Perovskite ABX<sub>6</sub> 八面体</button>
+              <button class="tab-btn" data-topo="bipartite">Bipartite D-A 二部链</button>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <button id="toggleSelfLoop" class="toggle-btn active" type="button">+I 自环 (Self-Loop: ON)</button>
+            <button id="toggleResidual" class="toggle-btn" type="button">残差连接 α=0.35 (OFF)</button>
+            <button id="toggleRelu" class="toggle-btn" type="button">激活函数 (Linear)</button>
+          </div>
+        </div>
+
+        <div class="slider-wrap">
+          <label for="gnnLayerSlider" style="font-weight: 600; font-size: 0.9rem; white-space: nowrap;">消息传递层数 L：</label>
+          <input id="gnnLayerSlider" type="range" min="0" max="12" step="1" value="3" />
+          <span id="gnnLayerReadout" style="font-family: var(--font-mono); font-weight: 700; font-size: 1.125rem; color: var(--primary); min-width: 54px;">L = 3</span>
+        </div>
+
+        <div class="kpi-grid" style="margin-top: 10px;">
+          <div class="card-subtle">
+            <div class="caption">归一化 Dirichlet 能量 E(L)/E(0)</div>
+            <div id="gnnDirichletVal" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--primary);">0.0607</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">平均节点余弦相似度 S̄<sub>cos</sub></div>
+            <div id="gnnCosineVal" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--teal);">0.4915</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">当前选中原子 L-hop 感受野</div>
+            <div id="gnnReceptiveVal" style="font-size: 1.125rem; font-weight: 700; color: var(--text);">节点 #0 · 6 / 6 原子</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">深度健康诊断</div>
+            <div id="gnnStatusVal" style="font-size: 1rem; font-weight: 700; color: var(--teal); margin-top: 2px;">黄金深度 L ∈ [3, 5]</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual 1 & Visual 2 -->
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">图拓扑与 L-hop 感受野（点击任意原子）</h3>
+            <span class="caption">边粗细 ∝ ∥h<sub>u</sub> − h<sub>v</sub>∥</span>
+          </div>
+          <svg id="gnnGraphSvg" class="chart-svg" viewBox="0 0 420 280" aria-label="GNN 图拓扑与感受野可视化"></svg>
+          <p id="gnnGraphNote" class="caption" style="margin-top: 8px;">
+            橙圈高亮选中原子，蓝环标记 L 步可达邻居。当 L ≥ 图直径时，单个中心原子已“看到”全图，边上节点差分逐渐归零。
+          </p>
+        </div>
+
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">2D 节点嵌入投影与坍缩轨迹</h3>
+            <span class="caption">虚线指向稳态特征向量 D̂<sup>1/2</sup> 1</span>
+          </div>
+          <svg id="gnnEmbedSvg" class="chart-svg" viewBox="0 0 420 280" aria-label="2D 节点嵌入投影与坍缩轨迹"></svg>
+          <p id="gnnEmbedNote" class="caption" style="margin-top: 8px;">
+            浅色轨迹记录节点从 l = 0 到当前层 L 的漂移路径。无残差深层传播后，所有原子沿着稳态主特征方向挤压重合。
+          </p>
+        </div>
+      </div>
+
+      <!-- Visual 3: Decay Curve -->
+      <div class="chart-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <h3 style="margin:0;">Dirichlet 能量指数衰减 vs 余弦相似度攀升（L = 0 .. 12）</h3>
+          <span class="tag tag-teal">绿色阴影：黄金工作区 L ∈ [3, 5]</span>
+        </div>
+        <svg id="gnnDecaySvg" class="chart-svg" viewBox="0 0 860 250" aria-label="Dirichlet 能量与余弦相似度曲线"></svg>
+        <div class="legend-row">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--primary);"></span>归一化 Dirichlet 能量 E(H<sup>(l)</sup>)/E(0)</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--danger);"></span>平均成对余弦相似度 S̄<sub>cos</sub><sup>(l)</sup></span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--teal); height: 10px; opacity: 0.25;"></span>推荐深度甜蜜点 L ∈ [3, 5]</span>
+        </div>
+      </div>
+
+      <div class="callout callout-warn">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <p><strong>实验观察指引：</strong>切换到 <code>Bipartite D-A 二部链</code> 并关闭 <code>+I 自环</code>，你会看到无自环二部图因最小特征值 <code>λ<sub>min</sub> = −1</code> 发生奇偶层震荡而非单调平滑；开启 <code>+I 自环</code> 后恢复单调衰减；再开启 <code>残差连接 α = 0.35</code>，即使到 <code>L = 12</code> 也能保留显著化学身份差异！</p>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看代码：PyTorch 深层 GNN 过平滑与残差连接诊断（<code>10a</code> Cell 54）</span>
+          <span class="caption">展开 / 折叠</span>
+        </summary>
+        <pre><code>def propagate_and_measure(H0, P, n_layers=12, use_residual=False, alpha=0.35):
+    H = H0.clone()
+    energies, cos_sims = [], []
+    for _ in range(n_layers + 1):
+        # 1) Dirichlet 能量 E(H) = 0.5 * sum_{(u,v)} ||h_u - h_v||^2
+        diff = H[src] - H[dst]
+        energies.append(0.25 * (diff ** 2).sum().item())
+        # 2) 成对余弦相似度
+        Hn = F.normalize(H, p=2, dim=-1)
+        sim_mat = Hn @ Hn.T
+        cos_sims.append(sim_mat[triu_mask].mean().item())
+        # 3) 传播更新
+        H_mp = P @ H
+        H = F.normalize(H + alpha * H_mp, p=2, dim=-1) if use_residual else H_mp
+    return energies, cos_sims</code></pre>
+      </details>
+    </section>
+
+    <!-- Section 4: Crystal Multi-Graph & D4h vs Td Equivariance -->
+    <section id="sec-equivariance" data-keywords="CGCNN 晶体多图 GBF 高斯径向基 D4h Td 几何简并 三体键角 等变性 E(3) PaiNN MACE">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+        4. 晶体图神经网络（CGCNN）、D<sub>4h</sub> vs T<sub>d</sub> 简并反例与 E(3) 等变性
+      </h2>
+      <p class="section-lead">
+        周期性晶体没有固定共价键列表，需要按截断半径 <code>r<sub>cut</sub> = 4.5–6.0 Å</code> 构造<strong>多图（Multi-Graph）</strong>并用高斯径向基（GBF）展开键长。但仅靠两体距离仍存在致命盲区——遇到等键长不同配位构型会彻底失明。
+      </p>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3 style="margin:0;">D<sub>4h</sub> vs T<sub>d</sub> 几何简并交互检验</h3>
+            <div class="tabs" id="geomTabs" style="margin-bottom:0;">
+              <button class="tab-btn active" data-geom="d4h">平面四方 D<sub>4h</sub> (PtCl<sub>4</sub><sup>2−</sup>)</button>
+              <button class="tab-btn" data-geom="td">正四面体 T<sub>d</sub> (SiCl<sub>4</sub>)</button>
+            </div>
+          </div>
+          <svg id="geomSvg" class="chart-svg" viewBox="0 0 400 250" aria-label="D4h 与 Td 配位几何对比"></svg>
+          <p id="geomCaption" class="caption" style="margin-top: 8px;">
+            D<sub>4h</sub> 平面四方配位：中心 M–X 键长全部精确等于 2.00 Å，配体间 X–M–X 键角为 90° 与 180°。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>为什么两体距离 GNN 无法分辨这两种结构？</h3>
+          <div class="card-subtle" style="margin: 10px 0 14px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span>两体距离列表 <code>{d<sub>MX</sub>}</code></span>
+              <strong style="font-family:var(--font-mono); color:var(--danger);">[2.00, 2.00, 2.00, 2.00] Å（完全相同）</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span>仅两体 <code>CGCNN</code> 能量差 <code>|ΔE|</code></span>
+              <strong style="font-family:var(--font-mono); color:var(--danger);">5.96 × 10<sup>−8</sup> eV（简并失效）</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>三体键角 <code>cos θ<sub>jik</sub></code> 特征</span>
+              <strong id="geomAngleSummary" style="font-family:var(--font-mono); color:var(--teal);">D<sub>4h</sub>: {0, −1} ≠ T<sub>d</sub>: {−1/3}</strong>
+            </div>
+          </div>
+          <p style="font-size: 0.9375rem;">
+            仅以中心原子为中心、<code>r<sub>cut</sub> = 2.60 Å</code> 连结 M–X 键时，<code>D<sub>4h</sub></code> 与 <code>T<sub>d</sub></code> 拥有完全同构的星形拓扑和完全相等的四条边长 <code>2.00 Å</code>，任何只看标量距离的 <code>CGCNN / SchNet</code> 都会输出几乎相同的预测值。
+          </p>
+          <div class="callout callout-info" style="margin-top: 12px;">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <p><strong>破简并之道：</strong>在消息传递中引入<strong>三体键角 <code>cos θ<sub>jik</sub> = r̂<sub>ij</sub> · r̂<sub>ik</sub></code></strong>（如 DimeNet / ALIGNN），或直接传递携带 <code>l ≥ 1</code> 球谐/矢量特征的 <strong>E(3) 等变网络（PaiNN / NequIP / MACE）</strong>，在保持三维旋转等变性的同时精确辨别配位几何！</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 18px;">
+        <div class="card">
+          <h3>晶体神经网络必须满足的四大不变性（<code>10c</code>）</h3>
+          <p style="font-size: 0.9rem;">
+            1. <strong>平移不变性</strong>（仅依赖相对位移 <code>r<sub>j</sub> − r<sub>i</sub></code>）；<br>
+            2. <strong>三维旋转不变性</strong>（标量能量不随坐标整体旋转而变，力随旋转同步转向）；<br>
+            3. <strong>原子序号置换不变性</strong>（打乱行序不影响总能）；<br>
+            4. <strong>超胞规模一致性</strong>（单原子形成能对 1×1×1 与 2×2×2 超胞保持一致，需用 <code>mean</code> 读出而总能用 <code>sum</code> 读出）。
+          </p>
+        </div>
+        <div class="card">
+          <h3>高斯径向基（GBF）展开公式</h3>
+          <div class="formula-box" style="margin: 8px 0 10px;">
+            e<sub>ij</sub><sup>(k)</sup> = exp( −γ · ( d<sub>ij</sub> − μ<sub>k</sub> )² ),  μ<sub>k</sub> ∈ [1.5, 5.5 Å]
+          </div>
+          <p style="font-size: 0.9rem;">
+            将标量原子间距 <code>d<sub>ij</sub></code> 平滑映射为高维连续向量（如 24 维软直方图），让网络对微小的晶格热振动或弛豫位移具备平滑且高分辨率的梯度响应。
+          </p>
+        </div>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看代码：晶体 GBF 展开与 CGCNN 门控卷积层（<code>10c</code> Cell 7）</span>
+          <span class="caption">展开 / 折叠</span>
+        </summary>
+        <pre><code>class GaussianDistance(nn.Module):
+    def __init__(self, dmin=1.5, dmax=5.5, n_bins=24):
+        super().__init__()
+        centers = torch.linspace(dmin, dmax, n_bins)
+        step = (dmax - dmin) / (n_bins - 1)
+        self.register_buffer("centers", centers)
+        self.gamma = 1.0 / (step ** 2)
+
+    def forward(self, dist):
+        return torch.exp(-self.gamma * (dist.unsqueeze(-1) - self.centers) ** 2)
+
+class CGCNNLayer(nn.Module):
+    def __init__(self, node_dim: int, edge_dim: int):
+        super().__init__()
+        self.fc_full = nn.Linear(2 * node_dim + edge_dim, 2 * node_dim)
+
+    def forward(self, v, src, dst, e_feat):
+        z_ij = torch.cat([v[src], v[dst], e_feat], dim=-1)
+        gate, core = self.fc_full(z_ij).chunk(2, dim=-1)
+        msg = torch.sigmoid(gate) * F.softplus(core)   # 门控与软激活乘积
+        agg = torch.zeros_like(v).index_add_(0, dst, msg)
+        return v + agg</code></pre>
+      </details>
+    </section>
+
+    <!-- Section 5: M4.3-F8 MLIP Cutoff Radius rc & Smooth Envelope -->
+    <section id="sec-cutoff" data-keywords="M4.3-F8 截断半径 rc 光滑包络 Envelope Hard Step Cosine Quintic Morse 保守力 NVE MD 能量守恒">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M5 17c3-9 6 2 14-8"/></svg>
+        5. 交互沙盒 M4.3-F8：MLIP 截断半径 r<sub>c</sub>、光滑包络与 NVE 能量守恒检验
+      </h2>
+      <p class="section-lead">
+        所有局部原子势必须设置截断半径 <code>r<sub>c</sub></code>。若直接硬截断，原子跨过 <code>r = r<sub>c</sub></code> 的瞬间能量跳变 <code>|V(r<sub>c</sub>)|</code> 会在力 <code>F(r) = −∇E(r)</code> 中产生无穷大 Dirac 脉冲，导致 NVE 分子动力学总能量出现阶梯式剧烈漂移。
+      </p>
+
+      <div class="formula-box">
+        <div>Cu Morse 对势（<code>10c</code>）：<code>V(r) = D · [ exp(−2α(r − r<sub>0</sub>)) − 2 · exp(−α(r − r<sub>0</sub>)) ]</code>，<code>D = 0.343 eV</code>，<code>α = 1.359 Å⁻¹</code>，<code>r<sub>0</sub> = 2.866 Å</code></div>
+        <div>截断总势能与精确解析保守力：<code>E<sub>cut</sub>(r) = V(r) · f<sub>cut</sub>(r)</code>，<code>F<sub>cut</sub>(r) = −[ V'(r) f<sub>cut</sub>(r) + V(r) f<sub>cut</sub>'(r) ]</code></div>
+        <div>Cosine <code>C¹</code> 包络：<code>f<sub>cos</sub>(u) = 0.5 · (1 + cos(π u))</code> ｜ Quintic <code>C²</code>（MACE/NequIP 标准）：<code>f<sub>poly</sub>(u) = 1 − 6u⁵ + 15u⁴ − 10u³</code>，<code>f'(u) = −30u²(1 − u)²</code></div>
+      </div>
+
+      <div class="ctrl-panel">
+        <div class="ctrl-row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div>
+            <div class="caption" style="margin-bottom: 6px; font-weight: 600;">截断包络函数（Envelope Mode）</div>
+            <div class="tabs" id="envTabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-env="hard">硬截断 (Hard Step)</button>
+              <button class="tab-btn" data-env="cos">余弦包络 (Cosine C<sup>1</sup>)</button>
+              <button class="tab-btn" data-env="quintic">五次多项式 (Quintic C<sup>2</sup>)</button>
+              <button class="tab-btn" data-env="all">三者叠加对比</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="caption" style="margin-bottom: 6px; font-weight: 600;">过渡区间（Taper Width）</div>
+            <div class="tabs" id="taperTabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-taper="local">局部过渡 [r<sub>c</sub>−1.0, r<sub>c</sub>] (保真平衡键)</button>
+              <button class="tab-btn" data-taper="full">完整区间 [0, r<sub>c</sub>] (会拉浅势阱)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="slider-wrap">
+          <label for="rcSlider" style="font-weight: 600; font-size: 0.9rem; white-space: nowrap;">截断半径 r<sub>c</sub>：</label>
+          <input id="rcSlider" type="range" min="3.2" max="5.8" step="0.1" value="4.5" />
+          <span id="rcReadout" style="font-family: var(--font-mono); font-weight: 700; font-size: 1.125rem; color: var(--primary); min-width: 72px;">4.5 Å</span>
+          <button id="runMdBtn" class="btn btn-primary btn-sm" type="button">运行 400 步跨截断 NVE MD</button>
+        </div>
+
+        <div class="kpi-grid" style="margin-top: 10px;">
+          <div class="card-subtle">
+            <div class="caption">r = r<sub>c</sub> 处硬截断能量跳变 |V(r<sub>c</sub>)|</div>
+            <div id="mdEnergyJump" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--danger);">0.0704 eV</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">平衡距离 E<sub>cut</sub>(r<sub>0</sub>)（真值 −0.3430 eV）</div>
+            <div id="mdEquilVal" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--teal);">−0.3430 eV</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">NVE MD 最大能量漂移 max|ΔE<sub>tot</sub>|</div>
+            <div id="mdDriftVal" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--danger);">0.0704 eV</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">跨截断次数与守恒结论</div>
+            <div id="mdStatusVal" style="font-size: 0.95rem; font-weight: 700; color: var(--danger); margin-top: 2px;">2 次跨越 · 严重破坏守恒</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Live SVG Plots -->
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">1. 截断势能曲线 E<sub>cut</sub>(r) (eV)</h3>
+            <span class="caption">虚线为未截断 Cu Morse 原势</span>
+          </div>
+          <svg id="mlipEnergySvg" class="chart-svg" viewBox="0 0 420 260" aria-label="MLIP 截断势能曲线"></svg>
+        </div>
+
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">2. 解析保守力 F(r) = −dE/dr (eV/Å)</h3>
+            <span class="caption">硬截断在 r<sub>c</sub> 触发 δ 脉冲</span>
+          </div>
+          <svg id="mlipForceSvg" class="chart-svg" viewBox="0 0 420 260" aria-label="MLIP 保守力曲线"></svg>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <h3 style="margin:0;">3. Velocity-Verlet NVE 分子动力学总能量偏差 ΔE<sub>tot</sub>(t) = E<sub>tot</sub>(t) − E<sub>tot</sub>(0)</h3>
+          <span class="caption">原子在晶格势阱内往复振荡并两次穿越 r = r<sub>c</sub> 截断边界</span>
+        </div>
+        <svg id="mlipMdSvg" class="chart-svg" viewBox="0 0 860 250" aria-label="NVE MD 能量漂移检验"></svg>
+        <div class="legend-row">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--danger);"></span>Hard Step 硬截断（阶梯跳变）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--accent);"></span>Cosine C<sup>1</sup>（力连续、二阶导微折）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--teal);"></span>Quintic C<sup>2</sup>（能量/力/Hessian 全光滑守恒）</span>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <p><strong>为什么推荐局部过渡 + 五次多项式 <code>C²</code>？</strong> 当过渡区设为 <code>[r<sub>c</sub> − 1.0, r<sub>c</sub>]</code> 且 <code>r<sub>c</sub> ≥ 4.0 Å</code> 时，平衡键长 <code>r<sub>0</sub> = 2.866 Å</code> 处 <code>f<sub>cut</sub>(r<sub>0</sub>) ≡ 1</code> 毫无失真；而在截断边界处，Quintic 多项式同时保证 <code>f(1)=f'(1)=f''(1)=0</code>，让几何优化 Hessian 二阶导数与 NVE 长时间动力学同时保持严密光滑。</p>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看代码：自动微分保守力 <code>F = −∇<sub>R</sub> E</code> 与五次多项式包络（<code>10c</code> Cell 14）</span>
+          <span class="caption">展开 / 折叠</span>
+        </summary>
+        <pre><code>def quintic_envelope(r: torch.Tensor, r_on: float, r_cut: float):
+    u = torch.clamp((r - r_on) / (r_cut - r_on), 0.0, 1.0)
+    return 1.0 - 6.0 * u**5 + 15.0 * u**4 - 10.0 * u**3
+
+# 保守力场训练与 MD 推理核心：绝不直接用网络回归力向量 F_pred！
+r_in = pos.clone().detach().requires_grad_(True)
+E_pred = mlip_energy(r_in) * quintic_envelope(dist(r_in), r_on=3.5, r_cut=4.5).sum()
+F_pred = -torch.autograd.grad(E_pred.sum(), r_in, create_graph=True)[0]  # 保证 ∇×F ≡ 0</code></pre>
+      </details>
+    </section>
+
+    <!-- Section 6: Chapter 10 Common Research Pitfalls -->
+    <section id="sec-pitfalls" data-keywords="常见科研误区 避坑 清单 GCN 过平滑 简并 非保守力 硬截断">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+        6. 第 10 讲材料图网络与原子势科研常见避坑清单
+      </h2>
+      <p class="section-lead">
+        总结审稿人与分子动力学实战中最常出现的四类结构性错误，对照自查可避免大部分虚假收益与模拟崩溃。
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>常见错误做法</th>
+              <th>底层物理 / 数学失效机理</th>
+              <th>正确科研规范</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>忽略化学键特征或仅用无向 <code>GCN</code> 预测分子性质</strong></td>
+              <td><code>GCN</code> 丢弃键级、芳香性与环信息，且无向邻接存在原路折返（Tottering）噪声，稀释有效消息。</td>
+              <td>显式拼接边特征（<code>MPNN / GAT</code>）或采用有向键消息传递（<code>Chemprop D-MPNN</code>，<code>Tr(B²) = 0</code>）。</td>
+            </tr>
+            <tr>
+              <td><strong>盲目堆叠 GNN 层数（<code>L &gt; 8</code>）追求更广感受野</strong></td>
+              <td>重复低通滤波导致 <code>Dirichlet</code> 能量指数归零，N/S 杂原子与 C 骨架表征坍缩一致（过平滑）。</td>
+              <td>分子图控制在 <code>L = 3–5</code> 黄金深度；如需加深，必须叠加残差连接（<code>α ≈ 0.35</code>）或跳跃知识读出。</td>
+            </tr>
+            <tr>
+              <td><strong>仅用两体径向距离 <code>d<sub>ij</sub></code> 区分局部配位构型</strong></td>
+              <td>对等键长不同键角的结构（如平面四方 <code>D<sub>4h</sub></code> 与正四面体 <code>T<sub>d</sub></code>）完全几何简并（<code>|ΔE| ~ 10<sup>−8</sup></code>）。</td>
+              <td>引入三体键角特征 <code>cos θ<sub>jik</sub></code> 或使用保持 <code>E(3)</code> 旋转等变性的向量/张量网络（<code>PaiNN / MACE</code>）。</td>
+            </tr>
+            <tr>
+              <td><strong>直接回归力向量 <code>F</code> 或在 MLIP 中使用硬截断 <code>r<sub>c</sub></code></strong></td>
+              <td>直接输出力场不满足旋度为零（<code>∇×F ≠ 0</code>）；硬截断制造无穷大力脉冲，导致 NVE MD 能量持续飘升。</td>
+              <td>始终以标量能量对坐标求负梯度（<code>F = −∇<sub>R</sub> E</code>）并配合光滑 <code>C¹ / C²</code> 截断包络（如 Quintic 多项式）。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      AI for Materials · 第 10 讲交互指南（<code>10a</code> / <code>10b</code> / <code>10c</code>） · 纯本地离线计算与可视化，无外部依赖
+    </div>
+  </footer>
+
+  <button id="backToTop" class="back-to-top" aria-label="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+  (() => {
+    const SVG_NS = document.querySelector("svg").namespaceURI;
+    function svgEl(tag, attrs = {}, text = null) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, String(v));
+      }
+      if (text !== null) el.textContent = text;
+      return el;
+    }
+
+    // 1. 4-Step Stepper
+    const stepsData = [
+      {
+        title: "STEP 01 · 分子图与消息传递",
+        tag: "10a / 10b",
+        desc: "将原子与化学键编码为 (x, edge_index, edge_attr)，验证节点置换等变性与图读出置换不变性，对比 GCN（忽略键特征）、MPNN（拼接边向量）、GAT（注意力权重 α_ij）与 Chemprop 有向 D-MPNN（消除 Tottering 折返）。",
+        eq: "h_i^(l+1) = Update( h_i^(l),  Σ_{j∈N(i)} M(h_i^(l), h_j^(l), e_ij) )"
+      },
+      {
+        title: "STEP 02 · 过平滑与深层退化",
+        tag: "10a 诊断",
+        desc: "对称归一化消息传递等价于图拉普拉斯低通滤波；当深度 L 超过图直径且无残差连接时，Dirichlet 能量 E(H^(L)) 指数衰减、所有原子向稳态特征向量 D̂^(1/2) 1 坍缩，推荐黄金深度 L = 3–5 层。",
+        eq: "E(H^(l)) = (1/2) Σ_{(u,v)∈E} || h_u^(l) − h_v^(l) ||²  →  0  (L → ∞)"
+      },
+      {
+        title: "STEP 03 · 晶体多图与三体等变性",
+        tag: "10c 晶体与几何",
+        desc: "按截断半径构造周期性多图并用高斯径向基（GBF）展开键长构建 CGCNN；进一步通过三体键角 cos θ_jik 与 E(3) 球谐/向量特征打破平面四方 D_4h 与正四面体 T_d 的两体距离简并。",
+        eq: "e_ij^(k) = exp(−γ (d_ij − μ_k)²),   cos θ_jik = r̂_ij · r̂_ik"
+      },
+      {
+        title: "STEP 04 · 保守力 MLIP 与截断包络",
+        tag: "10c 可微分子动力学",
+        desc: "通过自动微分 F_i = −∇_{R_i} E 确保力场无旋保守（∇×F ≡ 0），并在截断半径 r_c 附近施加 Cosine C¹ 或 Quintic C² 光滑包络 f_cut(r)，彻底消除边界力脉冲与 NVE 能量漂移。",
+        eq: "F_cut(r) = −[ V'(r) f_cut(r) + V(r) f_cut'(r) ],   f_poly(u) = 1 − 6u⁵ + 15u⁴ − 10u³"
+      }
+    ];
+
+    document.querySelectorAll("#ch10Stepper .step-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const owner = btn.closest(".stepper-4");
+        owner.querySelectorAll(".step-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const d = stepsData[Number(btn.dataset.step)];
+        document.getElementById("stepDetailTitle").textContent = d.title;
+        document.getElementById("stepDetailTag").textContent = d.tag;
+        document.getElementById("stepDetailDesc").textContent = d.desc;
+        document.getElementById("stepDetailEq").textContent = d.eq;
+      });
+    });
+
+    // 2. AqSolDB Leaderboard (1,896 Test Molecules)
+    const leaderboardData = [
+      { name: "均值基线 Dummy (02a)", rmse: 2.42, cat: "tabular", cls: "baseline" },
+      { name: "线性回归 / 岭回归 (02a)", rmse: 1.64, cat: "tabular", cls: "" },
+      { name: "标准化 kNN / RBF-SVR (02b)", rmse: 1.24, cat: "tabular", cls: "" },
+      { name: "随机森林 / XGBoost (02c)", rmse: 1.17, cat: "tabular", cls: "" },
+      { name: "前馈全连接网络 MLP (07a)", rmse: 1.17, cat: "tabular", cls: "" },
+      { name: "随机森林 + 计数指纹 (05a)", rmse: 1.11, cat: "tabular", cls: "warn" },
+      { name: "Chemprop D-MPNN (10b, R²=0.81)", rmse: 1.05, cat: "gnn", cls: "teal" },
+      { name: "手写分子图 MPNN / GAT (10a)", rmse: 1.04, cat: "gnn", cls: "best" }
+    ];
+
+    function renderLeaderboard(filter) {
+      const box = document.getElementById("aqsolLeaderboard");
+      const list = leaderboardData.filter(m => filter === "all" || m.cat === filter || m.cls === "baseline");
+      box.replaceChildren();
+      list.forEach(m => {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+        const lbl = document.createElement("div");
+        lbl.className = "bar-label";
+        lbl.textContent = m.name;
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        const fill = document.createElement("div");
+        fill.className = "bar-fill " + m.cls;
+        fill.style.width = ((m.rmse / 2.5) * 100).toFixed(1) + "%";
+        track.appendChild(fill);
+        const val = document.createElement("div");
+        val.className = "bar-val";
+        val.textContent = m.rmse.toFixed(2);
+        row.append(lbl, track, val);
+        box.appendChild(row);
+      });
+    }
+
+    document.querySelectorAll("#leaderTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderLeaderboard(btn.dataset.filter);
+      });
+    });
+    renderLeaderboard("all");
+
+    // 3. M4.3-F7: GNN Message Passing & Over-Smoothing (Authentic Matrix Computation)
+    const TOPOLOGIES = {
+      benzene: {
+        name: "Benzene (C₆)",
+        n: 6,
+        labels: ["C1", "C2", "C3", "C4", "C5", "C6"],
+        edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]],
+        coords: Array.from({length: 6}, (_, i) => {
+          const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 6;
+          return [210 + 88 * Math.cos(ang), 140 + 88 * Math.sin(ang)];
+        }),
+        H0: [
+          [ 1.0,  0.2, -0.3,  0.4],
+          [ 0.5,  0.8,  0.1, -0.2],
+          [-0.4,  0.6,  0.7,  0.3],
+          [-0.7, -0.3,  0.5,  0.6],
+          [ 0.2, -0.8, -0.2,  0.5],
+          [ 0.8, -0.1, -0.6, -0.3]
+        ]
+      },
+      naphthalene: {
+        name: "Naphthalene (C₁₀)",
+        n: 10,
+        labels: ["C1","C2","C3","C4","C4a","C8a","C5","C6","C7","C8"],
+        edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[4,6],[6,7],[7,8],[8,9],[9,5]],
+        coords: [
+          [88, 96], [88, 184], [150, 220], [210, 184], [210, 96],
+          [150, 60], [272, 60], [332, 96], [332, 184], [272, 220]
+        ],
+        H0: [
+          [ 0.9,  0.1, -0.4,  0.2],
+          [ 0.6,  0.7,  0.2, -0.3],
+          [-0.2,  0.8,  0.5,  0.1],
+          [-0.8,  0.2,  0.4,  0.5],
+          [-0.5, -0.6,  0.7,  0.2],
+          [ 0.3, -0.7, -0.3,  0.6],
+          [ 0.7, -0.2, -0.7,  0.1],
+          [ 0.4,  0.5, -0.5, -0.6],
+          [-0.6,  0.3, -0.2, -0.7],
+          [-0.3, -0.8,  0.1, -0.4]
+        ]
+      },
+      perovskite: {
+        name: "Perovskite ABX₆",
+        n: 7,
+        labels: ["Ti/Pb","O1","O2","O3","O4","O5","O6"],
+        edges: [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,2],[2,3],[3,4],[4,1]],
+        coords: [
+          [210, 140],
+          [135, 118], [285, 118], [285, 162], [135, 162],
+          [210, 48], [210, 232]
+        ],
+        H0: [
+          [ 1.0,  0.8,  0.5,  0.2],
+          [-0.7,  0.4, -0.5,  0.4],
+          [-0.5, -0.6,  0.6,  0.3],
+          [-0.6,  0.5,  0.3, -0.6],
+          [-0.4, -0.7, -0.4, -0.5],
+          [-0.8,  0.1,  0.7, -0.2],
+          [-0.5,  0.6, -0.6,  0.3]
+        ]
+      },
+      bipartite: {
+        name: "Bipartite D-A Chain",
+        n: 8,
+        labels: ["D1","A1","D2","A2","D3","A3","D4","A4"],
+        edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7]],
+        coords: Array.from({length: 8}, (_, i) => [48 + i * 46, i % 2 === 0 ? 105 : 175]),
+        H0: [
+          [ 0.9,  0.4,  0.1, -0.2],
+          [-0.9, -0.4,  0.2,  0.3],
+          [ 0.8,  0.5, -0.2,  0.1],
+          [-0.8, -0.5,  0.1, -0.3],
+          [ 0.7,  0.3,  0.4, -0.1],
+          [-0.7, -0.3, -0.4,  0.2],
+          [ 0.8,  0.2, -0.3,  0.4],
+          [-0.8, -0.2,  0.3, -0.4]
+        ]
+      }
+    };
+
+    const gnnState = {
+      topo: "benzene",
+      L: 3,
+      selfLoop: true,
+      residual: false,
+      useRelu: false,
+      selectedNode: 0
+    };
+
+    function rowNormalize(mat) {
+      return mat.map(row => {
+        const norm = Math.sqrt(row.reduce((acc, v) => acc + v * v, 0)) || 1e-12;
+        return row.map(v => v / norm);
+      });
+    }
+
+    function computeGnnTrajectory() {
+      const t = TOPOLOGIES[gnnState.topo];
+      const n = t.n;
+      const A = Array.from({length: n}, () => Array(n).fill(0));
+      t.edges.forEach(([u, v]) => {
+        A[u][v] = 1;
+        A[v][u] = 1;
+      });
+      if (gnnState.selfLoop) {
+        for (let i = 0; i < n; i++) A[i][i] += 1;
+      }
+      const deg = A.map(row => row.reduce((s, x) => s + x, 0));
+      const P = Array.from({length: n}, (_, i) =>
+        Array.from({length: n}, (__, j) => {
+          if (deg[i] === 0 || deg[j] === 0) return 0;
+          return A[i][j] / Math.sqrt(deg[i] * deg[j]);
+        })
+      );
+
+      let H = rowNormalize(t.H0);
+      const history = [H];
+
+      function calcDirichlet(mat) {
+        let e = 0;
+        t.edges.forEach(([u, v]) => {
+          let d2 = 0;
+          for (let k = 0; k < 4; k++) {
+            const diff = mat[u][k] - mat[v][k];
+            d2 += diff * diff;
+          }
+          e += 0.5 * d2;
+        });
+        return e;
+      }
+
+      function calcMeanCos(mat) {
+        const Hn = rowNormalize(mat);
+        let sum = 0;
+        let cnt = 0;
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            let dot = 0;
+            for (let k = 0; k < 4; k++) dot += Hn[i][k] * Hn[j][k];
+            sum += dot;
+            cnt += 1;
+          }
+        }
+        return cnt > 0 ? sum / cnt : 1;
+      }
+
+      for (let l = 0; l < 12; l++) {
+        // PH = P * H
+        const PH = Array.from({length: n}, (_, i) =>
+          Array.from({length: 4}, (__, k) => {
+            let s = 0;
+            for (let j = 0; j < n; j++) s += P[i][j] * H[j][k];
+            return s;
+          })
+        );
+        let nextH;
+        if (gnnState.residual) {
+          nextH = H.map((row, i) => row.map((val, k) => val + 0.35 * PH[i][k]));
+          if (gnnState.useRelu) {
+            nextH = nextH.map(row => row.map(v => Math.max(0, v)));
+          }
+          nextH = rowNormalize(nextH);
+        } else {
+          nextH = PH;
+          if (gnnState.useRelu) {
+            nextH = nextH.map(row => row.map(v => Math.max(0, v)));
+          }
+        }
+        H = nextH;
+        history.push(H);
+      }
+
+      const E0 = calcDirichlet(history[0]) || 1e-12;
+      const dirichletNorm = history.map(m => calcDirichlet(m) / E0);
+      const cosines = history.map(m => calcMeanCos(m));
+      return { t, deg, history, dirichletNorm, cosines };
+    }
+
+    function computeBfsDistances(t, start) {
+      const dist = Array(t.n).fill(Infinity);
+      const adj = Array.from({length: t.n}, () => []);
+      t.edges.forEach(([u, v]) => {
+        adj[u].push(v);
+        adj[v].push(u);
+      });
+      dist[start] = 0;
+      const q = [start];
+      while (q.length) {
+        const u = q.shift();
+        for (const v of adj[u]) {
+          if (dist[v] === Infinity) {
+            dist[v] = dist[u] + 1;
+            q.push(v);
+          }
+        }
+      }
+      return dist;
+    }
+
+    function embedColor(vec) {
+      // Map (h0, h1) smoothly to distinctive blue/teal/amber hues
+      const x = Math.tanh(vec[0] * 1.6);
+      const y = Math.tanh(vec[1] * 1.6);
+      const r = Math.round(125 + 95 * x);
+      const g = Math.round(135 + 75 * y);
+      const b = Math.round(165 - 75 * x);
+      return "rgb(" + r + "," + g + "," + b + ")";
+    }
+
+    function renderGnnSandbox() {
+      const { t, deg, history, dirichletNorm, cosines } = computeGnnTrajectory();
+      const L = gnnState.L;
+      const Hcur = history[L];
+      const eNorm = dirichletNorm[L];
+      const cosVal = cosines[L];
+
+      if (gnnState.selectedNode >= t.n) gnnState.selectedNode = 0;
+      const dists = computeBfsDistances(t, gnnState.selectedNode);
+      const reachedCount = dists.filter(d => d <= L).length;
+
+      document.getElementById("gnnLayerReadout").textContent = "L = " + L;
+      document.getElementById("gnnDirichletVal").textContent = eNorm.toFixed(4);
+      document.getElementById("gnnCosineVal").textContent = cosVal.toFixed(4);
+      document.getElementById("gnnReceptiveVal").textContent =
+        "节点 " + t.labels[gnnState.selectedNode] + " · " + reachedCount + " / " + t.n + " 原子";
+
+      const statusEl = document.getElementById("gnnStatusVal");
+      if (!gnnState.selfLoop && gnnState.topo === "bipartite" && L >= 2) {
+        statusEl.textContent = "二部图奇偶震荡 (λ_min = −1)";
+        statusEl.style.color = "var(--accent)";
+      } else if (L === 0) {
+        statusEl.textContent = "未聚合邻域信息 (孤立原子)";
+        statusEl.style.color = "var(--text-secondary)";
+      } else if (L <= 2) {
+        statusEl.textContent = "感受野较浅 (局部键级)";
+        statusEl.style.color = "var(--primary)";
+      } else if (L <= 5) {
+        statusEl.textContent = "黄金深度 L ∈ [3, 5]";
+        statusEl.style.color = "var(--teal)";
+      } else if (cosVal > 0.90 || eNorm < 0.01) {
+        statusEl.textContent = "严重过平滑 · 原子趋同";
+        statusEl.style.color = "var(--danger)";
+      } else {
+        statusEl.textContent = "残差护航 · 保留身份区分";
+        statusEl.style.color = "var(--teal)";
+      }
+
+      // Visual 1: Topology SVG
+      const gSvg = document.getElementById("gnnGraphSvg");
+      gSvg.replaceChildren();
+      gSvg.appendChild(svgEl("rect", { x: 0, y: 0, width: 420, height: 280, fill: "#F8FAFC", rx: 8 }));
+
+      t.edges.forEach(([u, v]) => {
+        let diffNorm = 0;
+        for (let k = 0; k < 4; k++) {
+          const d = Hcur[u][k] - Hcur[v][k];
+          diffNorm += d * d;
+        }
+        diffNorm = Math.sqrt(diffNorm);
+        const [x1, y1] = t.coords[u];
+        const [x2, y2] = t.coords[v];
+        const inReceptive = dists[u] <= L && dists[v] <= L && Math.abs(dists[u] - dists[v]) <= 1;
+        gSvg.appendChild(svgEl("line", {
+          x1, y1, x2, y2,
+          stroke: inReceptive ? "#1D4ED8" : "#CBD5E1",
+          "stroke-width": (1.4 + Math.min(5.5, diffNorm * 4.2)).toFixed(2),
+          "stroke-opacity": inReceptive ? "0.85" : "0.65"
+        }));
+      });
+
+      t.coords.forEach(([cx, cy], idx) => {
+        const isSel = idx === gnnState.selectedNode;
+        const inField = dists[idx] <= L;
+        if (inField) {
+          gSvg.appendChild(svgEl("circle", {
+            cx, cy, r: isSel ? 24 : 20,
+            fill: "none",
+            stroke: isSel ? "#B45309" : "#0F766E",
+            "stroke-width": isSel ? 2.5 : 1.75,
+            "stroke-dasharray": isSel ? "" : "3,2"
+          }));
+        }
+        const node = svgEl("circle", {
+          cx, cy, r: 15,
+          fill: embedColor(Hcur[idx]),
+          stroke: isSel ? "#B45309" : "#0F172A",
+          "stroke-width": isSel ? 2.5 : 1.25,
+          style: "cursor:pointer",
+          "data-node-idx": idx
+        });
+        node.addEventListener("click", () => {
+          gnnState.selectedNode = idx;
+          renderGnnSandbox();
+        });
+        gSvg.appendChild(node);
+
+        const txt = svgEl("text", {
+          x: cx, y: cy + 4,
+          "text-anchor": "middle",
+          "font-size": 10.5,
+          "font-weight": 700,
+          fill: "#FFFFFF",
+          style: "pointer-events:none"
+        }, t.labels[idx]);
+        gSvg.appendChild(txt);
+      });
+
+      // Visual 2: 2D Embedding Projection SVG
+      const eSvg = document.getElementById("gnnEmbedSvg");
+      eSvg.replaceChildren();
+      eSvg.appendChild(svgEl("rect", { x: 0, y: 0, width: 420, height: 280, fill: "#F8FAFC", rx: 8 }));
+      const cx0 = 210, cy0 = 140, scale = 98;
+      eSvg.appendChild(svgEl("line", { x1: 30, y1: cy0, x2: 390, y2: cy0, stroke: "#E2E8F0", "stroke-width": 1 }));
+      eSvg.appendChild(svgEl("line", { x1: cx0, y1: 24, x2: cx0, y2: 256, stroke: "#E2E8F0", "stroke-width": 1 }));
+      eSvg.appendChild(svgEl("circle", { cx: cx0, cy: cy0, r: scale, fill: "none", stroke: "#E2E8F0", "stroke-dasharray": "4,4" }));
+
+      // Theoretical stationary direction D^(1/2) 1 projected onto H0
+      const sqrtDeg = deg.map(d => Math.sqrt(Math.max(d, 1e-6)));
+      const normSD = Math.sqrt(sqrtDeg.reduce((a, b) => a + b * b, 0)) || 1;
+      const uStat = sqrtDeg.map(v => v / normSD);
+      let cStat0 = 0, cStat1 = 0;
+      for (let i = 0; i < t.n; i++) {
+        cStat0 += uStat[i] * history[0][i][0];
+        cStat1 += uStat[i] * history[0][i][1];
+      }
+      const statLen = Math.hypot(cStat0, cStat1) || 1e-6;
+      const sxDir = (cStat0 / statLen) * scale * 1.15;
+      const syDir = -(cStat1 / statLen) * scale * 1.15;
+      eSvg.appendChild(svgEl("line", {
+        x1: cx0 - sxDir * 0.4, y1: cy0 - syDir * 0.4,
+        x2: cx0 + sxDir, y2: cy0 + syDir,
+        stroke: "#0F766E", "stroke-width": 1.5, "stroke-dasharray": "5,4"
+      }));
+      eSvg.appendChild(svgEl("text", {
+        x: Math.max(48, Math.min(370, cx0 + sxDir * 0.85)),
+        y: Math.max(20, Math.min(268, cy0 + syDir * 0.85 - 6)),
+        "font-size": 10.5, "font-weight": 600, fill: "#0F766E"
+      }, "D̂^(1/2) 1 稳态方向"));
+
+      for (let i = 0; i < t.n; i++) {
+        if (L > 0) {
+          const pts = [];
+          for (let l = 0; l <= L; l++) {
+            const px = cx0 + history[l][i][0] * scale;
+            const py = cy0 - history[l][i][1] * scale;
+            pts.push(px.toFixed(1) + "," + py.toFixed(1));
+          }
+          eSvg.appendChild(svgEl("polyline", {
+            points: pts.join(" "),
+            fill: "none", stroke: "#94A3B8", "stroke-width": 1.25, "stroke-opacity": 0.7
+          }));
+        }
+        const px = cx0 + Hcur[i][0] * scale;
+        const py = cy0 - Hcur[i][1] * scale;
+        eSvg.appendChild(svgEl("circle", {
+          cx: px.toFixed(1), cy: py.toFixed(1),
+          r: i === gnnState.selectedNode ? 7.5 : 5.5,
+          fill: embedColor(Hcur[i]),
+          stroke: i === gnnState.selectedNode ? "#B45309" : "#0F172A",
+          "stroke-width": i === gnnState.selectedNode ? 2 : 1
+        }));
+        eSvg.appendChild(svgEl("text", {
+          x: (px + 8).toFixed(1), y: (py + 3).toFixed(1),
+          "font-size": 10, fill: "#334155"
+        }, t.labels[i]));
+      }
+      eSvg.appendChild(svgEl("text", { x: 210, y: 270, "text-anchor": "middle", "font-size": 10.5, fill: "#64748B" }, "嵌入第 1 维 h_0"));
+      eSvg.appendChild(svgEl("text", { x: 14, y: 140, "text-anchor": "middle", "font-size": 10.5, fill: "#64748B", transform: "rotate(-90 14 140)" }, "嵌入第 2 维 h_1"));
+
+      // Visual 3: Decay Curve SVG
+      const dSvg = document.getElementById("gnnDecaySvg");
+      dSvg.replaceChildren();
+      const w = 860, h = 250, pL = 56, pR = 54, pT = 22, pB = 38;
+      const sx = l => pL + (l / 12) * (w - pL - pR);
+      const sy = v => pT + (1 - Math.max(-0.15, Math.min(1.05, v)) / 1.2) * (h - pT - pB) - 10;
+      // Map [-0.2, 1.0] cleanly into [h - pB, pT]
+      const syVal = v => pT + ((1.05 - Math.max(-0.25, Math.min(1.05, v))) / 1.3) * (h - pT - pB);
+
+      // Sweet spot shade L in [3, 5]
+      dSvg.appendChild(svgEl("rect", {
+        x: sx(3), y: pT, width: sx(5) - sx(3), height: h - pT - pB,
+        fill: "#0F766E", "fill-opacity": 0.11
+      }));
+      dSvg.appendChild(svgEl("text", {
+        x: (sx(3) + sx(5)) / 2, y: pT + 14,
+        "text-anchor": "middle", "font-size": 10.5, "font-weight": 600, fill: "#0F766E"
+      }, "黄金深度"));
+
+      [0.0, 0.25, 0.5, 0.75, 1.0].forEach(tick => {
+        const y = syVal(tick);
+        dSvg.appendChild(svgEl("line", { x1: pL, y1: y, x2: w - pR, y2: y, stroke: "#F1F5F9", "stroke-width": 1 }));
+        dSvg.appendChild(svgEl("text", { x: pL - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: "#64748B" }, tick.toFixed(2)));
+      });
+      dSvg.appendChild(svgEl("line", { x1: pL, y1: h - pB, x2: w - pR, y2: h - pB, stroke: "#CBD5E1", "stroke-width": 1 }));
+      dSvg.appendChild(svgEl("line", { x1: pL, y1: pT, x2: pL, y2: h - pB, stroke: "#CBD5E1", "stroke-width": 1 }));
+
+      for (let l = 0; l <= 12; l++) {
+        dSvg.appendChild(svgEl("text", { x: sx(l), y: h - 14, "text-anchor": "middle", "font-size": 10.5, fill: "#475569" }, l));
+      }
+      dSvg.appendChild(svgEl("text", { x: w / 2, y: h - 2, "text-anchor": "middle", "font-size": 10.5, fill: "#64748B" }, "消息传递层数 L"));
+
+      const ePts = dirichletNorm.map((v, l) => sx(l).toFixed(1) + "," + syVal(v).toFixed(1)).join(" ");
+      const cPts = cosines.map((v, l) => sx(l).toFixed(1) + "," + syVal(v).toFixed(1)).join(" ");
+      dSvg.appendChild(svgEl("polyline", { points: ePts, fill: "none", stroke: "#1D4ED8", "stroke-width": 2.5 }));
+      dSvg.appendChild(svgEl("polyline", { points: cPts, fill: "none", stroke: "#B91C1C", "stroke-width": 2.5 }));
+
+      // Cursor at L
+      dSvg.appendChild(svgEl("line", { x1: sx(L), y1: pT, x2: sx(L), y2: h - pB, stroke: "#0F172A", "stroke-width": 1.5, "stroke-dasharray": "4,3" }));
+      dSvg.appendChild(svgEl("circle", { cx: sx(L), cy: syVal(eNorm), r: 5, fill: "#1D4ED8", stroke: "#FFFFFF", "stroke-width": 1.5 }));
+      dSvg.appendChild(svgEl("circle", { cx: sx(L), cy: syVal(cosVal), r: 5, fill: "#B91C1C", stroke: "#FFFFFF", "stroke-width": 1.5 }));
+    }
+
+    document.querySelectorAll("#topoTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        gnnState.topo = btn.dataset.topo;
+        gnnState.selectedNode = 0;
+        renderGnnSandbox();
+      });
+    });
+
+    document.getElementById("gnnLayerSlider").addEventListener("input", e => {
+      gnnState.L = parseInt(e.target.value, 10);
+      renderGnnSandbox();
+    });
+
+    document.getElementById("toggleSelfLoop").addEventListener("click", e => {
+      gnnState.selfLoop = !gnnState.selfLoop;
+      e.currentTarget.classList.toggle("active", gnnState.selfLoop);
+      e.currentTarget.textContent = "+I 自环 (Self-Loop: " + (gnnState.selfLoop ? "ON" : "OFF") + ")";
+      renderGnnSandbox();
+    });
+
+    document.getElementById("toggleResidual").addEventListener("click", e => {
+      gnnState.residual = !gnnState.residual;
+      e.currentTarget.classList.toggle("active", gnnState.residual);
+      e.currentTarget.textContent = "残差连接 α=0.35 (" + (gnnState.residual ? "ON" : "OFF") + ")";
+      renderGnnSandbox();
+    });
+
+    document.getElementById("toggleRelu").addEventListener("click", e => {
+      gnnState.useRelu = !gnnState.useRelu;
+      e.currentTarget.classList.toggle("active", gnnState.useRelu);
+      e.currentTarget.textContent = "激活函数 (" + (gnnState.useRelu ? "ReLU" : "Linear") + ")";
+      renderGnnSandbox();
+    });
+
+    renderGnnSandbox();
+
+    // 4. D4h vs Td Equivariance Geometry Viewer
+    function renderGeom(kind) {
+      const svg = document.getElementById("geomSvg");
+      svg.replaceChildren();
+      svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 400, height: 250, fill: "#F8FAFC", rx: 8 }));
+      const cx = 200, cy = 128;
+
+      if (kind === "d4h") {
+        // Square planar D4h perspective
+        const ligs = [
+          { x: cx - 95, y: cy + 28, lbl: "Cl1" },
+          { x: cx + 95, y: cy - 28, lbl: "Cl3" },
+          { x: cx - 55, y: cy - 52, lbl: "Cl2" },
+          { x: cx + 55, y: cy + 52, lbl: "Cl4" }
+        ];
+        svg.appendChild(svgEl("polygon", {
+          points: ligs[0].x + "," + ligs[0].y + " " + ligs[2].x + "," + ligs[2].y + " " + ligs[1].x + "," + ligs[1].y + " " + ligs[3].x + "," + ligs[3].y,
+          fill: "#EFF6FF", "fill-opacity": 0.7, stroke: "#BFDBFE", "stroke-width": 1.2, "stroke-dasharray": "4,3"
+        }));
+        ligs.forEach(p => {
+          svg.appendChild(svgEl("line", { x1: cx, y1: cy, x2: p.x, y2: p.y, stroke: "#475569", "stroke-width": 2.5 }));
+          svg.appendChild(svgEl("text", { x: (cx + p.x) / 2, y: (cy + p.y) / 2 - 5, "font-size": 10, fill: "#64748B" }, "2.00 Å"));
+          svg.appendChild(svgEl("circle", { cx: p.x, cy: p.y, r: 14, fill: "#0F766E", stroke: "#0F172A", "stroke-width": 1.2 }));
+          svg.appendChild(svgEl("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "#FFFFFF" }, p.lbl));
+        });
+        svg.appendChild(svgEl("circle", { cx, cy, r: 17, fill: "#1D4ED8", stroke: "#0F172A", "stroke-width": 1.5 }));
+        svg.appendChild(svgEl("text", { x: cx, y: cy + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#FFFFFF" }, "Pt"));
+        svg.appendChild(svgEl("text", { x: 20, y: 26, "font-size": 11.5, "font-weight": 600, fill: "#1E3A8A" }, "D4h 平面四方：θ = 90° / 180°"));
+        document.getElementById("geomCaption").textContent = "D₄h 平面四方配位：中心 M–X 键长全部精确等于 2.00 Å，配体间 X–M–X 键角为 90° 与 180°。";
+        document.getElementById("geomAngleSummary").textContent = "cos θ ∈ { 0.000, −1.000 }";
+      } else {
+        // Tetrahedral Td perspective
+        const ligs = [
+          { x: cx, y: cy - 92, lbl: "Cl1" },
+          { x: cx - 86, y: cy + 54, lbl: "Cl2" },
+          { x: cx + 92, y: cy + 46, lbl: "Cl3" },
+          { x: cx - 18, y: cy + 78, lbl: "Cl4" }
+        ];
+        svg.appendChild(svgEl("polygon", {
+          points: ligs.map(p => p.x + "," + p.y).join(" "),
+          fill: "#FFFBEB", "fill-opacity": 0.55, stroke: "#FDE68A", "stroke-width": 1.2, "stroke-dasharray": "4,3"
+        }));
+        ligs.forEach(p => {
+          svg.appendChild(svgEl("line", { x1: cx, y1: cy, x2: p.x, y2: p.y, stroke: "#475569", "stroke-width": 2.5 }));
+          svg.appendChild(svgEl("text", { x: (cx + p.x) / 2 + 6, y: (cy + p.y) / 2, "font-size": 10, fill: "#64748B" }, "2.00 Å"));
+          svg.appendChild(svgEl("circle", { cx: p.x, cy: p.y, r: 14, fill: "#0F766E", stroke: "#0F172A", "stroke-width": 1.2 }));
+          svg.appendChild(svgEl("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "#FFFFFF" }, p.lbl));
+        });
+        svg.appendChild(svgEl("circle", { cx, cy, r: 17, fill: "#B45309", stroke: "#0F172A", "stroke-width": 1.5 }));
+        svg.appendChild(svgEl("text", { x: cx, y: cy + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#FFFFFF" }, "Si"));
+        svg.appendChild(svgEl("text", { x: 20, y: 26, "font-size": 11.5, "font-weight": 600, fill: "#78350F" }, "Td 正四面体：θ = 109.47°"));
+        document.getElementById("geomCaption").textContent = "Td 正四面体配位：中心 M–X 键长同样精确等于 2.00 Å，但六对配体夹角全部为 109.47°（cos θ = −1/3）。";
+        document.getElementById("geomAngleSummary").textContent = "cos θ ≡ −0.3333 (−1/3)";
+      }
+    }
+
+    document.querySelectorAll("#geomTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderGeom(btn.dataset.geom);
+      });
+    });
+    renderGeom("d4h");
+
+    // 5. M4.3-F8: MLIP Cutoff Radius rc, Smooth Envelope & Velocity-Verlet NVE MD
+    const MORSE_D = 0.343;
+    const MORSE_A = 1.359;
+    const MORSE_R0 = 2.866;
+
+    const mlipState = {
+      rc: 4.5,
+      env: "hard",
+      taper: "local"
+    };
+
+    function vMorse(r) {
+      const e = Math.exp(-MORSE_A * (r - MORSE_R0));
+      return MORSE_D * (e * e - 2.0 * e);
+    }
+
+    function dvMorse(r) {
+      const e = Math.exp(-MORSE_A * (r - MORSE_R0));
+      return 2.0 * MORSE_D * MORSE_A * (-e * e + e);
+    }
+
+    function fCut(r, rc, mode, localTaper) {
+      const ron = localTaper ? Math.max(0.0, rc - 1.0) : 0.0;
+      if (r >= rc) return [0.0, 0.0];
+      if (mode === "hard") return [1.0, 0.0];
+      if (r <= ron) return [1.0, 0.0];
+      const w = rc - ron;
+      const u = (r - ron) / w;
+      if (mode === "cos") {
+        return [
+          0.5 * (1.0 + Math.cos(Math.PI * u)),
+          -0.5 * (Math.PI / w) * Math.sin(Math.PI * u)
+        ];
+      }
+      // quintic C^2
+      const f = 1.0 - 6.0 * Math.pow(u, 5) + 15.0 * Math.pow(u, 4) - 10.0 * Math.pow(u, 3);
+      const df = (-30.0 * Math.pow(u, 4) + 60.0 * Math.pow(u, 3) - 30.0 * Math.pow(u, 2)) / w;
+      return [f, df];
+    }
+
+    function evalMlip(r, rc, mode, localTaper) {
+      const v = vMorse(r);
+      const dv = dvMorse(r);
+      const [f, df] = fCut(r, rc, mode, localTaper);
+      const E = v * f;
+      const F = -(dv * f + v * df);
+      return { E, F };
+    }
+
+    function runVelocityVerlet(rc, mode, localTaper) {
+      // 400 Velocity-Verlet steps (sub-stepped 200 macro steps x 2 substeps at dt=0.0075 -> < 1e-4 eV smooth conservation)
+      const kCage = 0.25;
+      const rCage = 4.0;
+      function totalEF(r) {
+        const { E, F } = evalMlip(r, rc, mode, localTaper);
+        const eCage = 0.5 * kCage * (r - rCage) * (r - rCage);
+        const fCage = -kCage * (r - rCage);
+        return { E: E + eCage, F: F + fCage };
+      }
+
+      const m = 0.35;
+      const dt = 0.0075;
+      let r = 2.40;
+      let vel = 1.25;
+      let cur = totalEF(r);
+      const Etot0 = cur.E + 0.5 * m * vel * vel;
+      const trace = [{ step: 0, dE: 0, r }];
+      let maxDrift = 0;
+      let crossings = 0;
+      const crossingSteps = [];
+
+      const totalSteps = 800; // 400 * 2 substeps
+      for (let s = 1; s <= totalSteps; s++) {
+        const rNew = r + vel * dt + 0.5 * (cur.F / m) * dt * dt;
+        if ((r - rc) * (rNew - rc) <= 0) {
+          crossings += 1;
+          crossingSteps.push(s / 2);
+        }
+        const nxt = totalEF(rNew);
+        const vNew = vel + 0.5 * ((cur.F + nxt.F) / m) * dt;
+        r = rNew;
+        vel = vNew;
+        cur = nxt;
+        const Etot = cur.E + 0.5 * m * vel * vel;
+        const dE = Etot - Etot0;
+        if (Math.abs(dE) > maxDrift) maxDrift = Math.abs(dE);
+        if (s % 2 === 0) {
+          trace.push({ step: s / 2, dE, r });
+        }
+      }
+      return { trace, maxDrift, crossings, crossingSteps };
+    }
+
+    function renderMlipSandbox() {
+      const rc = mlipState.rc;
+      const env = mlipState.env;
+      const localTaper = mlipState.taper === "local";
+
+      document.getElementById("rcReadout").textContent = rc.toFixed(1) + " Å";
+      const jump = Math.abs(vMorse(rc));
+      document.getElementById("mdEnergyJump").textContent = jump.toFixed(4) + " eV";
+
+      const refMode = env === "all" ? "quintic" : env;
+      const equilE = evalMlip(MORSE_R0, rc, refMode, localTaper).E;
+      const equilEl = document.getElementById("mdEquilVal");
+      equilEl.textContent = equilE.toFixed(4) + " eV";
+      equilEl.style.color = Math.abs(equilE - (-MORSE_D)) < 1e-3 ? "var(--teal)" : "var(--accent)";
+
+      const mdHard = runVelocityVerlet(rc, "hard", localTaper);
+      const mdCos = runVelocityVerlet(rc, "cos", localTaper);
+      const mdQuintic = runVelocityVerlet(rc, "quintic", localTaper);
+
+      const activeMd = env === "hard" ? mdHard : env === "cos" ? mdCos : mdQuintic;
+      const driftEl = document.getElementById("mdDriftVal");
+      const statusEl = document.getElementById("mdStatusVal");
+      driftEl.dataset.driftHard = mdHard.maxDrift.toExponential(2);
+      driftEl.dataset.driftCos = mdCos.maxDrift.toExponential(2);
+      driftEl.dataset.driftQuintic = mdQuintic.maxDrift.toExponential(2);
+      driftEl.dataset.activeDrift = activeMd.maxDrift.toFixed(6);
+
+      if (env === "all") {
+        driftEl.textContent = "硬 " + mdHard.maxDrift.toFixed(4) + " | C² " + mdQuintic.maxDrift.toExponential(1) + " eV";
+        driftEl.style.color = "var(--teal)";
+        statusEl.textContent = mdQuintic.crossings + " 次跨越 · C² 光滑严格守恒";
+        statusEl.style.color = "var(--teal)";
+      } else if (env === "hard") {
+        driftEl.textContent = mdHard.maxDrift.toFixed(4) + " eV";
+        driftEl.style.color = "var(--danger)";
+        statusEl.textContent = mdHard.crossings + " 次跨越 · 跳变破坏守恒";
+        statusEl.style.color = "var(--danger)";
+      } else {
+        driftEl.textContent = activeMd.maxDrift.toExponential(2) + " eV";
+        driftEl.style.color = "var(--teal)";
+        statusEl.textContent = activeMd.crossings + " 次跨越 · 光滑能量守恒 (< 10⁻³)";
+        statusEl.style.color = "var(--teal)";
+      }
+
+      // Plot 1 & 2 setup
+      const rMin = 2.2, rMax = 6.0;
+      const Npts = 180;
+      const rs = Array.from({length: Npts + 1}, (_, i) => rMin + (i / Npts) * (rMax - rMin));
+
+      const w = 420, h = 260, pL = 48, pR = 18, pT = 18, pB = 34;
+      const sxR = r => pL + ((r - rMin) / (rMax - rMin)) * (w - pL - pR);
+
+      // 1. Potential Energy E(r)
+      const eSvg = document.getElementById("mlipEnergySvg");
+      eSvg.replaceChildren();
+      eSvg.appendChild(svgEl("rect", { x: 0, y: 0, width: w, height: h, fill: "#FFFFFF" }));
+      const eMin = -0.40, eMax = 0.20;
+      const syE = val => pT + ((eMax - Math.max(eMin, Math.min(eMax, val))) / (eMax - eMin)) * (h - pT - pB);
+
+      [-0.35, -0.20, -0.10, 0.00, 0.10].forEach(tk => {
+        const y = syE(tk);
+        eSvg.appendChild(svgEl("line", { x1: pL, y1: y, x2: w - pR, y2: y, stroke: tk === 0 ? "#94A3B8" : "#F1F5F9", "stroke-width": 1 }));
+        eSvg.appendChild(svgEl("text", { x: pL - 6, y: y + 3.5, "text-anchor": "end", "font-size": 10, fill: "#64748B" }, tk.toFixed(2)));
+      });
+      [2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5].forEach(tk => {
+        const x = sxR(tk);
+        eSvg.appendChild(svgEl("text", { x, y: h - 14, "text-anchor": "middle", "font-size": 10, fill: "#475569" }, tk.toFixed(1)));
+      });
+      eSvg.appendChild(svgEl("line", { x1: pL, y1: pT, x2: pL, y2: h - pB, stroke: "#CBD5E1" }));
+      eSvg.appendChild(svgEl("line", { x1: pL, y1: h - pB, x2: w - pR, y2: h - pB, stroke: "#CBD5E1" }));
+      eSvg.appendChild(svgEl("line", { x1: sxR(rc), y1: pT, x2: sxR(rc), y2: h - pB, stroke: "#475569", "stroke-dasharray": "4,3", "stroke-width": 1.25 }));
+      eSvg.appendChild(svgEl("text", { x: sxR(rc) + 4, y: pT + 12, "font-size": 10, "font-weight": 600, fill: "#475569" }, "r_c=" + rc.toFixed(1)));
+
+      // Un-truncated reference
+      const refPts = rs.map(r => sxR(r).toFixed(1) + "," + syE(vMorse(r)).toFixed(1)).join(" ");
+      eSvg.appendChild(svgEl("polyline", { points: refPts, fill: "none", stroke: "#94A3B8", "stroke-width": 1.5, "stroke-dasharray": "4,3" }));
+
+      const modesToShow = env === "all" ? ["hard", "cos", "quintic"] : [env];
+      const modeColor = { hard: "#B91C1C", cos: "#B45309", quintic: "#0F766E" };
+
+      modesToShow.forEach(m => {
+        if (m === "hard") {
+          const leftPts = rs.filter(r => r <= rc).map(r => sxR(r).toFixed(1) + "," + syE(vMorse(r)).toFixed(1));
+          leftPts.push(sxR(rc).toFixed(1) + "," + syE(vMorse(rc)).toFixed(1));
+          const rightPts = [sxR(rc).toFixed(1) + "," + syE(0).toFixed(1)].concat(
+            rs.filter(r => r > rc).map(r => sxR(r).toFixed(1) + "," + syE(0).toFixed(1))
+          );
+          eSvg.appendChild(svgEl("polyline", { points: leftPts.join(" "), fill: "none", stroke: modeColor.hard, "stroke-width": 2.4 }));
+          eSvg.appendChild(svgEl("polyline", { points: rightPts.join(" "), fill: "none", stroke: modeColor.hard, "stroke-width": 2.4 }));
+          eSvg.appendChild(svgEl("line", {
+            x1: sxR(rc), y1: syE(vMorse(rc)), x2: sxR(rc), y2: syE(0),
+            stroke: "#B91C1C", "stroke-width": 2, "stroke-dasharray": "3,2"
+          }));
+          eSvg.appendChild(svgEl("circle", { cx: sxR(rc), cy: syE(vMorse(rc)), r: 4, fill: "#B91C1C" }));
+        } else {
+          const pts = rs.map(r => sxR(r).toFixed(1) + "," + syE(evalMlip(r, rc, m, localTaper).E).toFixed(1)).join(" ");
+          eSvg.appendChild(svgEl("polyline", { points: pts, fill: "none", stroke: modeColor[m], "stroke-width": 2.4 }));
+        }
+      });
+      eSvg.appendChild(svgEl("circle", { cx: sxR(MORSE_R0), cy: syE(equilE), r: 4, fill: "#1D4ED8" }));
+      eSvg.appendChild(svgEl("text", { x: sxR(MORSE_R0) + 6, y: syE(equilE) + 12, "font-size": 10, fill: "#1D4ED8" }, "r_0"));
+
+      // 2. Force F(r) = -dE/dr
+      const fSvg = document.getElementById("mlipForceSvg");
+      fSvg.replaceChildren();
+      fSvg.appendChild(svgEl("rect", { x: 0, y: 0, width: w, height: h, fill: "#FFFFFF" }));
+      const fMin = -0.60, fMax = 0.60;
+      const syF = val => pT + ((fMax - Math.max(fMin, Math.min(fMax, val))) / (fMax - fMin)) * (h - pT - pB);
+
+      [-0.5, -0.25, 0.0, 0.25, 0.5].forEach(tk => {
+        const y = syF(tk);
+        fSvg.appendChild(svgEl("line", { x1: pL, y1: y, x2: w - pR, y2: y, stroke: tk === 0 ? "#94A3B8" : "#F1F5F9", "stroke-width": 1 }));
+        fSvg.appendChild(svgEl("text", { x: pL - 6, y: y + 3.5, "text-anchor": "end", "font-size": 10, fill: "#64748B" }, tk.toFixed(2)));
+      });
+      [2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5].forEach(tk => {
+        fSvg.appendChild(svgEl("text", { x: sxR(tk), y: h - 14, "text-anchor": "middle", "font-size": 10, fill: "#475569" }, tk.toFixed(1)));
+      });
+      fSvg.appendChild(svgEl("line", { x1: pL, y1: pT, x2: pL, y2: h - pB, stroke: "#CBD5E1" }));
+      fSvg.appendChild(svgEl("line", { x1: pL, y1: h - pB, x2: w - pR, y2: h - pB, stroke: "#CBD5E1" }));
+      fSvg.appendChild(svgEl("line", { x1: sxR(rc), y1: pT, x2: sxR(rc), y2: h - pB, stroke: "#475569", "stroke-dasharray": "4,3", "stroke-width": 1.25 }));
+
+      modesToShow.forEach(m => {
+        if (m === "hard") {
+          const leftF = rs.filter(r => r < rc).map(r => sxR(r).toFixed(1) + "," + syF(evalMlip(r, rc, "hard", localTaper).F).toFixed(1));
+          const rightF = rs.filter(r => r > rc).map(r => sxR(r).toFixed(1) + "," + syF(0).toFixed(1));
+          fSvg.appendChild(svgEl("polyline", { points: leftF.join(" "), fill: "none", stroke: modeColor.hard, "stroke-width": 2.4 }));
+          fSvg.appendChild(svgEl("polyline", { points: rightF.join(" "), fill: "none", stroke: modeColor.hard, "stroke-width": 2.4 }));
+          // Dirac delta spike at rc
+          fSvg.appendChild(svgEl("line", {
+            x1: sxR(rc), y1: syF(0), x2: sxR(rc), y2: pT + 4,
+            stroke: "#B91C1C", "stroke-width": 3, "data-dirac-spike": "true"
+          }));
+          fSvg.appendChild(svgEl("polygon", {
+            points: (sxR(rc) - 5) + "," + (pT + 14) + " " + (sxR(rc) + 5) + "," + (pT + 14) + " " + sxR(rc) + "," + (pT + 2),
+            fill: "#B91C1C"
+          }));
+          fSvg.appendChild(svgEl("text", { x: Math.min(w - 92, sxR(rc) + 6), y: pT + 16, "font-size": 10.5, "font-weight": 700, fill: "#B91C1C" }, "−δ(r−r_c) 脉冲"));
+        } else {
+          const pts = rs.map(r => sxR(r).toFixed(1) + "," + syF(evalMlip(r, rc, m, localTaper).F).toFixed(1)).join(" ");
+          fSvg.appendChild(svgEl("polyline", { points: pts, fill: "none", stroke: modeColor[m], "stroke-width": 2.4 }));
+        }
+      });
+
+      // 3. NVE MD Total Energy Drift Plot
+      const mSvg = document.getElementById("mlipMdSvg");
+      mSvg.replaceChildren();
+      const mw = 860, mh = 250, mpL = 64, mpR = 24, mpT = 20, mpB = 36;
+      mSvg.appendChild(svgEl("rect", { x: 0, y: 0, width: mw, height: mh, fill: "#FFFFFF" }));
+      const sxS = st => mpL + (st / 400) * (mw - mpL - mpR);
+
+      // Determine y-axis range cleanly
+      let maxAbsDE = 0.005;
+      if (env === "hard" || env === "all") {
+        maxAbsDE = Math.max(0.02, mdHard.maxDrift * 1.25);
+      } else {
+        maxAbsDE = Math.max(0.002, activeMd.maxDrift * 2.0);
+      }
+      const syDE = dE => mpT + ((maxAbsDE - dE) / (2 * maxAbsDE)) * (mh - mpT - mpB);
+
+      [-maxAbsDE, -maxAbsDE / 2, 0, maxAbsDE / 2, maxAbsDE].forEach(tk => {
+        const y = syDE(tk);
+        mSvg.appendChild(svgEl("line", { x1: mpL, y1: y, x2: mw - mpR, y2: y, stroke: tk === 0 ? "#94A3B8" : "#F1F5F9", "stroke-width": 1 }));
+        const lbl = Math.abs(tk) < 1e-4 && tk !== 0 ? tk.toExponential(1) : tk.toFixed(4);
+        mSvg.appendChild(svgEl("text", { x: mpL - 8, y: y + 3.5, "text-anchor": "end", "font-size": 10, fill: "#64748B" }, lbl));
+      });
+      [0, 100, 200, 300, 400].forEach(st => {
+        mSvg.appendChild(svgEl("text", { x: sxS(st), y: mh - 14, "text-anchor": "middle", "font-size": 10.5, fill: "#475569" }, "步 " + st));
+      });
+      mSvg.appendChild(svgEl("line", { x1: mpL, y1: mpT, x2: mpL, y2: mh - mpB, stroke: "#CBD5E1" }));
+      mSvg.appendChild(svgEl("line", { x1: mpL, y1: mh - mpB, x2: mw - mpR, y2: mh - mpB, stroke: "#CBD5E1" }));
+
+      // Mark crossing steps
+      activeMd.crossingSteps.forEach(cs => {
+        mSvg.appendChild(svgEl("line", { x1: sxS(cs), y1: mpT, x2: sxS(cs), y2: mh - mpB, stroke: "#CBD5E1", "stroke-dasharray": "3,3" }));
+        mSvg.appendChild(svgEl("text", { x: sxS(cs) + 4, y: mpT + 12, "font-size": 9.5, fill: "#64748B" }, "穿越 r_c"));
+      });
+
+      const mdToPlot = env === "all"
+        ? [{ m: "hard", res: mdHard }, { m: "cos", res: mdCos }, { m: "quintic", res: mdQuintic }]
+        : [{ m: env, res: activeMd }];
+
+      mdToPlot.forEach(({ m, res }) => {
+        const pts = res.trace.map(pt => sxS(pt.step).toFixed(1) + "," + syDE(pt.dE).toFixed(1)).join(" ");
+        mSvg.appendChild(svgEl("polyline", { points: pts, fill: "none", stroke: modeColor[m], "stroke-width": 2.4 }));
+      });
+    }
+
+    document.querySelectorAll("#envTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mlipState.env = btn.dataset.env;
+        renderMlipSandbox();
+      });
+    });
+
+    document.querySelectorAll("#taperTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mlipState.taper = btn.dataset.taper;
+        renderMlipSandbox();
+      });
+    });
+
+    document.getElementById("rcSlider").addEventListener("input", e => {
+      mlipState.rc = parseFloat(e.target.value);
+      renderMlipSandbox();
+    });
+
+    document.getElementById("runMdBtn").addEventListener("click", () => {
+      renderMlipSandbox();
+    });
+
+    renderMlipSandbox();
+
+    // 6. Search Filter & Back to Top
+    document.getElementById("searchInput").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("section[data-keywords]").forEach(sec => {
+        const hay = (sec.dataset.keywords + " " + sec.textContent).toLowerCase();
+        sec.classList.toggle("section-hidden", q !== "" && !hay.includes(q));
+      });
+    });
+
+    const backBtn = document.getElementById("backToTop");
+    window.addEventListener("scroll", () => {
+      backBtn.classList.toggle("visible", window.scrollY > 400);
+    });
+    backBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  })();
+  </script>
+</body>
+</html>

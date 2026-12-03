@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06a · Crystal Structures, Defects &amp; Databases — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Crystal Structures, Defects &amp; Databases" data-notes="欢迎来到第六讲第一节 06a。前五讲我们研究的是孤立的有机分子，从今天起正式进入向三维无限延伸的无机周期性晶体世界。本节将解决有限数字编码无限晶体、原始胞算力加速、超胞缺陷建模与晶体数据库检索四大问题。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 06A</div>
+        <h1 class="cover-title">Crystal Structures, Defects &amp; Databases</h1>
+        <p class="cover-sub">Periodic Lattices, Space-Group Symmetry, Supercell Vacancies &amp; Crystal Repositories</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 06a_crystal_structures_defects_and_databases.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 06a Roadmap: Finite Code for Infinite Crystals" data-notes="本节学习路线分为四部分：先用周期性边界条件与分数坐标表达晶体；再利用空间群和原始胞给 DFT 计算提速 64 倍；接着避开对称容差 symprec 陷阱并学会扩建超胞制造氧空位；最后掌握 CIF 规范读写、防泄漏去重和全球晶体数据库。">
+      <h2 class="slide-title">Lecture 06a Roadmap: Finite Code for Infinite Crystals</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">PBC &amp; Lattices</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>SMILES vs. 3D periodic lattice</li><li>r = L·f fractional basis</li><li>Minimum Image Convention</li><li>NaCl &amp; GaAs bond checks</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Space Groups &amp; Prim</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>230 space groups &amp; Wyckoff</li><li>TiO2 Anatase vs. Rutile</li><li>Primitive vs. conventional</li><li>O(N³) DFT 64x speedup</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">symprec &amp; Defects</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>BaTiO3 symprec=0.25 trap</li><li>2x2x2 supercell dilution</li><li>Symmetry drop 221 -&gt; 123</li><li>512x DFT cost wall</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">CIF, Matching &amp; DBs</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>CIF lossless round-trip</li><li>StructureMatcher deduplication</li><li>COD, MP, AFLOW &amp; GNoME</li><li>PBE bandgap caveat</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Encode infinite 3D crystals with symmetry-compressed unit cells, model dilute defects safely, and query open crystal databases.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Periodic Boundary Conditions &amp; Fractional Basis" data-notes="第一部分解决无机晶体建模的首要难题：一立方厘米晶体包含十的二十二次方个原子，计算机如何只用几行数字精确描述？答案就是晶格矩阵、分数坐标和周期性边界条件。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Periodic Boundary Conditions &amp; Fractional Basis</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Representing 10^22 atoms with one lattice matrix and fractional sites</p>
+        <p class="div-desc">Lattice matrix L · Fractional f in [0,1)^3 · r = Lf · Minimum Image Convention</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · PBC &amp; Lattices</div><div class="div-step" >02 · Space Groups &amp; Prim</div><div class="div-step" >03 · symprec &amp; Defects</div><div class="div-step" >04 · CIF, Matching &amp; DBs</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lattice Matrix L, Fractional Coords &amp; MIC Distance" data-notes="SMILES 只能画有限共价图，无法表达无限晶体。用分数坐标搭配晶格矩阵后，晶胞拉伸时原子相对位置依然不变；算键长时绝对不能直接坐标相减，必须调用 get_distance 执行最小镜像约定，否则会漏掉跨边界的最近邻。">
+      <h2 class="slide-title">Lattice Matrix L, Fractional Coords &amp; MIC Distance</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Why SMILES Fails: Lattice Matrix L &amp; Fractional Basis f</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Infinite periodic crystals require lattice vectors a, b, c and f in [0, 1)^3</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="74" width="290" height="122" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="175" y="98" text-anchor="middle" font-size="12" fill="#B84A39">SMILES / SDF (Molecules)</text>
+<text x="175" y="118" text-anchor="middle" font-size="11" fill="#666666">Finite covalent graph · discrete bonds</text>
+<line x1="48" y1="130" x2="302" y2="130" stroke="#CBD5E1" stroke-width="1"/>
+<text x="175" y="152" text-anchor="middle" font-size="12" fill="#1F4E79">Lattice + Basis (Crystals)</text>
+<text x="175" y="172" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">r = L·f = u·a + v·b + w·c</text>
+<text x="175" y="188" text-anchor="middle" font-size="10.5" fill="#666666">f in [0,1)^3 invariant under strain</text>
+<rect x="340" y="74" width="348" height="122" rx="8" fill="#D6E4F0" fill-opacity="0.22" stroke="#1F4E79" stroke-width="1.1"/>
+<polygon points="406,174 556,174 601,102 451,102" fill="#FFFFFF" fill-opacity="0.7" stroke="#5B84B1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="406" y1="174" x2="550" y2="174" stroke="#1F4E79" stroke-width="2.0" marker-end="url(#aNavy)"/>
+<text x="481" y="189" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">a</text>
+<line x1="406" y1="174" x2="449" y2="106" stroke="#1F4E79" stroke-width="2.0" marker-end="url(#aNavy)"/>
+<text x="418" y="132" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">b</text>
+<line x1="406" y1="174" x2="382" y2="142" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aCoral)"/>
+<text x="370" y="144" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">c</text>
+<circle cx="502" cy="138" r="6.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="406" y1="174" x2="496" y2="141" stroke="#B84A39" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#aCoral)"/>
+<text x="516" y="142" font-size="11.5" font-family="Consolas, monospace" fill="#262626">r = L·f</text>
+<text x="674" y="98" text-anchor="end" font-size="11" fill="#1F4E79">SrTiO3: a = 3.905 Å</text>
+<text x="674" y="116" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#666666">Ti f = [0.5, 0.5, 0.5]</text>
+<g filter="url(#sh)"><rect x="12" y="228" width="696" height="228" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="253" text-anchor="middle" font-size="14" fill="#B84A39">Minimum Image Convention (MIC): Cross-Boundary Neighbors</text>
+<text x="360.0" y="271" text-anchor="middle" font-size="11.5" fill="#666666">Never subtract raw Cartesian coordinates—use Structure.get_distance()</text>
+<line x1="28" y1="282" x2="692" y2="282" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="56" y="304" width="286" height="102" rx="6" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.4"/>
+<rect x="342" y="304" width="286" height="102" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 3"/>
+<text x="199.0" y="296" text-anchor="middle" font-size="11" fill="#1F4E79">Unit Cell [0, 1)</text>
+<text x="485.0" y="296" text-anchor="middle" font-size="11" fill="#666666">Periodic Image [1, 2)</text>
+<line x1="87.88" y1="370" x2="310.12" y2="370" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="199.0" y="389" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Naive |0.95 − 0.05| = 0.90 a (WRONG!)</text>
+<line x1="328.12" y1="356" x2="355.88" y2="356" stroke="#1F4E79" stroke-width="2.4"/>
+<text x="342" y="326" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">MIC = 0.10 a (TRUE!)</text>
+<circle cx="78.88" cy="356" r="8" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="78.88" y="342" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">u=0.05</text>
+<circle cx="319.12" cy="356" r="8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="305.12" y="342" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">u=0.95</text>
+<circle cx="364.88" cy="356" r="8" fill="#5B84B1" stroke="#1F4E79" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="376.88" y="342" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">u=1.05</text>
+<text x="360" y="438" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Verified MIC bonds: NaCl = 2.820 Å (a/2)  ·  GaAs = 2.448 Å (√3·a/4)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06a · Lattice Basis &amp; MIC Distance</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 03 / EX 1</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.core <span class="tok-kw">import</span> Structure, Lattice
+
+sto = Structure.from_spacegroup(<span class="tok-st">&quot;Pm-3m&quot;</span>,
+    Lattice.cubic(<span class="tok-num">3.905</span>), [<span class="tok-st">&quot;Sr&quot;</span>,<span class="tok-st">&quot;Ti&quot;</span>,<span class="tok-st">&quot;O&quot;</span>],
+    [[<span class="tok-num">0</span>,<span class="tok-num">0</span>,<span class="tok-num">0</span>], [.<span class="tok-num">5</span>,.<span class="tok-num">5</span>,.<span class="tok-num">5</span>], [.<span class="tok-num">5</span>,.<span class="tok-num">5</span>,<span class="tok-num">0</span>]])
+nacl = Structure.from_spacegroup(<span class="tok-st">&quot;Fm-3m&quot;</span>,
+    Lattice.cubic(<span class="tok-num">5.640</span>), [<span class="tok-st">&quot;Na&quot;</span>,<span class="tok-st">&quot;Cl&quot;</span>],
+    [[<span class="tok-num">0</span>,<span class="tok-num">0</span>,<span class="tok-num">0</span>], [.<span class="tok-num">5</span>,<span class="tok-num">0</span>,<span class="tok-num">0</span>]])
+gaas = Structure.from_spacegroup(<span class="tok-st">&quot;F-43m&quot;</span>,
+    Lattice.cubic(<span class="tok-num">5.653</span>), [<span class="tok-st">&quot;Ga&quot;</span>,<span class="tok-st">&quot;As&quot;</span>],
+    [[<span class="tok-num">0</span>,<span class="tok-num">0</span>,<span class="tok-num">0</span>], [.<span class="tok-num">25</span>,.<span class="tok-num">25</span>,.<span class="tok-num">25</span>]])
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Ti frac:&quot;</span>, sto[<span class="tok-num">1</span>].frac_coords)
+d1 = nacl.get_distance(<span class="tok-num">0</span>, <span class="tok-num">4</span>)
+d2 = gaas.get_distance(<span class="tok-num">0</span>, <span class="tok-num">4</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Na-Cl: {d1:.3f} A | Ga-As: {d2:.3f} A&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Ti frac: [0.5 0.5 0.5]
+Na-Cl: 2.820 A | Ga-As: 2.448 A</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LATTICE + MIC · </span>Pair lattice matrix L with fractional f in [0,1)^3, and always call get_distance() so periodic images are checked across cell boundaries.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Space Groups &amp; Primitive-Cell Speedup" data-notes="第二部分看晶体对称性如何帮我们省力又省钱：230 种空间群能把整胞原子压缩成两三个非等价 Wyckoff 位点，而把常规胞化简为原始胞更能给第一性原理计算提速 64 倍。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Space Groups &amp; Primitive-Cell Speedup</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Compressing full crystals via 230 space groups and accelerating DFT by 64x</p>
+        <p class="div-desc">Wyckoff sites · Structure.from_spacegroup · TiO2 polymorphs · O(N^3) scaling</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · PBC &amp; Lattices</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Space Groups &amp; Prim</div><div class="div-step" >03 · symprec &amp; Defects</div><div class="div-step" >04 · CIF, Matching &amp; DBs</div></div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Building Polymorphs &amp; Prototypes from 230 Space Groups" data-notes="锐钛矿和金红石的化学式都是二氧化钛，但空间群和晶格常数不同，光催化活性也截然不同。借助空间群对称操作，我们只需填入两三个非等价 Wyckoff 坐标，就能一键自动铺满整个晶胞并精确区分同分多晶型。">
+      <h2 class="slide-title">Building Polymorphs &amp; Prototypes from 230 Space Groups</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">NaCl (Fm-3m)</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Cubic · a = 5.640 Å</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="108" y="72" width="148" height="20" rx="10" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1"/>
+<text x="182" y="86" text-anchor="middle" font-size="10" fill="#1F4E79">ROCKSALT · #225</text>
+<text x="36" y="118" font-size="12" fill="#262626">· 2 Wyckoff sites -> 8 atoms</text>
+<text x="36" y="143" font-size="12" fill="#262626">· Na (0,0,0) · Cl (0.5,0,0)</text>
+<text x="36" y="168" font-size="12" fill="#262626">· Octahedral CN = 6</text>
+<text x="36" y="193" font-size="12" fill="#262626">· Prim reduces 8 -> 2 atoms</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">SrTiO3 (Pm-3m)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Cubic · a = 3.905 Å</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="464" y="72" width="148" height="20" rx="10" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1"/>
+<text x="538" y="86" text-anchor="middle" font-size="10" fill="#1F4E79">PEROVSKITE · #221</text>
+<text x="392" y="118" font-size="12" fill="#262626">· 3 Wyckoff sites -> 5 atoms</text>
+<text x="392" y="143" font-size="12" fill="#262626">· Sr (0,0,0) · Ti (0.5,0.5,0.5)</text>
+<text x="392" y="168" font-size="12" fill="#262626">· O face-center (0.5,0.5,0)</text>
+<text x="392" y="193" font-size="12" fill="#262626">· Already primitive (5 sites)</text>
+<g filter="url(#sh)"><rect x="12" y="236" width="340" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="261" text-anchor="middle" font-size="14" fill="#B84A39">TiO2 Anatase (I4_1/amd)</text>
+<text x="182.0" y="279" text-anchor="middle" font-size="11.5" fill="#666666">Tetragonal · a=3.785, c=9.514</text>
+<line x1="28" y1="290" x2="336" y2="290" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="108" y="300" width="148" height="20" rx="10" fill="#FFFFFF" stroke="#B84A39" stroke-width="1"/>
+<text x="182" y="314" text-anchor="middle" font-size="10" fill="#B84A39">POLYMORPH A · #141</text>
+<text x="36" y="346" font-size="12" fill="#262626">· 2 Wyckoff sites -> 12 atoms</text>
+<text x="36" y="371" font-size="12" fill="#262626">· Body-centered I-lattice</text>
+<text x="36" y="396" font-size="12" fill="#262626">· Edge-sharing TiO6 octahedra</text>
+<text x="36" y="421" font-size="12" fill="#262626">· Higher photocatalytic activity</text>
+<g filter="url(#sh)"><rect x="368" y="236" width="340" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="261" text-anchor="middle" font-size="14" fill="#B84A39">TiO2 Rutile (P4_2/mnm)</text>
+<text x="538.0" y="279" text-anchor="middle" font-size="11.5" fill="#666666">Tetragonal · a=4.594, c=2.959</text>
+<line x1="384" y1="290" x2="692" y2="290" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="464" y="300" width="148" height="20" rx="10" fill="#FFFFFF" stroke="#B84A39" stroke-width="1"/>
+<text x="538" y="314" text-anchor="middle" font-size="10" fill="#B84A39">POLYMORPH B · #136</text>
+<text x="392" y="346" font-size="12" fill="#262626">· 2 Wyckoff sites -> 6 atoms</text>
+<text x="392" y="371" font-size="12" fill="#262626">· Primitive P-lattice</text>
+<text x="392" y="396" font-size="12" fill="#262626">· Corner + edge TiO6 chains</text>
+<text x="392" y="421" font-size="12" fill="#262626">· Ground-state TiO2 phase</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06a · Prototypes &amp; TiO2 Polymorphs</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 03</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>anatase = Structure.from_spacegroup(
+    <span class="tok-st">&quot;I4_1/amd&quot;</span>, Lattice.tetragonal(<span class="tok-num">3.785</span>, <span class="tok-num">9.514</span>),
+    [<span class="tok-st">&quot;Ti&quot;</span>, <span class="tok-st">&quot;O&quot;</span>], [[<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>], [<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0.208</span>]])
+
+rutile = Structure.from_spacegroup(
+    <span class="tok-st">&quot;P4_2/mnm&quot;</span>, Lattice.tetragonal(<span class="tok-num">4.594</span>, <span class="tok-num">2.959</span>),
+    [<span class="tok-st">&quot;Ti&quot;</span>, <span class="tok-st">&quot;O&quot;</span>], [[<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>], [<span class="tok-num">0.305</span>, <span class="tok-num">0.305</span>, <span class="tok-num">0</span>]])
+
+phases = [(<span class="tok-st">&quot;NaCl&quot;</span>, nacl), (<span class="tok-st">&quot;SrTiO3&quot;</span>, sto),
+          (<span class="tok-st">&quot;Anatase&quot;</span>, anatase), (<span class="tok-st">&quot;Rutile&quot;</span>, rutile)]
+<span class="tok-kw">for</span> nm, s <span class="tok-kw">in</span> phases:
+    sym, num = s.get_space_group_info()
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{nm:7s}: {sym:8s} (#{num}), {len(s):2d} sites&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>NaCl   : Fm-3m    (#225),  8 sites
+SrTiO3 : Pm-3m    (#221),  5 sites
+Anatase: I4_1/amd (#141), 12 sites
+Rutile : P4_2/mnm (#136),  6 sites</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SYMMETRY COMPRESSION · </span>One call to Structure.from_spacegroup() expands 2–3 Wyckoff sites into the full periodic crystal, cleanly separating polymorphs.</div>
+      </div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Primitive vs. Conventional Cell: O(N^3) DFT Speedup" data-notes="标准 Kohn–Sham DFT 求解波函数特征值的计算复杂度近似按原子数的三次方增长。常规胞 8 原子的 NaCl 和 GaAs 在物理上完全等价于 2 原子的原始胞，算前调用一次原始胞化简，算力直接省下 64 倍！">
+      <h2 class="slide-title">Primitive vs. Conventional Cell: O(N^3) DFT Speedup</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="186" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Same Infinite Crystal, Fewer Atoms: Conventional → Primitive</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">SpacegroupAnalyzer(s, symprec=1e-2).get_primitive_standard_structure()</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="76" width="268" height="100" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="168" y="100" text-anchor="middle" font-size="12.5" fill="#B84A39">Conventional Cell (Fm-3m)</text>
+<text x="168" y="124" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#262626">8 atoms (4 Na + 4 Cl)</text>
+<text x="168" y="148" text-anchor="middle" font-size="11.5" fill="#666666">100% DFT compute cost (8³ = 512)</text>
+<line x1="308" y1="126" x2="404" y2="126" stroke="#1F4E79" stroke-width="2.0" marker-end="url(#aNavy)"/>
+<text x="356" y="114" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">64× speedup</text>
+<text x="356" y="146" text-anchor="middle" font-size="10.5" fill="#666666">O(N³) scaling</text>
+<rect x="412" y="76" width="274" height="100" rx="8" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="549" y="100" text-anchor="middle" font-size="12.5" fill="#1F4E79">Primitive Cell (60° Rhombohedral)</text>
+<text x="549" y="124" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#262626">2 atoms (1 Na + 1 Cl)</text>
+<text x="549" y="148" text-anchor="middle" font-size="11.5" fill="#1F4E79">1.56% DFT cost (2³ = 8 · identical physics!)</text>
+<g filter="url(#sh)"><rect x="12" y="208" width="696" height="248" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="233" text-anchor="middle" font-size="14" fill="#B84A39">Theoretical Kohn-Sham DFT Speedup: (N_conv / N_prim)³</text>
+<text x="360.0" y="251" text-anchor="middle" font-size="11.5" fill="#666666">Centered lattices (F, I) yield massive primitive savings; primitive P lattices stay 1.0x</text>
+<line x1="28" y1="262" x2="692" y2="262" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="176" y="294" text-anchor="end" font-size="11.5" fill="#262626">NaCl (F #225)</text>
+<text x="238" y="294" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">8 → 2</text>
+<rect x="252" y="280" width="340.0" height="18" rx="4" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="600.0" y="294" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">64.0x</text>
+<text x="176" y="327" text-anchor="end" font-size="11.5" fill="#262626">GaAs (F #216)</text>
+<text x="238" y="327" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">8 → 2</text>
+<rect x="252" y="313" width="340.0" height="18" rx="4" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="600.0" y="327" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">64.0x</text>
+<text x="176" y="360" text-anchor="end" font-size="11.5" fill="#262626">TiO2 Anatase (#141)</text>
+<text x="238" y="360" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">12 → 6</text>
+<rect x="252" y="346" width="42.5" height="18" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="302.5" y="360" font-size="12" font-family="Consolas, monospace" fill="#B84A39">8.0x</text>
+<text x="176" y="393" text-anchor="end" font-size="11.5" fill="#262626">TiO2 Rutile (#136)</text>
+<text x="238" y="393" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">6 → 6</text>
+<rect x="252" y="379" width="8.0" height="18" rx="4" fill="#666666" fill-opacity="0.82"/>
+<text x="268.0" y="393" font-size="12" font-family="Consolas, monospace" fill="#666666">1.0x</text>
+<text x="176" y="426" text-anchor="end" font-size="11.5" fill="#262626">SrTiO3 (P #221)</text>
+<text x="238" y="426" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">5 → 5</text>
+<rect x="252" y="412" width="8.0" height="18" rx="4" fill="#666666" fill-opacity="0.82"/>
+<text x="268.0" y="426" font-size="12" font-family="Consolas, monospace" fill="#666666">1.0x</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06a · Primitive Reduction &amp; Speedup</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 03</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.symmetry.analyzer <span class="tok-kw">import</span> (
+    SpacegroupAnalyzer <span class="tok-kw">as</span> SGA,
+)
+
+structs = [(<span class="tok-st">&quot;NaCl&quot;</span>, nacl), (<span class="tok-st">&quot;SrTiO3&quot;</span>, sto),
+           (<span class="tok-st">&quot;Anatase&quot;</span>, anatase), (<span class="tok-st">&quot;Rutile&quot;</span>, rutile)]
+<span class="tok-kw">for</span> nm, s <span class="tok-kw">in</span> structs:
+    sga = SGA(s, symprec=<span class="tok-num">1e-2</span>)
+    p = sga.get_primitive_standard_structure()
+    sp = (<span class="tok-bi">len</span>(s) / <span class="tok-bi">len</span>(p)) ** <span class="tok-num">3</span>
+    r = <span class="tok-st">f&quot;{len(s):2d} -&gt; {len(p):2d}&quot;</span>
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{nm:7s}: {r} ({sp:.1f}x)&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>NaCl   :  8 -&gt;  2 (64.0x)
+SrTiO3 :  5 -&gt;  5 ( 1.0x)
+Anatase: 12 -&gt;  6 ( 8.0x)
+Rutile :  6 -&gt;  6 ( 1.0x)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ALWAYS REDUCE BEFORE DFT · </span>Primitive and conventional cells describe the same crystal, yet Kohn-Sham DFT scales as O(N^3)—reducing NaCl from 8 to 2 atoms cuts compute 64x.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Tolerance Traps, Supercells &amp; Point Defects" data-notes="第三部分聚焦材料模拟中最常踩的两个实战深坑：铁电微小畸变下的对称性容差 symprec 陷阱，以及为什么建造氧空位点缺陷必须先扩建超胞。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Tolerance Traps, Supercells &amp; Point Defects</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Why symprec breaks ferroelectric detection and why defects need 2x2x2 supercells</p>
+        <p class="div-desc">BaTiO3 symprec=0.25 trap · 2x2x2 supercell · V_O•• &amp; La doping · O(N^3) cost wall</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · PBC &amp; Lattices</div><div class="div-step" >02 · Space Groups &amp; Prim</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · symprec &amp; Defects</div><div class="div-step" >04 · CIF, Matching &amp; DBs</div></div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="The symprec Trap: Detecting Ferroelectric BaTiO3 Distortion" data-notes="铁电钛酸钡的极化全靠中心 Ti 原子沿 c 轴偏移那短短 0.06 埃。如果把对称性识别容差 symprec 调得太松（比如 0.25 埃），程序就会把极性四方相误判成没有铁电性的高对称立方相，物理性质直接判错。">
+      <h2 class="slide-title">The symprec Trap: Detecting Ferroelectric BaTiO3 Distortion</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="316" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="170.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Ferroelectric BaTiO3 Distortion</text>
+<text x="170.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Tiny 0.06 Å Ti shift creates spontaneous P</text>
+<line x1="28" y1="62" x2="312" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="76" y="114" width="188" height="224" rx="4" fill="#D6E4F0" fill-opacity="0.22" stroke="#1F4E79" stroke-width="1.4"/>
+<circle cx="76" cy="114" r="10" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="76" cy="338" r="10" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="264" cy="114" r="10" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="264" cy="338" r="10" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="62" y="118" text-anchor="end" font-size="11" fill="#1F4E79">Ba</text>
+<line x1="154.0" y1="226.0" x2="186.0" y2="226.0" stroke="#666666" stroke-width="1" stroke-dasharray="3 2"/>
+<circle cx="170.0" cy="226.0" r="5" fill="none" stroke="#666666" stroke-width="1.2" stroke-dasharray="2 2"/>
+<circle cx="170.0" cy="200.0" r="12" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="170.0" y="204.0" text-anchor="middle" font-size="10.5" fill="#FFFFFF">Ti</text>
+<line x1="206.0" y1="242.0" x2="206.0" y2="186.0" stroke="#B84A39" stroke-width="2.2" marker-end="url(#aCoral)"/>
+<text x="216.0" y="198.0" font-size="12" fill="#B84A39">Polar P</text>
+<text x="170.0" y="366" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Δz = +0.015 c ≈ 0.06 Å</text>
+<text x="170.0" y="386" text-anchor="middle" font-size="11" fill="#666666">a = 3.992 Å · c = 4.036 Å (c/a = 1.011)</text>
+<text x="170.0" y="410" text-anchor="middle" font-size="11.5" fill="#1F4E79">True symmetry: P4mm (#99, polar)</text>
+<g filter="url(#sh)"><rect x="344" y="8" width="364" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="526.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">symprec Sensitivity Ruler</text>
+<text x="526.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Loose tolerance erases real polar symmetry!</text>
+<line x1="360" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="366" y="86" width="320" height="58" rx="8" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="384" y="111" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">symprec = 1e-3 Å</text>
+<text x="668" y="111" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">P4mm (#99)</text>
+<text x="384" y="131" font-size="11.5" fill="#666666">Tetragonal · Polar ✓</text>
+<rect x="366" y="162" width="320" height="58" rx="8" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="384" y="187" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">symprec = 1e-2 Å</text>
+<text x="668" y="187" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">P4mm (#99)</text>
+<text x="384" y="207" font-size="11.5" fill="#666666">Standard DFT tol ✓</text>
+<rect x="366" y="238" width="320" height="58" rx="8" fill="#FFFFFF" fill-opacity="0.48" stroke="#5B84B1" stroke-width="1.3"/>
+<text x="384" y="263" font-size="12.5" font-family="Consolas, monospace" fill="#5B84B1">symprec = 0.10 Å</text>
+<text x="668" y="263" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">P4mm (#99)</text>
+<text x="384" y="283" font-size="11.5" fill="#666666">Still resolves 0.06 Å</text>
+<rect x="366" y="314" width="320" height="58" rx="8" fill="#F8F1F0" fill-opacity="0.48" stroke="#B84A39" stroke-width="1.3"/>
+<text x="384" y="339" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">symprec = 0.25 Å</text>
+<text x="668" y="339" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">Pm-3m (#221)</text>
+<text x="384" y="359" font-size="11.5" fill="#B84A39">FALSE Cubic! (Trap ✗)</text>
+<rect x="366" y="394" width="320" height="44" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="526" y="413" text-anchor="middle" font-size="11.5" fill="#262626">Rule of thumb: use symprec = 1e-2 Å</text>
+<text x="526" y="430" text-anchor="middle" font-size="10" fill="#666666">Too tight fails on DFT noise; too loose hides polar P</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06a · symprec Sensitivity in BaTiO3</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 04A</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>lat = Lattice.tetragonal(<span class="tok-num">3.992</span>, <span class="tok-num">4.036</span>)
+pos = [[<span class="tok-num">0</span>,<span class="tok-num">0</span>,<span class="tok-num">0</span>],[.<span class="tok-num">5</span>,.<span class="tok-num">5</span>,.<span class="tok-num">515</span>],[.<span class="tok-num">5</span>,.<span class="tok-num">5</span>,.<span class="tok-num">02</span>],[.<span class="tok-num">5</span>,<span class="tok-num">0</span>,.<span class="tok-num">51</span>]]
+bto = Structure.from_spacegroup(
+    <span class="tok-st">&quot;P4mm&quot;</span>, lat, [<span class="tok-st">&quot;Ba&quot;</span>, <span class="tok-st">&quot;Ti&quot;</span>, <span class="tok-st">&quot;O&quot;</span>, <span class="tok-st">&quot;O&quot;</span>], pos)
+
+<span class="tok-kw">for</span> tol <span class="tok-kw">in</span> [<span class="tok-num">1e-3</span>, <span class="tok-num">1e-2</span>, <span class="tok-num">0.1</span>, <span class="tok-num">0.25</span>]:
+    sga = SGA(bto, symprec=tol)
+    sym = sga.get_space_group_symbol()
+    num = sga.get_space_group_number()
+    cs = sga.get_crystal_system()
+    s_id = <span class="tok-st">f&quot;#{num:3d}, {cs}&quot;</span>
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;tol={tol:&lt;5} -&gt; {sym:6s} ({s_id})&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>tol=0.001 -&gt; P4mm   (# 99, tetragonal)
+tol=0.01  -&gt; P4mm   (# 99, tetragonal)
+tol=0.1   -&gt; P4mm   (# 99, tetragonal)
+tol=0.25  -&gt; Pm-3m  (#221, cubic)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">TOLERANCE DISCIPLINE · </span>Too loose a symprec erases real distortions (~0.06 Å ferroelectricity); too tight fails on DFT noise—standardize around symprec = 1e-2 Å.</div>
+      </div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="2x2x2 Supercell Vacancies &amp; Symmetry Breaking" data-notes="在五原子原胞里删掉一个氧等于丢失三分之一氧，且相邻周期镜像的空位会隔墙打架。必须先扩建 2×2×2 超胞将浓度稀释到 4.2%，此时 V_O 近邻钛原子局部配位数由 CN = 6 降至 CN = 5、空间群降维为 123 号，且 DFT 算力暴增 512 倍，这正是第十章引入机器学习势函数的直接动因。">
+      <h2 class="slide-title">2x2x2 Supercell Vacancies &amp; Symmetry Breaking</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Why Point Defects Need Supercells: Diluting Periodic Images</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Removing 1 O atom from SrTiO3: 1x1x1 (33% fake) vs. 2x2x2 supercell (4.2% dilute)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="76" width="308" height="178" rx="8" fill="#F8F1F0" fill-opacity="0.48" stroke="#B84A39" stroke-width="1.3"/>
+<text x="186" y="100" text-anchor="middle" font-size="12.5" fill="#B84A39">1×1×1 Primitive Cell (✗ Fake Defect)</text>
+<rect x="148" y="114" width="76" height="76" rx="4" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.4"/>
+<circle cx="186" cy="152" r="9" fill="none" stroke="#B84A39" stroke-width="1.8" stroke-dasharray="3 2"/>
+<text x="186" y="156" text-anchor="middle" font-size="9.5" fill="#B84A39">V_O</text>
+<text x="186" y="214" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">5 → 4 atoms (1/3 = 33.3% O lost!)</text>
+<text x="186" y="236" text-anchor="middle" font-size="11" fill="#B84A39">Vacancy touches its own image every 3.9 Å</text>
+<rect x="364" y="76" width="322" height="178" rx="8" fill="#D6E4F0" fill-opacity="0.38" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="525" y="100" text-anchor="middle" font-size="12.5" fill="#1F4E79">2×2×2 Supercell (✓ Dilute V_O••)</text>
+<rect x="477" y="112" width="46" height="46" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.1"/>
+<rect x="523" y="112" width="46" height="46" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.1"/>
+<rect x="477" y="158" width="46" height="46" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.1"/>
+<rect x="523" y="158" width="46" height="46" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.1"/>
+<circle cx="500" cy="135" r="8" fill="none" stroke="#B84A39" stroke-width="1.8" stroke-dasharray="3 2"/>
+<text x="500" y="139" text-anchor="middle" font-size="9" fill="#B84A39">V_O</text>
+<text x="525" y="222" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">40 → 39 atoms (1/24 = 4.2% V_O)</text>
+<text x="525" y="242" text-anchor="middle" font-size="11" fill="#1F4E79">Symmetry drops: Pm-3m (#221) → P4/mmm (#123)</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#1F4E79">The Supercell Cost Wall &amp; Site-Symmetry Contrast</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="346" width="318" height="92" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="193" y="370" text-anchor="middle" font-size="12.5" fill="#B84A39">2×2×2 Supercell = 512× DFT Cost</text>
+<text x="193" y="394" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">8× atoms  ⇒  8³ = 512× compute</text>
+<text x="193" y="418" text-anchor="middle" font-size="11" fill="#666666">Direct motivation for Ch10 MLIPs (O(N))</text>
+<rect x="368" y="346" width="318" height="92" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="527" y="370" text-anchor="middle" font-size="12.5" fill="#1F4E79">Contrast: La_Sr Doping (12.5%)</text>
+<text x="527" y="394" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Replace corner Sr (0,0,0) → 40 atoms</text>
+<text x="527" y="418" text-anchor="middle" font-size="11" fill="#1F4E79">Cubic corner site preserves Pm-3m (#221)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06a · Supercell Vacancy &amp; Symmetry Drop</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 04B</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>sto_sup = sto.copy()
+sto_sup.make_supercell([<span class="tok-num">2</span>, <span class="tok-num">2</span>, <span class="tok-num">2</span>])
+sg0 = SGA(sto_sup, <span class="tok-num">1e-2</span>).get_space_group_number()
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Full: {len(sto_sup)} atoms, SG #{sg0}&quot;</span>)
+
+o_idx = next(i <span class="tok-kw">for</span> i, s <span class="tok-kw">in</span> <span class="tok-bi">enumerate</span>(sto_sup)
+             <span class="tok-kw">if</span> s.species_string == <span class="tok-st">&quot;O&quot;</span>)
+sto_vac = sto_sup.copy()
+sto_vac.remove_sites([o_idx])
+sg1 = SGA(sto_vac, <span class="tok-num">1e-2</span>).get_space_group_number()
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;V_O : {len(sto_vac)} atoms, SG #{sg1}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Full: 40 atoms, SG #221  # Pm-3m (0.0% vac)
+V_O : 39 atoms, SG #123  # P4/mmm (4.2% vac)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DILUTE DEFECTS NEED SUPERCELLS · </span>Never remove an atom from a 5-atom cell—build a 2x2x2 supercell first (~4% V_O), accepting symmetry breaking and the 512x DFT cost.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · CIF Standardization, Crystal DBs &amp; Deduplication" data-notes="第四部分打通晶体数据工程闭环：怎么用国际标准 CIF 格式无损交换结构？怎么防止等价晶胞混入导致训练集泄漏？主流实验库与计算库又有哪些坑？">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">CIF Standardization, Crystal DBs &amp; Deduplication</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Lossless CIF round-trips, StructureMatcher, and the COD / MP / GNoME ecosystem</p>
+        <p class="div-desc">CIF format · StructureMatcher · COD (&gt;500k) · MP (&gt;150k) · AFLOW · GNoME (380k stable)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · PBC &amp; Lattices</div><div class="div-step" >02 · Space Groups &amp; Prim</div><div class="div-step" >03 · symprec &amp; Defects</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · CIF, Matching &amp; DBs</div></div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="CIF Round-Trip &amp; StructureMatcher Deduplication" data-notes="同一块晶体换个原点或扩成 2×1×1 超胞，坐标数字全变了但物理上仍是同一结构。训练集和测试集如果混入等价晶胞就会产生严重的数据泄漏，建模切分前必须调用 StructureMatcher 做严格结构去重，并配合 06a 第四节演示的 GroupKFold 按化学式分组交叉验证以防止多晶型与应变构型泄漏。">
+      <h2 class="slide-title">CIF Round-Trip &amp; StructureMatcher Deduplication</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="198" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">CIF Standardization: Lossless Crystal Exchange Format</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Crystallographic Information File (CIF) stores cell parameters, symmetry &amp; fractional sites</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="82" width="166" height="96" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="115" y="110" text-anchor="middle" font-size="12.5" fill="#1F4E79">pymatgen Structure</text>
+<text x="115" y="132" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">SrTiO3 (Pm-3m)</text>
+<text x="115" y="154" text-anchor="middle" font-size="11" fill="#666666">In-memory object</text>
+<line x1="202" y1="130" x2="262" y2="130" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<text x="232" y="118" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">.to("cif")</text>
+<rect x="268" y="76" width="184" height="108" rx="8" fill="#D6E4F0" fill-opacity="0.3" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="360" y="98" text-anchor="middle" font-size="11.5" fill="#262626">Standard CIF Text</text>
+<text x="282" y="120" font-size="10.5" font-family="Consolas, monospace" fill="#666666">_cell_length_a 3.905</text>
+<text x="282" y="138" font-size="10.5" font-family="Consolas, monospace" fill="#666666">_space_group_IT 221</text>
+<text x="282" y="156" font-size="10.5" font-family="Consolas, monospace" fill="#666666">_atom_site_fract_x</text>
+<text x="282" y="172" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">_formula Sr1 Ti1 O3</text>
+<line x1="456" y1="130" x2="516" y2="130" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<text x="486" y="118" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">from_str</text>
+<rect x="522" y="82" width="166" height="96" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="605" y="110" text-anchor="middle" font-size="12.5" fill="#1F4E79">Reloaded Structure</text>
+<text x="605" y="132" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Lossless Round-Trip</text>
+<text x="605" y="154" text-anchor="middle" font-size="11" fill="#1F4E79">fit() == True ✓</text>
+<g filter="url(#sh)"><rect x="12" y="222" width="696" height="234" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="247" text-anchor="middle" font-size="14" fill="#B84A39">StructureMatcher().fit(): Preventing Train/Test Leakage</text>
+<text x="360.0" y="265" text-anchor="middle" font-size="11.5" fill="#666666">Shifted origins, rotated axes, and supercells look different as numbers yet represent the SAME crystal</text>
+<line x1="28" y1="276" x2="692" y2="276" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="292" width="652" height="40" rx="7" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="52" y="317" font-size="12.5" font-family="Consolas, monospace" fill="#262626">SrTiO3 vs. CIF Reload</text>
+<text x="408" y="317" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">True ✓</text>
+<text x="670" y="317" text-anchor="end" font-size="11.5" fill="#666666">Identical crystal verified</text>
+<rect x="34" y="342" width="652" height="40" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="52" y="367" font-size="12.5" font-family="Consolas, monospace" fill="#262626">SrTiO3 vs. 2×1×1 Supercell</text>
+<text x="408" y="367" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">True ✓</text>
+<text x="670" y="367" text-anchor="end" font-size="11.5" fill="#666666">Catches hidden supercell duplicate!</text>
+<rect x="34" y="392" width="652" height="40" rx="7" fill="#FFFFFF" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="52" y="417" font-size="12.5" font-family="Consolas, monospace" fill="#262626">Anatase vs. Rutile TiO2</text>
+<text x="408" y="417" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">False ✗</text>
+<text x="670" y="417" text-anchor="end" font-size="11.5" fill="#666666">Distinct polymorphs kept separate</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06a · CIF Export &amp; StructureMatcher</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.analysis.structure_matcher <span class="tok-kw">import</span> (
+    StructureMatcher,
+)
+
+cif_txt = sto.to(fmt=<span class="tok-st">&quot;cif&quot;</span>)
+reloaded = Structure.from_str(cif_txt, fmt=<span class="tok-st">&quot;cif&quot;</span>)
+sto_211 = sto * [<span class="tok-num">2</span>, <span class="tok-num">1</span>, <span class="tok-num">1</span>]
+
+m = StructureMatcher()
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;CIF round-trip :&quot;</span>, m.fit(sto, reloaded))
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;2x1x1 supercell:&quot;</span>, m.fit(sto, sto_211))
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Anatase=Rutile :&quot;</span>, m.fit(anatase, rutile))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>CIF round-trip : True
+2x1x1 supercell: True
+Anatase=Rutile : False</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DEDUPLICATE BEFORE SPLITTING · </span>CIF exchanges crystals losslessly, while StructureMatcher detects equivalent lattices across supercells or shifted origins—preventing data leakage.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Global Crystal DBs: COD, Materials Project &amp; GNoME" data-notes="公开晶体库各有所长：COD 沉淀了逾 50 万条实验衍射 CIF，Materials Project 和 AFLOW 提供高通量 DFT 物性，GNoME 则预测了 38 万个新稳定相。切记 PBE 泛函会系统低估带隙三至四成，绝不可与实验值混为一谈。">
+      <h2 class="slide-title">Global Crystal DBs: COD, Materials Project &amp; GNoME</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="224" height="294" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="124.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">COD</text>
+<text x="124.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">&amp;gt; 500,000 CIFs</text>
+<line x1="28" y1="62" x2="220" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="56" y="68" width="136" height="20" rx="10" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1"/>
+<text x="124" y="82" text-anchor="middle" font-size="10" fill="#1F4E79">EXPERIMENTAL</text>
+<text x="30" y="118" font-size="11.5" fill="#262626">· Real XRD crystal structures</text>
+<text x="30" y="160" font-size="11.5" fill="#262626">· Published crystallography</text>
+<text x="30" y="202" font-size="11.5" fill="#262626">· Often lacks DFT energies</text>
+<text x="30" y="244" font-size="11.5" fill="#262626">· Contains disorder / partial occ</text>
+<g filter="url(#sh)"><rect x="248" y="8" width="224" height="294" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#5B84B1">MP / AFLOW / OQMD</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">150k – 3.5M entries</text>
+<line x1="264" y1="62" x2="456" y2="62" stroke="#5B84B1" stroke-width="1" opacity="0.38"/>
+<rect x="292" y="68" width="136" height="20" rx="10" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1"/>
+<text x="360" y="82" text-anchor="middle" font-size="10" fill="#5B84B1">DFT HIGH-THROUGHPUT</text>
+<text x="266" y="118" font-size="11.5" fill="#262626">· Materials Project (&gt;150k)</text>
+<text x="266" y="160" font-size="11.5" fill="#262626">· Relaxed cells, Eg &amp; Ehull</text>
+<text x="266" y="202" font-size="11.5" fill="#262626">· Query via mp-api MPRester</text>
+<text x="266" y="244" font-size="11.5" fill="#262626">· Consistent PBE functional</text>
+<g filter="url(#sh)"><rect x="484" y="8" width="224" height="294" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="596.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">DeepMind GNoME</text>
+<text x="596.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">2.2M new / 380k stable</text>
+<line x1="500" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="528" y="68" width="136" height="20" rx="10" fill="#FFFFFF" stroke="#B84A39" stroke-width="1"/>
+<text x="596" y="82" text-anchor="middle" font-size="10" fill="#B84A39">AI + ACTIVE LEARNING</text>
+<text x="502" y="118" font-size="11.5" fill="#262626">· GNN-guided discovery (2023)</text>
+<text x="502" y="160" font-size="11.5" fill="#262626">· 380k below-hull predictions</text>
+<text x="502" y="202" font-size="11.5" fill="#262626">· Expanded known stable space</text>
+<text x="502" y="244" font-size="11.5" fill="#262626">· Still needs lab synthesis</text>
+<g filter="url(#sh)"><rect x="12" y="318" width="696" height="138" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="346" text-anchor="middle" font-size="14" fill="#B84A39">Critical Database Caveat: Never Mix DFT-PBE &amp; Experimental Band Gaps</text>
+<line x1="28" y1="358" x2="692" y2="358" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="372" width="320" height="66" rx="8" fill="#F8F1F0" fill-opacity="0.52" stroke="#B84A39" stroke-width="1.2"/>
+<text x="194" y="397" text-anchor="middle" font-size="12.5" fill="#B84A39">PBE Band-Gap Underestimation</text>
+<text x="194" y="420" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Eg(PBE) ≈ 0.6–0.7 × Eg(exp)</text>
+<rect x="370" y="372" width="316" height="66" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="528" y="397" text-anchor="middle" font-size="12.5" fill="#1F4E79">Best Practice for ML</text>
+<text x="528" y="420" text-anchor="middle" font-size="11.5" fill="#262626">Keep functionals consistent; calibrate targets</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06a · Querying Materials Project (mp-api)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 06 · DB</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Standard API query pattern (requires MP_API_KEY)</span>
+<span class="tok-cm"># from mp_api.client import MPRester</span>
+<span class="tok-cm"># with MPRester(&quot;YOUR_API_KEY&quot;) as mpr:</span>
+<span class="tok-cm">#     docs = mpr.materials.summary.search(</span>
+<span class="tok-cm">#         elements=[&quot;Ti&quot;, &quot;O&quot;],</span>
+<span class="tok-cm">#         energy_above_hull=(0, 0.05),</span>
+<span class="tok-cm">#         fields=[&quot;material_id&quot;, &quot;formula_pretty&quot;,</span>
+<span class="tok-cm">#                 &quot;band_gap&quot;, &quot;energy_above_hull&quot;]</span>
+<span class="tok-cm">#     )</span>
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;MP TiO2: mp-2657 (Rutile), mp-390 (Anatase)&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Warning: PBE gap ~2.0 eV vs Exp 3.0-3.2 eV!&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>MP TiO2: mp-2657 (Rutile), mp-390 (Anatase)
+Warning: PBE gap ~2.0 eV vs Exp 3.0-3.2 eV!</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DATABASE HYGIENE · </span>COD holds &gt;500k experimental CIFs, MP/AFLOW provide DFT properties, and GNoME adds 380k predicted crystals—never mix PBE and experimental gaps.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 06a" data-notes="本节我们完成了周期性晶胞编码、空间群与原始胞 64 倍提速、symprec 陷阱、超胞氧空位与 CIF 数据库去重。下一节 06b 我们将把这些晶胞投入实验表征与物理稳定性检验：布拉格消光 XRD、0 K 凸包、Pourbaix 相图与电子态密度！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 06a</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · PBC &amp; MIC</div>
+          <div class="card-heading" style="color:#1F4E79;">Infinite Lattices</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>r = L·f fractional basis</li><li>f in [0,1)^3 strain-invariant</li><li>Always use get_distance()</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · SYMMETRY</div>
+          <div class="card-heading" style="color:#B84A39;">Space Groups &amp; Prim</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>from_spacegroup() prototypes</li><li>Polymorphs differ in SG</li><li>Primitive cuts DFT by 64x</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · DEFECTS</div>
+          <div class="card-heading" style="color:#1F4E79;">symprec &amp; Supercells</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Standardize symprec = 1e-2 Å</li><li>2x2x2 dilutes V_O to ~4%</li><li>8x atoms = 512x DFT cost</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · DATABASES</div>
+          <div class="card-heading" style="color:#B84A39;">CIF &amp; Deduplication</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Lossless CIF round-trip</li><li>StructureMatcher prevents leaks</li><li>Separate PBE vs. Exp gaps</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 06B</span>
+        <span class="next-text">06b_xrd_thermodynamics_and_electronic.ipynb — Simulated XRD Extinction, 0 K Convex Hulls, Pourbaix Diagrams &amp; d-Band DOS</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete the GaAs MIC bond and La-doped SrTiO3 supercell exercises in 06a before evaluating crystal stability in 06b.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 06a Crystal Structures &amp; Databases</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

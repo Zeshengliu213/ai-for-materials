@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02a · 监督学习入门：从分子特征预测水溶解度（回归）</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F5F9;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --accent: #B45309;
+      --accent-light: #FFFBEB;
+      --accent-border: #FDE68A;
+      --danger: #B91C1C;
+      --danger-light: #FEF2F2;
+      --danger-border: #FECACA;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    section:first-of-type {
+      border-top: none;
+    }
+
+    /* Typography */
+    h1, h2, h3 {
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    h1 {
+      font-size: 2.125rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    p {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-lead {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 720px;
+      margin-bottom: 28px;
+    }
+
+    .caption {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    /* Linear Icons */
+    .icon {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 250, 252, 0.9);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-link {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background: var(--surface);
+      color: var(--primary);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 180px;
+      padding: 6px 10px 6px 32px;
+      font-size: 0.8125rem;
+      font-family: var(--font-sans);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, width 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      width: 220px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 48px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-desc {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 680px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: #1E40AF;
+      border-color: #1E40AF;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-subtle {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+    }
+
+    /* Callouts */
+    .callout {
+      display: flex;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: 20px;
+    }
+
+    .callout-info {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: #1E3A8A;
+    }
+
+    .callout-warn {
+      background: var(--accent-light);
+      border-color: var(--accent-border);
+      color: #78350F;
+    }
+
+    .callout-danger {
+      background: var(--danger-light);
+      border-color: var(--danger-border);
+      color: #7F1D1D;
+    }
+
+    .callout p {
+      color: inherit;
+      font-size: 0.9375rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8125rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tag-primary {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .tag-warn {
+      background: var(--accent-light);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .tag-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    /* Interactive Pipeline Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .step-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: all 0.15s;
+    }
+
+    .step-btn:hover {
+      border-color: var(--primary-border);
+    }
+
+    .step-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .step-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .step-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 6px 14px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Split Bar Visualization */
+    .split-bar {
+      display: flex;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin: 14px 0;
+    }
+
+    .split-train {
+      width: 80%;
+      background: var(--primary);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    .split-test {
+      width: 20%;
+      background: var(--surface-subtle);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      border-left: 1px solid var(--border);
+    }
+
+    /* Slider */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin: 16px 0;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Collapsible / Details */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-top: 14px;
+    }
+
+    summary {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details[open] summary {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Bar Chart (CSS) */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 64px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-row:last-child {
+      border-bottom: none;
+    }
+
+    .bar-label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 22px;
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 4px;
+      transition: width 0.35s ease;
+    }
+
+    .bar-fill.baseline {
+      background: #94A3B8;
+    }
+
+    .bar-fill.best {
+      background: #1E40AF;
+    }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+    }
+
+    svg.chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Search Highlight / Filter */
+    .section-hidden {
+      display: none;
+    }
+
+    /* Back to Top */
+    .back-to-top {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .back-to-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .back-to-top:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    footer {
+      padding: 36px 0;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+      .bar-row { grid-template-columns: 130px 1fr 54px; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">02a</span>
+        <span>监督学习入门 · 回归</span>
+      </a>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-workflow" class="nav-link">建模流程</a>
+        <a href="#sec-data" class="nav-link">数据与划分</a>
+        <a href="#sec-metrics" class="nav-link">指标与基线</a>
+        <a href="#sec-linear" class="nav-link">线性回归</a>
+        <a href="#sec-knn" class="nav-link">kNN与缩放</a>
+        <a href="#sec-trees" class="nav-link">树模型对比</a>
+        <a href="#sec-repr" class="nav-link">分子表示</a>
+        <a href="#sec-acene" class="nav-link">外推盲区</a>
+      </nav>
+      <div class="search-box">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="筛选章节或关键词..." aria-label="筛选章节" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M4.93 19.07L19.07 4.93"/></svg>
+        AI for Materials · 第 2 讲 a
+      </div>
+      <h1>监督学习入门：从分子特征预测水溶解度（回归）</h1>
+      <p class="hero-desc">
+        使用 <code>scikit-learn</code> 与 <code>XGBoost</code>，在 9,480 个清洗后的 AqSolDB 分子上完成从“基线模型 → 线性回归 → kNN 特征缩放 → 随机森林/XGBoost → 分子表示对比 → 并苯外推检验”的完整机器学习闭环。
+      </p>
+      <div class="hero-actions">
+        <a href="#sec-workflow" class="btn btn-primary">
+          <span>开始交互式学习</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </a>
+        <a href="#sec-trees" class="btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16h8M7 11h12M7 6h4"/></svg>
+          <span>查看模型天梯图</span>
+        </a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">有效分子数据集</div>
+          <div class="kpi-value">9,480</div>
+          <div class="kpi-sub">AqSolDB 清洗后样本</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">物理化学描述符</div>
+          <div class="kpi-value">17 维</div>
+          <div class="kpi-sub">MolWt, MolLogP, TPSA 等</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">零知识基线 RMSE</div>
+          <div class="kpi-value">2.42</div>
+          <div class="kpi-sub">盲猜训练集均值</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">最优组合特征 RMSE</div>
+          <div class="kpi-value" style="color: var(--primary);">1.11</div>
+          <div class="kpi-sub">描述符 + 计数指纹 (RF)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Supervised Learning & 6-Step Workflow -->
+    <section id="sec-workflow" data-keywords="监督学习 回归 分类 流程 六步">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        1. 什么是监督学习与六步标准流程
+      </h2>
+      <p class="section-lead">
+        监督学习通过大量带有“标准答案（标签 y）”的样本特征 X，拟合映射函数 f(X) ≈ y，从而预测未知新材料的性质。
+      </p>
+
+      <div class="table-wrap" style="margin-bottom: 28px;">
+        <table>
+          <thead>
+            <tr>
+              <th>任务类型</th>
+              <th>预测目标 y</th>
+              <th>材料与化学中的典型问题</th>
+              <th>本讲定位</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>回归（Regression）</strong></td>
+              <td><span class="tag tag-primary">连续数值</span></td>
+              <td>水溶解度 logS、HOMO/LUMO 能级、载流子迁移率、形成能、带隙</td>
+              <td><strong>02a &amp; 02b 重点</strong></td>
+            </tr>
+            <tr>
+              <td><strong>分类（Classification）</strong></td>
+              <td><span class="tag">离散类别</span></td>
+              <td>p 型还是 n 型半导体？能否溶液加工？薄膜退火后是否结晶？</td>
+              <td>02c 节讨论</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>点击查看：监督学习六步建模闭环</h3>
+      <div class="stepper" id="pipelineStepper">
+        <button class="step-btn active" data-step="0">
+          <span class="step-num">STEP 01</span>
+          <span class="step-title">定义问题</span>
+        </button>
+        <button class="step-btn" data-step="1">
+          <span class="step-num">STEP 02</span>
+          <span class="step-title">数据准备</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">STEP 03</span>
+          <span class="step-title">划分数据集</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">STEP 04</span>
+          <span class="step-title">基线与指标</span>
+        </button>
+        <button class="step-btn" data-step="4">
+          <span class="step-num">STEP 05</span>
+          <span class="step-title">训练与对比</span>
+        </button>
+        <button class="step-btn" data-step="5">
+          <span class="step-num">STEP 06</span>
+          <span class="step-title">物理检验</span>
+        </button>
+      </div>
+      <div class="card" id="stepDetailCard">
+        <h3 id="stepDetailTitle">Step 01 · 定义问题</h3>
+        <p id="stepDetailDesc">明确输入特征 X（17 个 预计算描述符或 2048 维分子指纹）与连续预测目标 y（水溶解度 logS，单位 log mol/L）。</p>
+      </div>
+    </section>
+
+    <!-- Section 2: Data Prep & Train/Test Split -->
+    <section id="sec-data" data-keywords="数据准备 X y 特征矩阵 训练集 测试集 train_test_split">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        2. 数据准备与训练集 / 测试集划分
+      </h2>
+      <p class="section-lead">
+        绝不能用训练时见过的数据给模型打分。训练开始前，用 <code>train_test_split(..., test_size=0.2, random_state=42)</code> 将测试集锁进抽屉。
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>数值矩阵与目标向量</h3>
+          <p>文本型的 <code>Name</code> 与 <code>SMILES</code> 不能直接输入模型，需提取数值特征：</p>
+          <div style="display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap;">
+            <div class="card-subtle" style="flex: 1; min-width: 140px;">
+              <div class="caption">特征矩阵 X</div>
+              <div style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono);">(9480, 17)</div>
+              <div class="caption">每行 1 个分子，每列 1 个描述符</div>
+            </div>
+            <div class="card-subtle" style="flex: 1; min-width: 140px;">
+              <div class="caption">目标向量 y</div>
+              <div style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono);">(9480,)</div>
+              <div class="caption">实验测得的 logS 值</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>80 / 20 划分示意</h3>
+          <p>固定 <code>random_state=42</code> 保证每次划分可复现，便于公平对比不同算法。</p>
+          <div class="split-bar">
+            <div class="split-train">训练集 80% · 7,584 分子（课本例题）</div>
+            <div class="split-test">测试集 20% · 1,896</div>
+          </div>
+          <p class="caption">注：验证集（考前模拟卷）将在 02b 节交叉验证中展开；测试集仅在最终评估时使用一次。</p>
+        </div>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看代码：清洗 AqSolDB 并划分数据集</span>
+          <span class="caption">展开 / 折叠</span>
+        </summary>
+        <pre><code>df = pd.read_csv("data/solubility.csv")
+df["mol"] = df["SMILES"].apply(Chem.MolFromSmiles)
+df = df[df["mol"].notna()].reset_index(drop=True)  # 过滤 2 条无效结构 -> 9480 条
+
+X = df[feature_cols].values
+y = df["Solubility"].values
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)</code></pre>
+      </details>
+    </section>
+
+    <!-- Section 3: Metrics & Dummy Baseline -->
+    <section id="sec-metrics" data-keywords="MAE RMSE R2 评估指标 基线 对数 误差">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        3. 回归评估指标与“瞎猜均值”基线
+      </h2>
+      <p class="section-lead">
+        任何机器学习模型必须先跑赢“永远只猜训练集均值”的零知识基线（<strong>RMSE = 2.42</strong>），否则说明它什么规律也没学到。
+      </p>
+
+      <div class="grid-3" style="margin-bottom: 24px;">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h3 style="margin: 0;">MAE</h3>
+            <span class="tag">越小越好</span>
+          </div>
+          <p style="font-size: 0.9rem;">平均绝对误差：<code>mean(|y - y_hat|)</code>。直观反映预测值与真实值平均相差多少个 logS 单位。</p>
+        </div>
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h3 style="margin: 0;">RMSE</h3>
+            <span class="tag tag-primary">核心标尺</span>
+          </div>
+          <p style="font-size: 0.9rem;">均方根误差：<code>sqrt(mean((y - y_hat)²))</code>。与 y 量纲相同，但对预测错得离谱的样本惩罚更重。</p>
+        </div>
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h3 style="margin: 0;">R² 决定系数</h3>
+            <span class="tag">越近 1 越好</span>
+          </div>
+          <p style="font-size: 0.9rem;">模型解释的方差比例。完美预测为 <code>1</code>；与“瞎猜均值”一样差时为 <code>0</code>。</p>
+        </div>
+      </div>
+
+      <!-- Interactive Chemical Intuition Simulator -->
+      <div class="card">
+        <h3>交互式化学直觉：RMSE 对应多少倍溶解度误差？</h3>
+        <p class="caption">因为 logS 是以 10 为底的对数，RMSE = 1.0 意味着摩尔溶解度平均存在 10¹ = 10 倍偏差。拖动滑块感受误差量级：</p>
+        <div class="slider-wrap">
+          <label for="rmseSlider" style="font-weight: 600; font-size: 0.9rem; white-space: nowrap;">当前 RMSE：</label>
+          <input id="rmseSlider" type="range" min="0.3" max="2.5" step="0.01" value="1.17" />
+          <span id="rmseReadout" style="font-family: var(--font-mono); font-weight: 700; font-size: 1.125rem; color: var(--primary); min-width: 56px;">1.17</span>
+        </div>
+        <div class="grid-3" style="margin-top: 12px;">
+          <div class="card-subtle">
+            <div class="caption">平均摩尔溶解度倍数偏差</div>
+            <div id="foldError" style="font-size: 1.375rem; font-weight: 700; color: var(--text);">14.8 倍</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">对应典型模型</div>
+            <div id="modelMatch" style="font-size: 1rem; font-weight: 600; color: var(--primary); margin-top: 4px;">随机森林 / XGBoost (1.17)</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">相对基线 (2.42) 误差降幅</div>
+            <div id="baselineImprove" style="font-size: 1.375rem; font-weight: 700; color: var(--text);">-51.7%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Linear Regression & Parity Plot -->
+    <section id="sec-linear" data-keywords="线性回归 LinearRegression 对角线图 Parity Plot 多重共线性">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 20 20 3"/><circle cx="7" cy="14" r="1.5"/><circle cx="12" cy="13" r="1.5"/><circle cx="16" cy="6" r="1.5"/></svg>
+        4. 多元线性回归、对角线图与共线性陷阱
+      </h2>
+      <p class="section-lead">
+        <code>scikit-learn</code> 遵循统一的三步曲：<code>model = Model()</code> → <code>model.fit(X_train, y_train)</code> → <code>model.predict(X_test)</code>。线性回归将 RMSE 从 2.42 降至 1.64（R² = 0.54），但无法捕捉非线性关系。
+      </p>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="margin: 0;">对角线散点图（Parity Plot 示意）</h3>
+            <div class="tabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-parity="linear">线性回归 (1.64)</button>
+              <button class="tab-btn" data-parity="rf">随机森林 (1.17)</button>
+            </div>
+          </div>
+          <svg id="paritySvg" class="chart-svg" viewBox="0 0 400 320" aria-label="对角线散点图示意"></svg>
+          <p id="parityCaption" class="caption" style="margin-top: 8px;">
+            线性回归在极端区间（极难溶左下角 &amp; 极易溶右上角）明显偏离 y = x 对角线，个别样本甚至被预测到 logS &lt; -20。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>警惕多重共线性导致的权重符号失真</h3>
+          <p>训练后查看 <code>lin_reg.coef_</code> 时，切勿直接用正负号或绝对值下物理结论：</p>
+          <div class="card-subtle" style="margin: 14px 0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span><code>HeavyAtomCount</code>（重原子数）</span>
+              <strong style="color: var(--danger); font-family: var(--font-mono);">-0.501</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span><code>NumValenceElectrons</code>（价电子数）</span>
+              <strong style="color: var(--primary); font-family: var(--font-mono);">+0.073</strong>
+            </div>
+          </div>
+          <p style="font-size: 0.9375rem;">
+            两者描述的都是分子体积（1 个重原子 ≈ 4~6 个价电子）。因为高度共线，最小二乘法给了重原子数很大的负权重，又给价电子数一个正权重来互相抵消。
+          </p>
+          <div class="callout callout-warn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            <p><strong>结论：</strong>特征存在强共线性时，线性回归的单个权重不再具有独立的物理可解释性；且 <code>MolWt</code> 权重看似只有 <code>-0.004</code>，乘以几百的分子量后实际贡献仍达 -1 ~ -2。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: kNN, Feature Scaling & Data Leakage -->
+    <section id="sec-knn" data-keywords="kNN 近邻 特征缩放 StandardScaler 数据泄漏 Data Leakage SVR">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        5. 基于距离的模型：kNN、特征缩放与防泄漏铁律
+      </h2>
+      <p class="section-lead">
+        k 近邻（kNN）按特征空间欧氏距离寻找最相似的 k 个分子取均值。但若不做缩放，数值高达几千的 <code>BertzCT</code> 会彻底淹没个位数的 <code>MolLogP</code>。
+      </p>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <h3 style="margin: 0;">特征量纲对比与标准化效果</h3>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-scale="raw">缩放前（Raw）→ RMSE 1.56</button>
+            <button class="tab-btn" data-scale="scaled">StandardScaler 缩放后 → RMSE 1.24</button>
+          </div>
+        </div>
+        <div id="scaleVisualizer"></div>
+        <p class="caption" style="margin-top: 12px;">
+          标准化公式：<code>x' = (x - μ) / σ</code>。缩放后所有 17 列特征均变为均值 0、标准差 1 的无量纲数，kNN 测试 R² 从 0.58 跃升至 0.74。同属距离/核模型的 <code>SVR</code> 也必须使用缩放后数据（RMSE ≈ 1.29）。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="border-color: var(--primary-border);">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <span class="tag tag-primary">正确做法</span>
+            <h3 style="margin: 0;">仅在训练集 fit 缩放器</h3>
+          </div>
+          <pre><code>scaler = StandardScaler()
+scaler.fit(X_train)              # 只用训练集算 μ 和 σ
+X_train_s = scaler.transform(X_train)
+X_test_s  = scaler.transform(X_test)</code></pre>
+        </div>
+
+        <div class="card" style="border-color: var(--danger-border);">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <span class="tag tag-danger">数据泄漏（严禁）</span>
+            <h3 style="margin: 0;">先缩放全集 X 再划分</h3>
+          </div>
+          <pre><code># 错误：测试集的 μ 和 σ 提前混入了训练阶段
+X_scaled = StandardScaler().fit_transform(X)
+X_train, X_test = train_test_split(X_scaled)</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Tree Ensembles & Overfitting -->
+    <section id="sec-trees" data-keywords="随机森林 XGBoost 决策树 过拟合 欠拟合 模型对比">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22v-7"/><path d="M5 15l7-11 7 11H5z"/></svg>
+        6. 决策树集成模型、过拟合诊断与性能天梯
+      </h2>
+      <p class="section-lead">
+        决策树只看单列特征排序切分点，<strong>无需特征缩放</strong>。随机森林（并行深树投票）与 XGBoost（串行浅树拟合残差）在表格特征上均取得 <strong>RMSE ≈ 1.17</strong>。
+      </p>
+
+      <div class="card" style="margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <h3 style="margin: 0;">全章模型测试集 RMSE 对比（越短越好）</h3>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-filter="all">全部模型</button>
+            <button class="tab-btn" data-filter="desc">仅 17 描述符</button>
+            <button class="tab-btn" data-filter="fp">含分子指纹</button>
+          </div>
+        </div>
+        <div id="leaderboard"></div>
+      </div>
+
+      <h3>过拟合诊断矩阵（以随机森林为例：训练 RMSE 0.42 vs 测试 RMSE 1.17）</h3>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag">欠拟合 Underfitting</span>
+          <h3 style="margin-top: 10px;">训练大 · 测试大</h3>
+          <p style="font-size: 0.9rem;">模型太简单（如线性回归 1.64），抓不住非线性规律。对策：换非线性模型或增加有效特征。</p>
+        </div>
+        <div class="card" style="border-color: var(--accent-border);">
+          <span class="tag tag-warn">过拟合 Overfitting</span>
+          <h3 style="margin-top: 10px;">训练极小 (0.42) · 测试大 (1.17)</h3>
+          <p style="font-size: 0.9rem;">不限深度的树把训练噪声死记硬背下来。对策：限制树深 / 正则化（02b 详解）或增加数据。</p>
+        </div>
+        <div class="card" style="border-color: var(--primary-border);">
+          <span class="tag tag-primary">拟合良好 Good Fit</span>
+          <h3 style="margin-top: 10px;">训练小 · 测试也小且接近</h3>
+          <p style="font-size: 0.9rem;">理想泛化状态。注意：尽管随机森林存在一定过拟合，其测试集 RMSE 仍显著优于线性与 kNN。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 7: Molecular Representations -->
+    <section id="sec-repr" data-keywords="分子表示 描述符 二值指纹 计数指纹 Morgan">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.7 10.7 6.6-3.4M8.7 13.3l6.6 3.4"/></svg>
+        7. 分子表示对比：宏观描述符 vs 局部指纹
+      </h2>
+      <p class="section-lead">
+        把分子编码成什么样的特征，决定了模型能学到什么。同一套随机森林，在不同特征表示下表现差异显著：
+      </p>
+
+      <div class="tabs" id="reprTabs">
+        <button class="tab-btn active" data-repr="bit">二值指纹 (Bit FP)</button>
+        <button class="tab-btn" data-repr="count">计数指纹 (Count FP)</button>
+        <button class="tab-btn" data-repr="desc">17 物理化学描述符</button>
+        <button class="tab-btn" data-repr="combo">描述符 + 计数指纹 (2065 维)</button>
+      </div>
+
+      <div class="card" id="reprCard">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+          <h3 id="reprTitle" style="margin: 0;">二值指纹（2048 维，仅记录 0/1）</h3>
+          <span id="reprBadge" class="tag">测试 RMSE = 1.36</span>
+        </div>
+        <p id="reprDesc">只告诉模型“有没有某个半径 r ≤ 2 的局部原子片段”，无法统计重复单元个数（例如分不清并四苯和并五苯）。</p>
+        <div id="reprVisual" class="card-subtle" style="margin-top: 12px; font-family: var(--font-mono); font-size: 0.875rem;">
+          特征向量示例: [0, 1, 0, 1, ..., 1, 0]  (仅记录碎片是否出现)
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 8: Practical Inference & Extrapolation Blind Spot -->
+    <section id="sec-acene" data-keywords="并苯 并五苯 外推 Extrapolation 推理 盲区">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        8. 实战推理：并苯系列与树模型的外推盲区
+      </h2>
+      <p class="section-lead">
+        用训练好的随机森林预测苯（N=1）到并五苯（N=5）的水溶解度。前四个分子在 AqSolDB 中存在，唯独<strong>并五苯不在库里</strong>。
+      </p>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <h3>并苯系列实验值 vs 随机森林预测（点击节点查看详情）</h3>
+          <svg id="aceneSvg" class="chart-svg" viewBox="0 0 420 260" aria-label="并苯系列溶解度预测图"></svg>
+          <div style="display: flex; gap: 16px; margin-top: 8px; font-size: 0.8125rem; color: var(--text-secondary);">
+            <span><strong style="color: var(--primary);">● 实线</strong>：AqSolDB 实验测量值</span>
+            <span><strong style="color: var(--danger);">■ 虚线</strong>：随机森林预测值</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div id="aceneDetail">
+            <span class="tag tag-danger">外推盲区警示</span>
+            <h3 style="margin-top: 10px;">N = 5 · 并五苯（Pentacene）</h3>
+            <p style="font-size: 0.9375rem;">
+              从苯到并四苯，每增加一个苯环，实验 logS 规律地下降约 2 个单位；按趋势并五苯应降至 <strong>-10 左右</strong>，但随机森林预测却在 <strong>-7.95</strong> 附近拐平！
+            </p>
+          </div>
+          <div class="callout callout-danger">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            <p><strong>本质原因：</strong>决策树每个叶子节点输出的都是落入该叶子的<strong>已知训练样本的平均值</strong>。因此树模型的预测值永远被锁死在训练集 min–max 范围内，<strong>天然无法向训练范围之外做趋势外推（Extrapolation）</strong>。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exercises Accordion -->
+      <details style="margin-top: 28px;">
+        <summary>
+          <span>课堂练习清单（02a-1 / 02a-2 / 02a-3）</span>
+          <span class="caption">展开参考代码</span>
+        </summary>
+        <pre><code># 练习 02a-1：k=10 近邻回归（原始特征）
+knn_reg = KNeighborsRegressor(n_neighbors=10)
+evaluate(knn_reg, X_train, y_train, X_test, y_test, "kNN (k=10)")
+
+# 练习 02a-2：支持向量回归（必须使用缩放后特征）
+from sklearn.svm import SVR
+results["SVR"] = evaluate(SVR(), X_train_s, y_train, X_test_s, y_test, "SVR")
+
+# 练习 02a-3：17 描述符 + 2048 计数指纹横向拼接（2065 维）
+X_combo_train = np.hstack([X_train, fpc_train])
+X_combo_test  = np.hstack([X_test, fpc_test])
+results["RF + desc + count FP"] = evaluate(
+    RandomForestRegressor(n_estimators=100, random_state=42, n_jobs=-1),
+    X_combo_train, y_train, X_combo_test, y_test, "RF (desc + count FP)"
+)</code></pre>
+      </details>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      AI for Materials · 02a 监督学习入门（回归） · 下一节 <code>02b</code>：交叉验证、超参数调优、Pipeline 防泄漏与适用域边界
+    </div>
+  </footer>
+
+  <button id="backToTop" class="back-to-top" aria-label="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    // 1. Six-Step Pipeline Stepper
+    const stepsData = [
+      { title: "Step 01 · 定义问题", desc: "明确输入特征 X（17 个 预计算描述符或 2048 维分子指纹）与连续预测目标 y（水溶解度 logS，单位 log mol/L）。" },
+      { title: "Step 02 · 数据准备与清洗", desc: "读取 solubility.csv，用 Chem.MolFromSmiles 剔除 2 条无法解析的脏数据，得到 9,480 个有效分子并构建特征矩阵 X。" },
+      { title: "Step 03 · 划分训练集与测试集", desc: "使用 train_test_split(test_size=0.2, random_state=42) 留出 1,896 个分子作为期末测试集，训练前绝不触碰。" },
+      { title: "Step 04 · 建立基线与评估指标", desc: "以 MAE、RMSE、R² 为尺子；先算“盲猜训练集均值”的零知识基线（RMSE = 2.42），作为所有模型的及格线。" },
+      { title: "Step 05 · 训练与对比不同模型", desc: "按“线性回归 (1.64) → kNN 缩放 (1.24) → 随机森林/XGBoost (1.17) → 描述符+计数指纹 (1.11)”逐步演进。" },
+      { title: "Step 06 · 推理与物理合理性检验", desc: "在并苯系列（N=1..5）上检验推理趋势，发现树模型在训练集外（并五苯 N=5）无法外推的固有局限。" }
+    ];
+
+    document.querySelectorAll(".step-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".step-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const d = stepsData[Number(btn.dataset.step)];
+        document.getElementById("stepDetailTitle").textContent = d.title;
+        document.getElementById("stepDetailDesc").textContent = d.desc;
+      });
+    });
+
+    // 2. RMSE Chemical Intuition Slider
+    const rmseSlider = document.getElementById("rmseSlider");
+    function updateRmseIntuition() {
+      const val = parseFloat(rmseSlider.value);
+      document.getElementById("rmseReadout").textContent = val.toFixed(2);
+      const fold = Math.pow(10, val);
+      document.getElementById("foldError").textContent = fold >= 100 ? `${fold.toFixed(0)} 倍` : `${fold.toFixed(1)} 倍`;
+      const drop = ((2.42 - val) / 2.42) * 100;
+      document.getElementById("baselineImprove").textContent = (drop >= 0 ? `-${drop.toFixed(1)}%` : `+${Math.abs(drop).toFixed(1)}%`);
+
+      let match = "自定义误差水平";
+      if (val >= 2.35) match = "接近瞎猜均值基线 (2.42)";
+      else if (val >= 1.55) match = "线性回归 / 未缩放 kNN";
+      else if (val >= 1.22) match = "缩放后 kNN / 计数指纹 RF";
+      else if (val >= 1.13) match = "随机森林 / XGBoost (1.17)";
+      else if (val >= 1.05) match = "描述符 + 计数指纹组合 (1.11)";
+      else match = "极高精度预测区间";
+      document.getElementById("modelMatch").textContent = match;
+    }
+    rmseSlider.addEventListener("input", updateRmseIntuition);
+    updateRmseIntuition();
+
+    // 3. Parity Plot SVG
+    const parityPoints = [
+      [-9.5, -12.2, -8.3], [-8.2, -9.8, -7.8], [-7.0, -7.4, -6.9], [-6.1, -6.5, -5.9],
+      [-5.2, -4.7, -5.0], [-4.5, -4.9, -4.6], [-3.8, -3.1, -3.7], [-3.2, -3.5, -3.3],
+      [-2.5, -2.0, -2.6], [-1.9, -2.4, -2.0], [-1.2, -0.8, -1.1], [-0.5, -1.2, -0.6],
+      [0.2, 0.8, 0.1], [0.9, 1.9, 0.8], [-8.8, -14.1, -8.0], [-4.1, -2.6, -4.3],
+      [-2.8, -4.2, -2.9], [-6.5, -4.9, -6.2], [-1.5, -0.2, -1.7], [0.5, -0.8, 0.3]
+    ];
+
+    function renderParity(mode) {
+      const svg = document.getElementById("paritySvg");
+      const pad = 42, w = 400, h = 320;
+      const minV = -12, maxV = 2.5;
+      const sx = v => pad + ((v - minV) / (maxV - minV)) * (w - 2 * pad);
+      const sy = v => h - pad - ((v - minV) / (maxV - minV)) * (h - 2 * pad);
+
+      let html = `
+        <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h-pad}" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="${sx(minV)}" y1="${sy(minV)}" x2="${sx(maxV)}" y2="${sy(maxV)}" stroke="#475569" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <text x="${w/2}" y="${h-10}" text-anchor="middle" font-size="11" fill="#64748B">Measured logS (实验真实值)</text>
+        <text x="14" y="${h/2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 14 ${h/2})">Predicted logS (预测值)</text>
+      `;
+
+      parityPoints.forEach(([yTrue, yLin, yRf]) => {
+        const yPred = mode === "linear" ? yLin : yRf;
+        const cx = sx(yTrue);
+        const cy = Math.max(pad, Math.min(h - pad, sy(yPred)));
+        const color = mode === "linear" ? "#1D4ED8" : "#0F172A";
+        html += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${color}" fill-opacity="0.65" />`;
+      });
+
+      svg.innerHTML = html;
+      document.getElementById("parityCaption").textContent = mode === "linear"
+        ? "线性回归（RMSE = 1.64, R² = 0.54）：中间区域大体沿对角线分布，但极难溶与极易溶两端明显偏离。"
+        : "随机森林（RMSE = 1.17）：点群更紧密地收拢在 y = x 对角线周围，捕捉到了非线性构效关系。";
+    }
+
+    document.querySelectorAll("[data-parity]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-parity]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderParity(btn.dataset.parity);
+      });
+    });
+    renderParity("linear");
+
+    // 4. Feature Scaling Visualizer
+    function renderScale(mode) {
+      const container = document.getElementById("scaleVisualizer");
+      const items = mode === "raw"
+        ? [
+            { name: "BertzCT (复杂度)", range: "0 ~ 4000+", pct: 100, note: "主导距离计算" },
+            { name: "MolWt (分子量)", range: "16 ~ 1000+", pct: 30, note: "次要影响" },
+            { name: "MolLogP (疏水性)", range: "-10 ~ +12", pct: 2, note: "几乎被淹没" },
+            { name: "NumAromaticRings", range: "0 ~ 10", pct: 1.5, note: "几乎被淹没" }
+          ]
+        : [
+            { name: "BertzCT (标准化)", range: "μ = 0, σ = 1", pct: 50, note: "同等话语权" },
+            { name: "MolWt (标准化)", range: "μ = 0, σ = 1", pct: 50, note: "同等话语权" },
+            { name: "MolLogP (标准化)", range: "μ = 0, σ = 1", pct: 50, note: "同等话语权" },
+            { name: "NumAromaticRings", range: "μ = 0, σ = 1", pct: 50, note: "同等话语权" }
+          ];
+
+      container.innerHTML = items.map(it => `
+        <div class="bar-row" style="grid-template-columns: 165px 1fr 120px;">
+          <div class="bar-label">${it.name}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${it.pct}%;"></div></div>
+          <div class="caption" style="text-align:right;">${it.note}</div>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll("[data-scale]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-scale]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderScale(btn.dataset.scale);
+      });
+    });
+    renderScale("raw");
+
+    // 5. Model Leaderboard
+    const models = [
+      { name: "瞎猜均值基线 (Baseline)", rmse: 2.42, cat: "desc", cls: "baseline" },
+      { name: "多元线性回归 (Linear)", rmse: 1.64, cat: "desc", cls: "" },
+      { name: "kNN (原始未缩放特征)", rmse: 1.56, cat: "desc", cls: "" },
+      { name: "随机森林 (Bit 二值指纹)", rmse: 1.36, cat: "fp", cls: "" },
+      { name: "SVR (标准化缩放后)", rmse: 1.29, cat: "desc", cls: "" },
+      { name: "kNN (标准化缩放后)", rmse: 1.24, cat: "desc", cls: "" },
+      { name: "随机森林 (Count 计数指纹)", rmse: 1.23, cat: "fp", cls: "" },
+      { name: "随机森林 (17 描述符)", rmse: 1.17, cat: "desc", cls: "" },
+      { name: "XGBoost (17 描述符)", rmse: 1.17, cat: "desc", cls: "" },
+      { name: "随机森林 (描述符+计数指纹)", rmse: 1.11, cat: "fp", cls: "best" }
+    ];
+
+    function renderLeaderboard(filter) {
+      const list = models.filter(m => filter === "all" || m.cat === filter || m.cls === "baseline");
+      document.getElementById("leaderboard").innerHTML = list.map(m => `
+        <div class="bar-row">
+          <div class="bar-label">${m.name}</div>
+          <div class="bar-track">
+            <div class="bar-fill ${m.cls}" style="width: ${(m.rmse / 2.5) * 100}%"></div>
+          </div>
+          <div class="bar-val">${m.rmse.toFixed(2)}</div>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll("[data-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderLeaderboard(btn.dataset.filter);
+      });
+    });
+    renderLeaderboard("all");
+
+    // 6. Molecular Representation Tabs
+    const reprInfo = {
+      bit: {
+        title: "二值指纹（2048 维，仅记录 0/1）",
+        badge: "测试 RMSE = 1.36",
+        desc: "只记录半径 r ≤ 2 的局部原子环境是否出现，无法统计重复单元个数，因此分不清并四苯和并五苯。",
+        visual: "fp_bit = (fp_count > 0).astype(np.uint8)  # 示例: [0, 1, 0, 1, ..., 1]"
+      },
+      count: {
+        title: "计数指纹（2048 维，记录出现次数）",
+        badge: "测试 RMSE = 1.23",
+        desc: "记录每个局部碎片出现了多少次。对于依赖分子尺寸与重复单元的溶解度预测，计数指纹显著优于二值指纹。",
+        visual: "fp_count = np.array([fp_gen.GetCountFingerprintAsNumPy(m) ...])  # 示例: [0, 4, 0, 2, ...]"
+      },
+      desc: {
+        title: "17 个 预计算物理化学描述符",
+        badge: "测试 RMSE = 1.17",
+        desc: "直接提供 MolLogP（疏水常数）、TPSA（极性表面积）、MolWt 等人类化学家总结的全局宏观性质，短短 17 维就击败了 2048 维指纹。",
+        visual: "feature_cols = ['MolWt', 'MolLogP', 'TPSA', 'NumAromaticRings', ...]  # 17 维全局物理量"
+      },
+      combo: {
+        title: "宏观描述符 + 局部计数指纹（2065 维）",
+        badge: "最佳 RMSE = 1.11",
+        desc: "通过 np.hstack([X, fp_count]) 横向拼接，让全局物理化学性质与局部原子碎片计数互补，刷新全章最佳纪录。",
+        visual: "X_combo = np.hstack([X, fp_count])  # 17 + 2048 = 2065 维强强联合"
+      }
+    };
+
+    document.querySelectorAll("[data-repr]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-repr]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const d = reprInfo[btn.dataset.repr];
+        document.getElementById("reprTitle").textContent = d.title;
+        document.getElementById("reprBadge").textContent = d.badge;
+        document.getElementById("reprDesc").textContent = d.desc;
+        document.getElementById("reprVisual").textContent = d.visual;
+      });
+    });
+
+    // 7. Acene Series Extrapolation Chart
+    const acenes = [
+      { n: 1, name: "苯 (Benzene)", measured: -1.64, pred: -1.72, note: "在 AqSolDB 中，预测非常准确。" },
+      { n: 2, name: "萘 (Naphthalene)", measured: -3.61, pred: -3.70, note: "在 AqSolDB 中，趋势吻合良好。" },
+      { n: 3, name: "蒽 (Anthracene)", measured: -5.60, pred: -5.45, note: "在 AqSolDB 中，每增一环 logS 降约 2。" },
+      { n: 4, name: "并四苯 (Tetracene)", measured: -7.70, pred: -7.60, note: "在 AqSolDB 中，接近训练集稠环边界。" },
+      { n: 5, name: "并五苯 (Pentacene)", measured: null, pred: -7.95, note: "不在库中！按物理趋势应降至 -10 左右，但树模型输出被训练集均值锁死，在 -7.95 处拐平。" }
+    ];
+
+    function renderAceneChart() {
+      const svg = document.getElementById("aceneSvg");
+      const padL = 48, padR = 24, padT = 20, padB = 38, w = 420, h = 260;
+      const sx = n => padL + ((n - 1) / 4) * (w - padL - padR);
+      const sy = v => padT + ((0 - v) / 11) * (h - padT - padB);
+
+      let html = `
+        <line x1="${padL}" y1="${h-padB}" x2="${w-padR}" y2="${h-padB}" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h-padB}" stroke="#CBD5E1" stroke-width="1"/>
+      `;
+
+      [0, -2, -4, -6, -8, -10].forEach(tick => {
+        const y = sy(tick);
+        html += `<line x1="${padL}" y1="${y}" x2="${w-padR}" y2="${y}" stroke="#F1F5F9" stroke-width="1"/>`;
+        html += `<text x="${padL-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#64748B">${tick}</text>`;
+      });
+
+      const measuredPts = acenes.filter(a => a.measured !== null).map(a => `${sx(a.n)},${sy(a.measured)}`).join(" ");
+      const expectedPath = `M ${sx(4)},${sy(-7.70)} L ${sx(5)},${sy(-9.8)}`;
+      const predPts = acenes.map(a => `${sx(a.n)},${sy(a.pred)}`).join(" ");
+
+      html += `<polyline points="${measuredPts}" fill="none" stroke="#1D4ED8" stroke-width="2.5"/>`;
+      html += `<path d="${expectedPath}" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4,4"/>`;
+      html += `<polyline points="${predPts}" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-dasharray="6,4"/>`;
+
+      acenes.forEach(a => {
+        const x = sx(a.n);
+        html += `<text x="${x}" y="${h-14}" text-anchor="middle" font-size="11" fill="#475569">N=${a.n}</text>`;
+        if (a.measured !== null) {
+          html += `<circle cx="${x}" cy="${sy(a.measured)}" r="5" fill="#1D4ED8" style="cursor:pointer" data-acene="${a.n}"/>`;
+        }
+        html += `<rect x="${x-4.5}" y="${sy(a.pred)-4.5}" width="9" height="9" fill="#B91C1C" style="cursor:pointer" data-acene="${a.n}"/>`;
+      });
+
+      svg.innerHTML = html;
+
+      svg.querySelectorAll("[data-acene]").forEach(el => {
+        el.addEventListener("click", () => {
+          const item = acenes.find(x => x.n === Number(el.dataset.acene));
+          document.getElementById("aceneDetail").innerHTML = `
+            <span class="tag ${item.n === 5 ? "tag-danger" : "tag-primary"}">${item.n === 5 ? "外推盲区警示" : "库内样本"}</span>
+            <h3 style="margin-top: 10px;">N = ${item.n} · ${item.name}</h3>
+            <p style="font-size: 0.9375rem;">
+              实验测量值：<strong>${item.measured !== null ? item.measured : "不在 AqSolDB 中"}</strong> ｜
+              随机森林预测：<strong>${item.pred}</strong><br>${item.note}
+            </p>
+          `;
+        });
+      });
+    }
+    renderAceneChart();
+
+    // 8. Search Filter & Back to Top
+    document.getElementById("searchInput").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("section[data-keywords]").forEach(sec => {
+        const hay = (sec.dataset.keywords + " " + sec.textContent).toLowerCase();
+        sec.classList.toggle("section-hidden", q !== "" && !hay.includes(q));
+      });
+    });
+
+    const backBtn = document.getElementById("backToTop");
+    window.addEventListener("scroll", () => {
+      backBtn.classList.toggle("visible", window.scrollY > 400);
+    });
+    backBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  </script>
+</body>
+</html>

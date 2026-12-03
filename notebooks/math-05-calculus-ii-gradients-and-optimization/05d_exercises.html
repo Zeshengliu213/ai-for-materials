@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd 本套习题帮助你扎实掌握第五模块（05a–05c）的全部多元微积分与优化实战技能。每道题只需编写 2–10 行代码 ，题目下方附有预期数值或图形特征提示。完成后可对照 solutions/05 exercises solutions.ipyn" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd | AI for Materials Science" />
+  <meta property="og:description" content="05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd 本套习题帮助你扎实掌握第五模块（05a–05c）的全部多元微积分与优化实战技能。每道题只需编写 2–10 行代码 ，题目下方附有预期数值或图形特征提示。完成后可对照 solutions/05 exercises solutions.ipyn" />
+  <meta property="og:site_name" content="AI for Materials Science" />  <link rel="canonical" href="https://zeshengliu213.github.io/ai-for-materials/notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html" />
+  <meta property="og:url" content="https://zeshengliu213.github.io/ai-for-materials/notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html" />  <meta property="og:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />
+  <meta name="twitter:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;7&#39; fill=&#39;%23141a24&#39;/%3E%3Ccircle cx=&#39;25&#39; cy=&#39;7&#39; r=&#39;2.4&#39; fill=&#39;%23c2412d&#39;/%3E%3Ctext x=&#39;16&#39; y=&#39;21&#39; font-size=&#39;13&#39; font-family=&#39;Georgia,serif&#39; font-weight=&#39;bold&#39; fill=&#39;%23faf9f5&#39; text-anchor=&#39;middle&#39;%3EAI%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="../../assets/pygments.css?v=5dd6b8c1" />
+  <link rel="stylesheet" href="../../assets/style.css?v=5dd6b8c1" />
+  <link rel="stylesheet" href="../../assets/components.css?v=5dd6b8c1" />
+  <script>
+    window.AI4M_BASE = "../../";
+    (function () {
+      try {
+        var stored = localStorage.getItem("ai4m-theme");
+        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) { /* default light */ }
+    })();
+  </script>
+  <script defer src="../../assets/vendor/katex/katex.min.js"></script>
+  <script defer src="../../assets/search-index.js?v=5dd6b8c1"></script>
+  <script defer src="../../assets/app.js?v=5dd6b8c1"></script>  <link rel="stylesheet" href="../../assets/catalog.css" />
+  <link rel="stylesheet" href="../../assets/reader.css" />
+  <title>05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd | AI for Materials Science</title>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到正文</a>
+<svg class="vz-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="vz-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"
+            orient="auto-start-reverse">
+      <path d="M0 1l8 4-8 4z" />
+    </marker>
+  </defs>
+</svg>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../../index.html">
+      <div class="brand-seal">AI4M</div>
+      <div class="brand-text">
+        <span class="brand-title">AI for Materials Science</span>
+        <span class="brand-sub">材料人工智能实战课程 · 研究生课程门户</span>
+      </div>
+    </a>
+    <div class="global-search">
+      <input id="site-search" type="search" autocomplete="off"
+             placeholder="搜索全站课件与讲义（如 Scaffold Split / GNN）"
+             aria-label="搜索全站课件与讲义" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <div id="site-search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="../../index.html">首页</a>
+      <a href="../../math.html">数学基础</a>
+      <a href="../../syllabus.html" class="active">课程大纲</a>
+      <a href="../../guide.html">学习指南</a>
+      <a href="../../guides.html">交互式讲义</a>
+      <a href="../../slides.html">幻灯片</a>
+      <a href="../../exercises.html">习题与答案</a>
+      <button type="button" id="auth-btn" class="auth-btn" aria-haspopup="dialog" title="登录或注册账号以云端保存学习进度">登录 / 注册</button>
+      <button type="button" id="theme-toggle" class="theme-toggle"
+              aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
+        <span aria-hidden="true" class="theme-icon-light">☀</span>
+        <span aria-hidden="true" class="theme-icon-dark">☾</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<section class="rh pt-s3" aria-labelledby="page-title">
+  <div class="rh-inner">
+    <div class="rh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="../../index.html">首页</a><span aria-hidden="true">/</span>
+        <a href="../../modules/math-05-calculus-ii-gradients-and-optimization.html">模块 M05 · 微积分（下）与最优化：多元梯度、计算图与下山算法</a><span aria-hidden="true">/</span>
+<a href="../../exercises.html">习题</a><span aria-hidden="true">/</span>  <span>05d</span>      </nav>
+      <p class="sec-kicker">Module M05 · Exercise · 微积分与优化支柱</p>
+      <h1 id="page-title" class="rh-title">05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd</h1>
+      <p class="rh-meta"><span class="kind-badge kind-exercise">习题</span>  <code>05d_exercises.ipynb</code><span aria-hidden="true">·</span>9.9 KB</p>
+      <div class="rh-actions">  <button type="button" class="btn btn-progress" data-progress-toggle
+          data-progress-key="notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html" aria-pressed="false">☐ 标记为已学完</button>  <a class="act" href="../../files/_shared/c7c9eb964ae5-05d_exercises.ipynb" download="05d_exercises.ipynb">下载 .ipynb</a>  <a class="act act-sol" href="../../solutions/math-05-calculus-ii-gradients-and-optimization/05_exercises_solutions.html">参考答案</a></div>
+    </div>
+
+    <aside class="rh-module" aria-label="所属模块">
+      <a class="rh-tile" href="../../modules/math-05-calculus-ii-gradients-and-optimization.html" title="返回模块 M05：微积分（下）与最优化：多元梯度、计算图与下山算法">
+        <span class="rh-tile-num">M05</span>
+        <span class="rh-tile-sym">Gd</span>
+        <span class="rh-tile-name">梯度优化</span>
+      </a>
+      <div class="rh-steps-wrap">
+        <p class="rh-steps-label">本模块第 <strong>4</strong> / 4 份        </p>
+        <ol class="rh-steps">          <li>
+            <a class="rh-step"
+               href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05a_partial_derivatives_and_gradients.html"
+               data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05a_partial_derivatives_and_gradients.html"
+               title="05a · 偏导数、梯度垂直等高线定理、雅可比与海森矩阵"
+>
+              <span class="visually-hidden">05a · 偏导数、梯度垂直等高线定理、雅可比与海森矩阵</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step"
+               href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05b_loss_landscapes_and_optimizers.html"
+               data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05b_loss_landscapes_and_optimizers.html"
+               title="05b · 损失地形、峡谷震荡与 GD / Momentum / Adam 轨迹横评"
+>
+              <span class="visually-hidden">05b · 损失地形、峡谷震荡与 GD / Momentum / Adam 轨迹横评</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step"
+               href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05c_computation_graphs_and_autograd.html"
+               data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05c_computation_graphs_and_autograd.html"
+               title="05c · 计算图手搓微型 Autograd 与拉格朗日乘子法"
+>
+              <span class="visually-hidden">05c · 计算图手搓微型 Autograd 与拉格朗日乘子法</span>
+            </a>
+          </li>          <li>
+            <a class="rh-step is-current is-ex"
+               href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html"
+               data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html"
+               title="05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd"
+aria-current="page">
+              <span class="visually-hidden">05d · 第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd</span>
+            </a>
+          </li>        </ol>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="rd-layout pt-s3 has-toc">
+  <aside class="rd-rail" aria-label="本模块课件">
+    <p class="rail-label">本模块课件</p>
+    <ol class="rd-lessons">      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05a_partial_derivatives_and_gradients.html"
+           data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05a_partial_derivatives_and_gradients.html"
+>
+          <span class="rd-lesson-idx">05a</span>
+          <span class="rd-lesson-title">偏导数、梯度垂直等高线定理、雅可比与海森矩阵</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05b_loss_landscapes_and_optimizers.html"
+           data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05b_loss_landscapes_and_optimizers.html"
+>
+          <span class="rd-lesson-idx">05b</span>
+          <span class="rd-lesson-title">损失地形、峡谷震荡与 GD / Momentum / Adam 轨迹横评</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson"
+           href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05c_computation_graphs_and_autograd.html"
+           data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05c_computation_graphs_and_autograd.html"
+>
+          <span class="rd-lesson-idx">05c</span>
+          <span class="rd-lesson-title">计算图手搓微型 Autograd 与拉格朗日乘子法</span>
+        </a>
+      </li>      <li>
+        <a class="rd-lesson is-current is-ex"
+           href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html"
+           data-progress-mark="notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html"
+aria-current="page">
+          <span class="rd-lesson-idx">练</span>
+          <span class="rd-lesson-title">第五模块综合通关习题：多元梯度、优化器横评与微型 Autograd</span>
+        </a>
+      </li>    </ol>
+    <a class="rail-link" href="../../modules/math-05-calculus-ii-gradients-and-optimization.html"><span aria-hidden="true">←</span> 返回模块 M05</a>
+  </aside>
+
+  <main class="rd-main" id="main-content">
+<article class="rd-article">
+  <div class="nb-cell nb-cell-markdown"><div class="markdown-body"><p>本套习题帮助你扎实掌握第五模块（<code>05a</code>–<code>05c</code>）的全部多元微积分与优化实战技能。每道题只需编写 <strong>2–10 行代码</strong>，题目下方附有预期数值或图形特征提示。完成后可对照 <code>solutions/05_exercises_solutions.ipynb</code> 核对完整参考答案。</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [1] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 环境初始化（本地任意目录层级与 Colab 通用）</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span>
+<span class="k">for</span> <span class="n">_p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">(),</span> <span class="o">*</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">):</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">_p</span> <span class="o">/</span> <span class="s2">&quot;math4ai_style.py&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">_p</span><span class="p">))</span>
+        <span class="k">break</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math4ai_style</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">m4a</span>
+
+<span class="n">C</span> <span class="o">=</span> <span class="n">m4a</span><span class="o">.</span><span class="n">use</span><span class="p">()</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="第一部分-偏导数-梯度-雅可比与海森矩阵-对应-05a">第一部分：偏导数、梯度、雅可比与海森矩阵（对应 <code>05a</code>）</h2>
+<h3 id="习题-1-三维标量函数的解析梯度与中心差分验算">🏋️ 习题 1：三维标量函数的解析梯度与中心差分验算</h3>
+<p>设 <span class="math-inline" data-tex="f(x, y, z) = x^2 y + y z^3 - 2xz">\(f(x, y, z) = x^2 y + y z^3 - 2xz\)</span>，其解析梯度为 <span class="math-inline" data-tex="[2xy - 2z,\; x^2 + z^3,\; 3yz^2 - 2x]">\([2xy - 2z,\; x^2 + z^3,\; 3yz^2 - 2x]\)</span>。
+请在点 <code>p = np.array([1.0, 2.0, -1.0])</code> 处分别计算解析梯度与中心差分梯度（<code>h = 1e-6</code>），验证最大误差 <code>&lt; 1e-9</code>。</p>
+<ul>
+<li><strong>预期输出</strong>：梯度 <code>[6.0, 0.0, 4.0]</code>，误差 <code>&lt; 1e-9</code></li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [2] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">])</span>
+
+<span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h3 id="习题-2-验证梯度与等高线切线严格垂直">🏋️ 习题 2：验证梯度与等高线切线严格垂直</h3>
+<p>对于椭圆 <span class="math-inline" data-tex="f(x, y) = x^2 + 4y^2 = 8">\(f(x, y) = x^2 + 4y^2 = 8\)</span>，点 <span class="math-inline" data-tex="P = (2, 1)">\(P = (2, 1)\)</span> 就在这条等高线上，它沿等高线的切线方向向量为 <span class="math-inline" data-tex="\mathbf{t} = [-2, 1]">\(\mathbf{t} = [-2, 1]\)</span>（可由 <span class="math-inline" data-tex="2x\,dx + 8y\,dy = 0">\(2x\,dx + 8y\,dy = 0\)</span> 得出）。
+请计算 <span class="math-inline" data-tex="f">\(f\)</span> 在 <span class="math-inline" data-tex="P = (2, 1)">\(P = (2, 1)\)</span> 处的梯度 <span class="math-inline" data-tex="\nabla f = [2x, 8y]">\(\nabla f = [2x, 8y]\)</span>，并计算点积 <span class="math-inline" data-tex="\nabla f \cdot \mathbf{t}">\(\nabla f \cdot \mathbf{t}\)</span> 验证严格等于 <code>0.0</code>！</p>
+<ul>
+<li><strong>预期输出</strong>：<code>grad = [4.0, 8.0]</code>，<code>dot(grad, tangent) = 0.0</code></li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [3] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h3 id="习题-3-用海森矩阵特征值判定驻点类型-极小值-vs-鞍点">🏋️ 习题 3：用海森矩阵特征值判定驻点类型（极小值 vs 鞍点）</h3>
+<p>函数 <span class="math-inline" data-tex="f(x, y) = x^3 - 3x + y^2">\(f(x, y) = x^3 - 3x + y^2\)</span> 有两个梯度为零的驻点：<span class="math-inline" data-tex="P_1 = (1, 0)">\(P_1 = (1, 0)\)</span> 和 <span class="math-inline" data-tex="P_2 = (-1, 0)">\(P_2 = (-1, 0)\)</span>。
+它的海森矩阵为 <span class="math-inline" data-tex="H(x, y) = \begin{bmatrix} 6x &amp; 0 \\ 0 &amp; 2 \end{bmatrix}">\(H(x, y) = \begin{bmatrix} 6x &amp; 0 \\ 0 &amp; 2 \end{bmatrix}\)</span>。
+请分别计算 <span class="math-inline" data-tex="P_1, P_2">\(P_1, P_2\)</span> 处的海森特征值，判定哪一个是局部极小值（正定），哪一个是鞍点（不定）！</p>
+<ul>
+<li><strong>预期输出</strong>：<code>P1 (1,0)</code> 特征值 <code>[2, 6]</code> -&gt; 局部极小值；<code>P2 (-1,0)</code> 特征值 <code>[-6, 2]</code> -&gt; 鞍点</li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [4] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="第二部分-梯度下降-momentum-与-adam-实战-对应-05b">第二部分：梯度下降、Momentum 与 Adam 实战（对应 <code>05b</code>）</h2>
+<h3 id="习题-4-用梯度下降训练一元线性回归-不调公式-纯靠下山">🏋️ 习题 4：用梯度下降训练一元线性回归（不调公式，纯靠下山！）</h3>
+<p>给定 5 个点 <code>x = [1, 2, 3, 4, 5]</code>、<code>y = [3, 5, 7, 9, 11]</code>（真实规律 <span class="math-inline" data-tex="y = 2x + 1">\(y = 2x + 1\)</span>）。
+MSE 损失 <span class="math-inline" data-tex="L(w, b) = \frac{1}{n}\sum (wx_i + b - y_i)^2">\(L(w, b) = \frac{1}{n}\sum (wx_i + b - y_i)^2\)</span> 的梯度为：
+<div class="math-block" data-tex="\frac{\partial L}{\partial w} = \frac{2}{n}\sum (wx_i + b - y_i) x_i, \qquad \frac{\partial L}{\partial b} = \frac{2}{n}\sum (wx_i + b - y_i)">\[\frac{\partial L}{\partial w} = \frac{2}{n}\sum (wx_i + b - y_i) x_i, \qquad \frac{\partial L}{\partial b} = \frac{2}{n}\sum (wx_i + b - y_i)\]</div>
+请从 <code>w = 0.0, b = 0.0</code> 出发，取 <code>lr = 0.05</code> 迭代 <code>300</code> 步，打印最终 <code>w, b</code> 和最终 MSE！</p>
+<ul>
+<li><strong>预期输出</strong>：<code>w ≈ 2.000, b ≈ 1.000</code>，<code>MSE &lt; 1e-4</code></li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [5] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">])</span>
+<span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">])</span>
+
+<span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h3 id="习题-5-用-adam-优化器征服-rosenbrock-香蕉谷">🏋️ 习题 5：用 Adam 优化器征服 Rosenbrock 香蕉谷！</h3>
+<p>著名试金石 <strong>Rosenbrock 函数</strong> <span class="math-inline" data-tex="f(x, y) = (1 - x)^2 + 100(y - x^2)^2">\(f(x, y) = (1 - x)^2 + 100(y - x^2)^2\)</span> 的梯度为：
+<div class="math-block" data-tex="\frac{\partial f}{\partial x} = -2(1 - x) - 400x(y - x^2), \qquad \frac{\partial f}{\partial y} = 200(y - x^2)">\[\frac{\partial f}{\partial x} = -2(1 - x) - 400x(y - x^2), \qquad \frac{\partial f}{\partial y} = 200(y - x^2)\]</div>
+全局唯一谷底在 <code>(1.0, 1.0)</code>（高度 <code>0.0</code>）。
+请从 <code>w = np.array([-1.2, 1.0])</code> 出发，用 <strong>Adam</strong>（<code>lr = 0.05, beta1 = 0.9, beta2 = 0.999, eps = 1e-8</code>）迭代 <code>1500</code> 步，打印最终坐标与最终损失值！</p>
+<ul>
+<li><strong>预期输出</strong>：最终点非常接近 <code>[1.0, 1.0]</code>，最终损失 <code>&lt; 1e-4</code></li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [6] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><hr />
+<h2 id="第三部分-微型-autograd-与拉格朗日乘子法-对应-05c">第三部分：微型 Autograd 与拉格朗日乘子法（对应 <code>05c</code>）</h2>
+<h3 id="习题-6-用微型-autograd-执行-1-步梯度下降-亲眼看损失变小">🏋️ 习题 6：用微型 Autograd 执行 1 步梯度下降，亲眼看损失变小！</h3>
+<p>利用 <code>05c</code> 中的迷你 <code>Value</code> 思想（下方已为你提供精简版 <code>Value</code> 类）：
+设 <span class="math-inline" data-tex="L(w) = (3w - 6)^2">\(L(w) = (3w - 6)^2\)</span>，当前 <code>w = Value(0.5)</code>：</p>
+<ol>
+<li>计算 <code>loss = (w * 3.0 + Value(-6.0)) ** 2</code> 并调用 <code>loss.backward()</code>；</li>
+<li>打印当前 <code>loss.data</code> 和 <code>w.grad</code>，然后按学习率 <code>lr = 0.05</code> 更新 <code>w_new = w.data - lr * w.grad</code>，验证更新后损失大幅下降！</li>
+</ol>
+<ul>
+<li><strong>预期输出</strong>：初始 <code>loss = 20.25</code>，<code>w.grad = -27.0</code>，更新后 <code>w_new = 1.85</code>，新损失暴降至 <code>0.2025</code>！</li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [7] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Value</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">_children</span><span class="o">=</span><span class="p">()):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_backward</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prev</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">set</span><span class="p">(</span><span class="n">_children</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__add__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="n">other</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Value</span><span class="p">)</span> <span class="k">else</span> <span class="n">Value</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">+</span> <span class="n">other</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">))</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_b</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span><span class="p">;</span> <span class="n">other</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_b</span>
+        <span class="k">return</span> <span class="n">out</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__mul__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="n">other</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Value</span><span class="p">)</span> <span class="k">else</span> <span class="n">Value</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">*</span> <span class="n">other</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">))</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_b</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="n">other</span><span class="o">.</span><span class="n">data</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span><span class="p">;</span> <span class="n">other</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_b</span>
+        <span class="k">return</span> <span class="n">out</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__pow__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">**</span> <span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,))</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_b</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="p">(</span><span class="n">p</span> <span class="o">*</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">**</span> <span class="p">(</span><span class="n">p</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)))</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_b</span>
+        <span class="k">return</span> <span class="n">out</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">backward</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">topo</span><span class="p">,</span> <span class="n">vis</span> <span class="o">=</span> <span class="p">[],</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">dfs</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">v</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">vis</span><span class="p">:</span>
+                <span class="n">vis</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">v</span><span class="o">.</span><span class="n">_prev</span><span class="p">:</span> <span class="n">dfs</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+                <span class="n">topo</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+        <span class="n">dfs</span><span class="p">(</span><span class="bp">self</span><span class="p">);</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">topo</span><span class="p">):</span> <span class="n">n</span><span class="o">.</span><span class="n">_backward</span><span class="p">()</span>
+
+<span class="n">w</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h3 id="习题-7-拉格朗日乘子法最大化固定周长的矩形面积">🏋️ 习题 7：拉格朗日乘子法最大化固定周长的矩形面积</h3>
+<p>已知周长固定为 <span class="math-inline" data-tex="2x + 2y = 20">\(2x + 2y = 20\)</span>（即 <span class="math-inline" data-tex="x + y = 10">\(x + y = 10\)</span>），最大化面积 <span class="math-inline" data-tex="f(x, y) = xy">\(f(x, y) = xy\)</span>。
+写出拉格朗日条件 <span class="math-inline" data-tex="\nabla f = \lambda \nabla g">\(\nabla f = \lambda \nabla g\)</span>（即 <span class="math-inline" data-tex="y = \lambda,\; x = \lambda,\; x + y = 10">\(y = \lambda,\; x = \lambda,\; x + y = 10\)</span>），用 <code>np.linalg.solve</code> 解出 <span class="math-inline" data-tex="(x^*, y^*, \lambda^*)">\((x^*, y^*, \lambda^*)\)</span> 并打印最大面积（正方形最优！）。</p>
+<ul>
+<li><strong>预期输出</strong>：<code>x* = 5.0, y* = 5.0, lam* = 5.0</code>，最大面积 <code>25.0</code></li>
+</ul>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [8] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+<div class="nb-cell nb-cell-markdown"><div class="markdown-body"><h3 id="习题-8-可视化梯度下降在不同学习率下的收敛曲线">🏋️ 习题 8：可视化梯度下降在不同学习率下的收敛曲线</h3>
+<p>对简单二次函数 <span class="math-inline" data-tex="f(w) = 2w^2">\(f(w) = 2w^2\)</span>（梯度 <span class="math-inline" data-tex="4w">\(4w\)</span>），从 <span class="math-inline" data-tex="w_0 = 5.0">\(w_0 = 5.0\)</span> 出发，分别用三个学习率 <code>lr = 0.05</code>（过慢）、<code>lr = 0.20</code>（飞速收敛）、<code>lr = 0.48</code>（震荡衰减）迭代 20 步，在同一张对数纵轴图上画出三条损失下降曲线！</p>
+</div></div>
+<div class="nb-cell nb-cell-code"><div class="nb-code-header"><span>In [9] · Python</span><div class="nb-code-actions"><button type="button" class="nb-run-btn" title="在浏览器中运行此代码（Shift+Enter）">▶ 运行</button><button type="button" class="nb-edit-btn" title="编辑代码">✎ 编辑</button><button type="button" class="nb-copy-btn">复制代码</button></div></div><div class="highlight"><pre><span></span><span class="c1"># 在下方填写你的代码：</span>
+</pre></div>
+</div>
+</article>
+
+<script id="pyodide-datasets" type="application/json">
+[]
+</script>
+
+<section class="rd-end" aria-label="读完之后">
+  <div>
+    <p class="sec-kicker">做完了？</p>
+    <p class="rd-end-text">先对照参考答案检查一遍，再标记完成。</p>
+  </div>
+  <div class="rd-end-actions">
+    <button type="button" class="btn btn-progress" data-progress-toggle
+            data-progress-key="notebooks/math-05-calculus-ii-gradients-and-optimization/05d_exercises.html" aria-pressed="false">☐ 标记为已学完</button>    <a class="act act-sol" href="../../solutions/math-05-calculus-ii-gradients-and-optimization/05_exercises_solutions.html">参考答案</a>    <a class="act" href="../../modules/math-05-calculus-ii-gradients-and-optimization.html">返回模块 M05</a>    <a class="act" href="../../exercises.html">全部习题汇总</a>  </div>
+</section>
+<nav class="pager" aria-label="课程顺序导航">  <a class="pager-link pager-prev" href="../../notebooks/math-05-calculus-ii-gradients-and-optimization/05c_computation_graphs_and_autograd.html" rel="prev">
+    <span class="pager-label">← 上一讲</span>
+    <span class="pager-title">05c · 计算图手搓微型 Autograd 与拉格朗日乘子法</span>
+  </a>  <a class="pager-link pager-next" href="../../modules/math-06-probability-distributions-and-bayes.html" rel="next">
+    <span class="pager-label">下一讲 →</span>
+    <span class="pager-title">模块 M06 · 概率论：随机变量、多元高斯与贝叶斯推断</span>
+  </a></nav>  </main>
+
+<nav class="toc" aria-label="本页目录">
+  <details class="toc-disclosure" open>
+    <summary class="toc-title">本页目录</summary>
+    <ul class="toc-list">      <li class="toc-l2"><a href="#第一部分-偏导数-梯度-雅可比与海森矩阵-对应-05a">第一部分：偏导数、梯度、雅可比与海森矩阵（对应 05a）</a></li>      <li class="toc-l3"><a href="#习题-1-三维标量函数的解析梯度与中心差分验算">🏋️ 习题 1：三维标量函数的解析梯度与中心差分验算</a></li>      <li class="toc-l3"><a href="#习题-2-验证梯度与等高线切线严格垂直">🏋️ 习题 2：验证梯度与等高线切线严格垂直</a></li>      <li class="toc-l3"><a href="#习题-3-用海森矩阵特征值判定驻点类型-极小值-vs-鞍点">🏋️ 习题 3：用海森矩阵特征值判定驻点类型（极小值 vs 鞍点）</a></li>      <li class="toc-l2"><a href="#第二部分-梯度下降-momentum-与-adam-实战-对应-05b">第二部分：梯度下降、Momentum 与 Adam 实战（对应 05b）</a></li>      <li class="toc-l3"><a href="#习题-4-用梯度下降训练一元线性回归-不调公式-纯靠下山">🏋️ 习题 4：用梯度下降训练一元线性回归（不调公式，纯靠下山！）</a></li>      <li class="toc-l3"><a href="#习题-5-用-adam-优化器征服-rosenbrock-香蕉谷">🏋️ 习题 5：用 Adam 优化器征服 Rosenbrock 香蕉谷！</a></li>      <li class="toc-l2"><a href="#第三部分-微型-autograd-与拉格朗日乘子法-对应-05c">第三部分：微型 Autograd 与拉格朗日乘子法（对应 05c）</a></li>      <li class="toc-l3"><a href="#习题-6-用微型-autograd-执行-1-步梯度下降-亲眼看损失变小">🏋️ 习题 6：用微型 Autograd 执行 1 步梯度下降，亲眼看损失变小！</a></li>      <li class="toc-l3"><a href="#习题-7-拉格朗日乘子法最大化固定周长的矩形面积">🏋️ 习题 7：拉格朗日乘子法最大化固定周长的矩形面积</a></li>      <li class="toc-l3"><a href="#习题-8-可视化梯度下降在不同学习率下的收敛曲线">🏋️ 习题 8：可视化梯度下降在不同学习率下的收敛曲线</a></li>    </ul>
+  </details>
+</nav></div>
+<footer class="footer">
+  <div>AI for Materials Science · 零基础材料研究生一学期实战课程</div>
+  <div class="footer-sub">融合 LiU AI for Materials Science 脉络与 EPFL CH-457 互动实战设计 · 公开课程资源</div>
+</footer>
+<div id="auth-modal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+  <div class="auth-modal-backdrop" data-auth-close></div>
+  <div class="auth-modal-card">
+    <button type="button" class="auth-modal-close" data-auth-close aria-label="关闭">×</button>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <h2 id="auth-modal-title" class="auth-modal-title">登录以云端保存进度</h2>
+    <p class="auth-modal-desc">登录后将自动合并本浏览器的学习记录，更换设备也能同步。</p>
+    <form id="auth-form" class="auth-form">
+      <label class="auth-field" id="auth-name-wrap" hidden>
+        <span>昵称（选填）</span>
+        <input type="text" id="auth-name" name="name" maxlength="40" autocomplete="nickname" placeholder="例如：张三" />
+      </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <input type="email" id="auth-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@example.com" />
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input type="password" id="auth-password" name="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" id="auth-submit" class="auth-submit">登录</button>
+    </form>
+    <div id="auth-account-panel" class="auth-account-panel" hidden>
+      <div class="auth-user-info">
+        <div class="auth-user-name" id="auth-user-name"></div>
+        <div class="auth-user-email" id="auth-user-email"></div>
+      </div>
+      <p class="auth-sync-note">已开启云端同步，每次勾选「已学完」都会自动保存。</p>
+      <button type="button" id="auth-logout" class="auth-logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

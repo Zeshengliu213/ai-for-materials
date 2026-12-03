@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="初等函数与对数三大 AI 神技、四大激活函数折纸直觉、零基础 NumPy 向量化/广播与网格，以及 2D 向量箭头、3D 曲面与等高线地形图。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="模块 M01：数学实验台：函数、坐标系与 NumPy 几何画板 | AI for Materials Science" />
+  <meta property="og:description" content="初等函数与对数三大 AI 神技、四大激活函数折纸直觉、零基础 NumPy 向量化/广播与网格，以及 2D 向量箭头、3D 曲面与等高线地形图。" />
+  <meta property="og:site_name" content="AI for Materials Science" />  <link rel="canonical" href="https://zeshengliu213.github.io/ai-for-materials/modules/math-01-math-lab-and-functions.html" />
+  <meta property="og:url" content="https://zeshengliu213.github.io/ai-for-materials/modules/math-01-math-lab-and-functions.html" />  <meta property="og:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />
+  <meta name="twitter:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;7&#39; fill=&#39;%23141a24&#39;/%3E%3Ccircle cx=&#39;25&#39; cy=&#39;7&#39; r=&#39;2.4&#39; fill=&#39;%23c2412d&#39;/%3E%3Ctext x=&#39;16&#39; y=&#39;21&#39; font-size=&#39;13&#39; font-family=&#39;Georgia,serif&#39; font-weight=&#39;bold&#39; fill=&#39;%23faf9f5&#39; text-anchor=&#39;middle&#39;%3EAI%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="../assets/pygments.css?v=5dd6b8c1" />
+  <link rel="stylesheet" href="../assets/style.css?v=5dd6b8c1" />
+  <link rel="stylesheet" href="../assets/components.css?v=5dd6b8c1" />
+  <script>
+    window.AI4M_BASE = "../";
+    (function () {
+      try {
+        var stored = localStorage.getItem("ai4m-theme");
+        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) { /* default light */ }
+    })();
+  </script>
+  <script defer src="../assets/vendor/katex/katex.min.js"></script>
+  <script defer src="../assets/search-index.js?v=5dd6b8c1"></script>
+  <script defer src="../assets/app.js?v=5dd6b8c1"></script>  <link rel="stylesheet" href="../assets/catalog.css" />
+  <link rel="stylesheet" href="../assets/module.css" />
+  <title>模块 M01：数学实验台：函数、坐标系与 NumPy 几何画板 | AI for Materials Science</title>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到正文</a>
+<svg class="vz-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="vz-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"
+            orient="auto-start-reverse">
+      <path d="M0 1l8 4-8 4z" />
+    </marker>
+  </defs>
+</svg>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">
+      <div class="brand-seal">AI4M</div>
+      <div class="brand-text">
+        <span class="brand-title">AI for Materials Science</span>
+        <span class="brand-sub">材料人工智能实战课程 · 研究生课程门户</span>
+      </div>
+    </a>
+    <div class="global-search">
+      <input id="site-search" type="search" autocomplete="off"
+             placeholder="搜索全站课件与讲义（如 Scaffold Split / GNN）"
+             aria-label="搜索全站课件与讲义" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <div id="site-search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="../index.html">首页</a>
+      <a href="../math.html">数学基础</a>
+      <a href="../syllabus.html" class="active">课程大纲</a>
+      <a href="../guide.html">学习指南</a>
+      <a href="../guides.html">交互式讲义</a>
+      <a href="../slides.html">幻灯片</a>
+      <a href="../exercises.html">习题与答案</a>
+      <button type="button" id="auth-btn" class="auth-btn" aria-haspopup="dialog" title="登录或注册账号以云端保存学习进度">登录 / 注册</button>
+      <button type="button" id="theme-toggle" class="theme-toggle"
+              aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
+        <span aria-hidden="true" class="theme-icon-light">☀</span>
+        <span aria-hidden="true" class="theme-icon-dark">☾</span>
+      </button>
+    </nav>
+  </div>
+</header>
+<section class="mh pt-s1" aria-labelledby="module-title">
+  <div class="mh-inner">
+    <div class="mh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="../index.html">首页</a><span aria-hidden="true">/</span>        <a href="../math.html">数学基础</a><span aria-hidden="true">/</span>        <span>模块 M01</span>
+      </nav>
+
+      <div class="mh-id">
+        <span class="mh-tile" aria-hidden="true">
+          <span class="mh-tile-num">M01</span>
+          <span class="mh-tile-sym">Fn</span>
+          <span class="mh-tile-name">函数画板</span>
+        </span>
+        <div>
+          <p class="sec-kicker mh-kicker">Module M01 · 数学实验台</p>          <p class="mh-en">Math Lab, Elementary Functions &amp; Activation Geometry</p>
+        </div>
+      </div>
+
+      <h1 id="module-title" class="mh-title">数学实验台：函数、坐标系与 NumPy 几何画板</h1>
+      <p class="mh-lede">初等函数与对数三大 AI 神技、四大激活函数折纸直觉、零基础 NumPy 向量化/广播与网格，以及 2D 向量箭头、3D 曲面与等高线地形图。</p>
+
+      <div class="mh-actions">        <a class="btn btn-primary btn-lg" href="../notebooks/math-01-math-lab-and-functions/01a_functions_and_activations.html">开始第一讲 <span aria-hidden="true">→</span></a>      </div>
+
+      <dl class="mh-stats">
+        <div><dt>课件</dt><dd>3</dd></div>
+        <div><dt>习题</dt><dd>1</dd></div>
+        <div><dt>参考答案</dt><dd>2</dd></div>
+        <div><dt>数据集</dt><dd>0</dd></div>
+      </dl>
+    </div>
+
+    <aside class="mh-side">
+      <figure class="mh-figure">
+      </figure>      <div class="mh-progress" data-progress-keys="notebooks/math-01-math-lab-and-functions/01a_functions_and_activations.html,notebooks/math-01-math-lab-and-functions/01b_python_and_numpy_math_lab.html,notebooks/math-01-math-lab-and-functions/01c_geometric_visualization.html,notebooks/math-01-math-lab-and-functions/01d_exercises.html">
+        <div class="mh-progress-head">
+          <span>本模块学习进度</span>
+          <strong class="progress-count" data-progress-count>0 / 4</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" data-progress-fill></div></div>
+        <p class="hint-inline">勾选下方课件即可记录，进度保存在本浏览器。</p>
+      </div>    </aside>
+  </div>
+</section>
+
+<div class="mod-layout pt-s1">
+  <main class="mod-main" id="main-content">    <section id="lectures" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 1 · Notebooks</p>
+        <h2 class="mod-sec-title">互动实战课件</h2>
+        <p class="mod-sec-lead">按顺序学习。每份课件都可以在线阅读、下载到本地，或一键在 Colab 中运行。</p>
+      </header>
+      <ol class="nb-rows">        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-01-math-lab-and-functions/01a_functions_and_activations.html"
+                   aria-label="把 01a_functions_and_activations.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">01a</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-01-math-lab-and-functions/01a_functions_and_activations.html">01a · 初等函数、对数三大神技与 AI 激活函数直觉</a>
+            <span class="nb-file"><code>01a_functions_and_activations.ipynb</code> · 365.1 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-01-math-lab-and-functions/01a_functions_and_activations.html">阅读</a>
+            <a class="act" href="../files/_shared/519e98326b19-01a_functions_and_activations.ipynb" download="01a_functions_and_activations.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-01-math-lab-and-functions/01b_python_and_numpy_math_lab.html"
+                   aria-label="把 01b_python_and_numpy_math_lab.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">01b</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-01-math-lab-and-functions/01b_python_and_numpy_math_lab.html">01b · 零基础数学实验台：最小够用 Python 与 NumPy 向量化</a>
+            <span class="nb-file"><code>01b_python_and_numpy_math_lab.ipynb</code> · 16.5 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-01-math-lab-and-functions/01b_python_and_numpy_math_lab.html">阅读</a>
+            <a class="act" href="../files/_shared/8e4a93cb0cae-01b_python_and_numpy_math_lab.ipynb" download="01b_python_and_numpy_math_lab.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-01-math-lab-and-functions/01c_geometric_visualization.html"
+                   aria-label="把 01c_geometric_visualization.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">01c</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-01-math-lab-and-functions/01c_geometric_visualization.html">01c · 看得见的数学语言：曲线、平面向量箭头、3D 曲面与等高线地形图</a>
+            <span class="nb-file"><code>01c_geometric_visualization.ipynb</code> · 594.4 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-01-math-lab-and-functions/01c_geometric_visualization.html">阅读</a>
+            <a class="act" href="../files/_shared/1adc8e54e7a2-01c_geometric_visualization.ipynb" download="01c_geometric_visualization.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>      </ol>
+    </section>    <section id="exercises" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 2 · Exercises</p>
+        <h2 class="mod-sec-title">课后习题</h2>
+        <p class="mod-sec-lead">建议学完本模块全部课件后再做。参考答案默认折叠——先独立完成，再展开对照。
+          也可以在 <a href="../exercises.html">全部习题汇总页</a> 统一查看。</p>
+      </header>      <ol class="nb-rows">        <li class="nb-row nb-row-ex">
+          <label class="nb-check" title="标记为已完成">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-01-math-lab-and-functions/01d_exercises.html"
+                   aria-label="把 01d_exercises.ipynb 标记为已完成" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">练</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-01-math-lab-and-functions/01d_exercises.html">01d · 第一模块综合通关习题：初等函数、NumPy 向量化与几何可视化</a>
+            <span class="nb-file"><code>01d_exercises.ipynb</code> · 9.2 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-01-math-lab-and-functions/01d_exercises.html">做题</a>
+            <a class="act" href="../files/_shared/a46b3dc88371-01d_exercises.ipynb" download="01d_exercises.ipynb" title="下载 .ipynb">下载</a>            <a class="act act-sol" href="../solutions/math-01-math-lab-and-functions/01_exercises_solutions.html">答案</a>          </div>
+        </li>      </ol>    </section>    <section id="resources" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 3 · Resources</p>
+        <h2 class="mod-sec-title">参考答案与数据集</h2>
+      </header>
+      <div class="res-grid">        <article id="solutions" class="res-card">
+          <h3 class="res-title">参考答案 <span class="res-count">2</span></h3>
+          <p class="res-note">答案页默认折叠，请先独立完成再展开。</p>
+          <ul class="res-list">            <li>
+              <span class="kind-badge kind-exercise">习题答案</span>
+              <a class="res-name" href="../solutions/math-01-math-lab-and-functions/01_exercises_solutions.html">01d · 第一模块综合通关习题参考答案</a>
+              <a class="res-dl" href="../files/_shared/4cb9f8070348-01_exercises_solutions.ipynb" download="01_exercises_solutions.ipynb" title="下载 01_exercises_solutions.ipynb（228.8 KB）">↓ .ipynb</a>
+            </li>            <li>
+              <span class="kind-badge kind-lecture">课件答案</span>
+              <a class="res-name" href="../solutions/math-01-math-lab-and-functions/01_math_lab_solutions.html">Module 01 · 随堂练习参考答案（`01a`–`01c`）</a>
+              <a class="res-dl" href="../files/_shared/b8ddfebe9a8a-01_math_lab_solutions.ipynb" download="01_math_lab_solutions.ipynb" title="下载 01_math_lab_solutions.ipynb（140.1 KB）">↓ .ipynb</a>
+            </li>          </ul>
+        </article>      </div>
+    </section>    <section id="readme" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 4 · Reading</p>
+        <h2 class="mod-sec-title">模块导读与教学设计</h2>
+      </header>      <article class="markdown-body mod-article"><h1>01 — 数学实验台：函数、坐标系与 NumPy 几何画板（Math Lab &amp; Functions）</h1>
+<p>本模块面向零编程基础的学习者，用最精炼直观的方式完成两件事：</p>
+<ol>
+<li><strong>唤醒 AI 最常用的初等函数直觉</strong>（线性映射、多项式弯曲、指数放大、对数压缩 <span class="math-inline" data-tex="\log">\(\log\)</span> 的三大神技，以及神经网络如何靠激活函数折出任意非线性曲线）；</li>
+<li><strong>把 Python + NumPy + Matplotlib 变成你的私人动态几何画板</strong>——告别枯燥纸笔手算，学会用一维采样数组（<code>linspace</code>）和二维网格（<code>meshgrid</code>）画出函数曲线、平面向量箭头、三维碗状/马鞍曲面与二维等高线地图（Contour Map）。</li>
+</ol>
+<hr />
+<h2>模块结构（<code>01a</code>–<code>01d</code>）</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">序号</th>
+<th style="text-align:left">Notebook</th>
+<th style="text-align:left">核心数学直觉与可视化实验</th>
+<th style="text-align:left">对接后续 AI 核心场景</th>
+<th style="text-align:left">建议课时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>01a</strong></td>
+<td style="text-align:left"><code>01a_functions_and_activations.ipynb</code></td>
+<td style="text-align:left"><strong>函数即机器</strong>：线性函数 <span class="math-inline" data-tex="wx+b">\(wx+b\)</span> 的斜率与截距；幂与多项式；指数爆炸 vs <strong>对数 <span class="math-inline" data-tex="\ln x">\(\ln x\)</span> 三大神技</strong>（化乘为加防下溢、跨数量级压缩、单调保极值）；四大激活函数（Sigmoid / Tanh / ReLU / Softplus）折线拼装实验</td>
+<td style="text-align:left">线性回归、对数似然损失、Softmax 温度缩放、深度神经网络非线性表达</td>
+<td style="text-align:left">45–55 min</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>01b</strong></td>
+<td style="text-align:left"><code>01b_python_and_numpy_math_lab.ipynb</code></td>
+<td style="text-align:left"><strong>零基础数学实验台</strong>：Jupyter 快捷键、Python 变量/列表/函数最小子集；为什么数学计算绝不用慢循环而用 <strong>NumPy 向量化</strong>；广播机制（Broadcasting）；<code>linspace</code> 一维采样与 <code>meshgrid</code> 二维坐标网格构造</td>
+<td style="text-align:left">特征矩阵批量运算、距离矩阵计算、二维损失表面网格求值</td>
+<td style="text-align:left">50–60 min</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>01c</strong></td>
+<td style="text-align:left"><code>01c_geometric_visualization.ipynb</code></td>
+<td style="text-align:left"><strong>看得见的数学语言</strong>：<code>subplots</code> 多视角对比排版；用 <code>quiver</code> 在平面直角坐标系画向量箭头与平行四边形法则；把二元函数 <span class="math-inline" data-tex="f(x, y)">\(f(x, y)\)</span> 从 <strong>3D 曲面</strong> 投影为 <strong>2D 等高线地形图（碗面 vs 峡谷 vs 马鞍面）</strong></td>
+<td style="text-align:left">向量空间变换、梯度下降下山路径图、决策边界与概率密度热力图</td>
+<td style="text-align:left">50–60 min</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>01d</strong></td>
+<td style="text-align:left"><code>01d_exercises.ipynb</code></td>
+<td style="text-align:left"><strong>8 道综合通关习题</strong>：覆盖连乘概率下溢急救（Log-Sum）、温度缩放 Softmax、NumPy 向量化距离、ReLU 折线函数逼近抛物线、以及绘制马鞍面 <span class="math-inline" data-tex="f(x,y)=x^2-y^2">\(f(x,y)=x^2-y^2\)</span> 等高线图</td>
+<td style="text-align:left">全面检验第一模块动手能力</td>
+<td style="text-align:left">40–50 min</td>
+</tr>
+</tbody>
+</table>
+<h3>参考答案（<code>solutions/</code>）</h3>
+<ul>
+<li><code>solutions/01_math_lab_solutions.ipynb</code>：<code>01a</code>–<code>01c</code> 全部随堂练习（<code>🏋️ 练习</code>）的完整可执行解答；</li>
+<li><code>solutions/01_exercises_solutions.ipynb</code>：<code>01d_exercises.ipynb</code> 全部 8 道综合习题的完整可执行解答。</li>
+</ul>
+</article>    </section>
+
+<nav class="pager" aria-label="课程顺序导航"><span></span>  <a class="pager-link pager-next" href="../notebooks/math-01-math-lab-and-functions/01a_functions_and_activations.html" rel="next">
+    <span class="pager-label">下一讲 →</span>
+    <span class="pager-title">01a · 初等函数、对数三大神技与 AI 激活函数直觉</span>
+  </a></nav>  </main>  <aside class="mod-rail" aria-label="本页目录与模块切换">
+    <nav class="rail-block" aria-label="本页目录">
+      <p class="rail-label">本页目录</p>
+      <ol class="rail-toc"><li><a href="#lectures">互动实战课件</a></li><li><a href="#exercises">课后习题</a></li><li><a href="#resources">参考答案与数据集</a></li>        <li><a href="#readme">模块导读</a></li>
+      </ol>
+    </nav>
+    <nav class="rail-block" aria-label="切换模块">
+      <p class="rail-label">切换模块</p>
+      <ol class="rail-ptable">        <li>
+          <a class="rail-cell pt-s1 is-current"
+             href="../modules/math-01-math-lab-and-functions.html"
+             title="模块 M01：数学实验台：函数、坐标系与 NumPy 几何画板"
+aria-current="page">
+            <span class="rail-cell-num">M01</span>
+            <span class="rail-cell-sym">Fn</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s2"
+             href="../modules/math-02-linear-algebra-i-vectors-and-spaces.html"
+             title="模块 M02：线性代数（上）：向量空间、距离度量与正交投影"
+>
+            <span class="rail-cell-num">M02</span>
+            <span class="rail-cell-sym">Vc</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s2"
+             href="../modules/math-03-linear-algebra-ii-matrices-and-svd.html"
+             title="模块 M03：线性代数（下）：矩阵空间变换、特征分解与 SVD"
+>
+            <span class="rail-cell-num">M03</span>
+            <span class="rail-cell-sym">Sv</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s3"
+             href="../modules/math-04-calculus-i-derivatives-and-integrals.html"
+             title="模块 M04：微积分（上）：导数、泰勒局部逼近与数值积分"
+>
+            <span class="rail-cell-num">M04</span>
+            <span class="rail-cell-sym">Df</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s3"
+             href="../modules/math-05-calculus-ii-gradients-and-optimization.html"
+             title="模块 M05：微积分（下）与最优化：多元梯度、计算图与下山算法"
+>
+            <span class="rail-cell-num">M05</span>
+            <span class="rail-cell-sym">Gd</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s4"
+             href="../modules/math-06-probability-distributions-and-bayes.html"
+             title="模块 M06：概率论：随机变量、多元高斯与贝叶斯推断"
+>
+            <span class="rail-cell-num">M06</span>
+            <span class="rail-cell-sym">Pr</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s5"
+             href="../modules/math-07-statistics-and-information-theory.html"
+             title="模块 M07：统计推断与信息论：损失函数与正则化的真正来历"
+>
+            <span class="rail-cell-num">M07</span>
+            <span class="rail-cell-sym">Kl</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s6"
+             href="../modules/math-08-capstone-ml-from-scratch-with-numpy.html"
+             title="模块 M08：终章毕业实训：纯 NumPy 手搓四大 AI 算法"
+>
+            <span class="rail-cell-num">M08</span>
+            <span class="rail-cell-sym">Np</span>
+          </a>
+        </li>      </ol>
+    </nav>
+    <a class="rail-link" href="../exercises.html">全部习题与答案 <span aria-hidden="true">→</span></a>
+  </aside>
+</div>
+<footer class="footer">
+  <div>AI for Materials Science · 零基础材料研究生一学期实战课程</div>
+  <div class="footer-sub">融合 LiU AI for Materials Science 脉络与 EPFL CH-457 互动实战设计 · 公开课程资源</div>
+</footer>
+<div id="auth-modal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+  <div class="auth-modal-backdrop" data-auth-close></div>
+  <div class="auth-modal-card">
+    <button type="button" class="auth-modal-close" data-auth-close aria-label="关闭">×</button>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <h2 id="auth-modal-title" class="auth-modal-title">登录以云端保存进度</h2>
+    <p class="auth-modal-desc">登录后将自动合并本浏览器的学习记录，更换设备也能同步。</p>
+    <form id="auth-form" class="auth-form">
+      <label class="auth-field" id="auth-name-wrap" hidden>
+        <span>昵称（选填）</span>
+        <input type="text" id="auth-name" name="name" maxlength="40" autocomplete="nickname" placeholder="例如：张三" />
+      </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <input type="email" id="auth-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@example.com" />
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input type="password" id="auth-password" name="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" id="auth-submit" class="auth-submit">登录</button>
+    </form>
+    <div id="auth-account-panel" class="auth-account-panel" hidden>
+      <div class="auth-user-info">
+        <div class="auth-user-name" id="auth-user-name"></div>
+        <div class="auth-user-email" id="auth-user-email"></div>
+      </div>
+      <p class="auth-sync-note">已开启云端同步，每次勾选「已学完」都会自动保存。</p>
+      <button type="button" id="auth-logout" class="auth-logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

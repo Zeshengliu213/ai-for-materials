@@ -1,0 +1,2949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02b–02e · 监督学习进阶实验台：分类决策、核边界、树集成与适用域雷达</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F5F9;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --accent: #B45309;
+      --accent-light: #FFFBEB;
+      --accent-border: #FDE68A;
+      --danger: #B91C1C;
+      --danger-light: #FEF2F2;
+      --danger-border: #FECACA;
+      --teal: #0F766E;
+      --teal-light: #F0FDFA;
+      --teal-border: #99F6E4;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    section:first-of-type {
+      border-top: none;
+    }
+
+    /* Typography */
+    h1, h2, h3 {
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    h1 {
+      font-size: 2.125rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    p {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-lead {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 760px;
+      margin-bottom: 28px;
+    }
+
+    .caption {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.6;
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    /* Linear Icons */
+    .icon {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 250, 252, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-link {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background: var(--surface);
+      color: var(--primary);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 180px;
+      padding: 6px 10px 6px 32px;
+      font-size: 0.8125rem;
+      font-family: var(--font-sans);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, width 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      width: 220px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 60px 0 44px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-desc {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 740px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 36px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: #1E40AF;
+      border-color: #1E40AF;
+    }
+
+    .btn-teal {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+    }
+
+    .btn-teal:hover {
+      background: #115E59;
+      border-color: #115E59;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .stat-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-subtle {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .lab-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+
+    /* Callouts */
+    .callout {
+      display: flex;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: 18px;
+      align-items: flex-start;
+    }
+
+    .callout-info {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: #1E3A8A;
+    }
+
+    .callout-warn {
+      background: var(--accent-light);
+      border-color: var(--accent-border);
+      color: #78350F;
+    }
+
+    .callout-danger {
+      background: var(--danger-light);
+      border-color: var(--danger-border);
+      color: #7F1D1D;
+    }
+
+    .callout-teal {
+      background: var(--teal-light);
+      border-color: var(--teal-border);
+      color: #134E4A;
+    }
+
+    .callout p {
+      color: inherit;
+      font-size: 0.9375rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8rem;
+      letter-spacing: 0.02em;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tag-primary {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .tag-warn {
+      background: var(--accent-light);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .tag-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .tag-teal {
+      background: var(--teal-light);
+      color: var(--teal);
+      border-color: var(--teal-border);
+    }
+
+    /* Stepper 4 */
+    .stepper-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: all 0.15s;
+    }
+
+    .step-btn:hover {
+      border-color: var(--primary-border);
+    }
+
+    .step-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .step-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .step-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 6px 13px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Sliders & Controls */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px 20px;
+      margin: 12px 0;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+    }
+
+    .slider-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      min-width: 118px;
+      white-space: nowrap;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--primary);
+      min-width: 52px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Confusion Matrix 2x2 */
+    .cm-grid {
+      display: grid;
+      grid-template-columns: 70px 1fr 1fr;
+      gap: 6px;
+      align-items: stretch;
+      margin-top: 8px;
+      font-size: 0.82rem;
+    }
+
+    .cm-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 6px;
+      background: var(--surface-subtle);
+      border-radius: var(--radius-sm);
+    }
+
+    .cm-cell {
+      border-radius: var(--radius-sm);
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+
+    .cm-cell strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      color: var(--text);
+    }
+
+    .cm-good { background: var(--teal-light); border-color: var(--teal-border); }
+    .cm-bad  { background: var(--danger-light); border-color: var(--danger-border); }
+    .cm-warn { background: var(--accent-light); border-color: var(--accent-border); }
+
+    /* Bar Chart (CSS) */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 195px 1fr 78px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-row:last-child {
+      border-bottom: none;
+    }
+
+    .bar-label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 20px;
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .bar-fill.teal { background: var(--teal); }
+    .bar-fill.warn { background: var(--accent); }
+    .bar-fill.danger { background: var(--danger); }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+    }
+
+    svg.chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Collapsible */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-top: 14px;
+    }
+
+    summary {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details[open] summary {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-hidden {
+      display: none;
+    }
+
+    /* Back to Top */
+    .back-to-top {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .back-to-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .back-to-top:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    footer {
+      padding: 36px 0;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .kpi-grid, .stat-grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3, .controls-grid { grid-template-columns: 1fr; }
+      .stepper-4 { grid-template-columns: repeat(2, 1fr); }
+      .bar-row { grid-template-columns: 135px 1fr 62px; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">02b–02e</span>
+        <span>监督学习进阶实验台</span>
+      </a>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-workflow" class="nav-link">四讲脉络</a>
+        <a href="#sec-linear-cls" class="nav-link">02b 线性分类</a>
+        <a href="#sec-knn-svm" class="nav-link">02c kNN与SVM</a>
+        <a href="#sec-trees" class="nav-link">02d 树与集成</a>
+        <a href="#sec-validation-ad" class="nav-link">02e 验证与适用域</a>
+      </nav>
+      <div class="search-box">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="筛选章节或关键词..." aria-label="筛选章节" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M4.93 19.07L19.07 4.93"/></svg>
+        AI for Materials · 第 2 讲 b–e 交互沙盒
+      </div>
+      <h1>监督学习进阶：分类决策、核边界、树集成与适用域雷达</h1>
+      <p class="hero-desc">
+        在 <strong>8,438</strong> 个脱盐单组分 AqSolDB 分子与材料基准（Ward 2016 金属/绝缘体、并苯外推序列、有机半导体探针）上，无需安装 Python，直接在浏览器中实时运行<strong>逻辑回归梯度下降</strong>、<strong>RBF-SVM 对偶求解</strong>、<strong>CART/随机森林 Bagging</strong> 与<strong>多指标适用域诊断</strong>。
+      </p>
+      <div class="hero-actions">
+        <a href="#sec-linear-cls" class="btn btn-primary">
+          <span>进入 02b 分类决策沙盒</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </a>
+        <a href="#sec-validation-ad" class="btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <span>直达 02e 适用域雷达</span>
+        </a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">AqSolDB 纯净样本矩阵</div>
+          <div class="kpi-value">8,438 × 17</div>
+          <div class="kpi-sub">剔除含 <code>.</code> 盐类后的单组分分子</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">17 维逻辑回归 ROC-AUC</div>
+          <div class="kpi-value" style="color: var(--primary);">0.936</div>
+          <div class="kpi-sub">区分难溶废品 (log <em>S</em> &lt; -4.0)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">随机森林最优测试 RMSE</div>
+          <div class="kpi-value" style="color: var(--teal);">1.015</div>
+          <div class="kpi-sub">150 棵树 · OOB <em>R</em>² = 0.817</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">5-NN 适用域 95% 警戒线</div>
+          <div class="kpi-value" style="color: var(--accent);">1.77</div>
+          <div class="kpi-sub">标准化欧氏距离 <em>Q</em><sub>0.95</sub> 阈值</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 4-Stage Workflow Stepper -->
+    <section id="sec-workflow" data-keywords="监督学习 流程 02b 02c 02d 02e 分类 核函数 树模型 交叉验证 适用域">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        1. 从回归入门到稳健材料建模：02b–02e 四大核心模块
+      </h2>
+      <p class="section-lead">
+        真实材料筛选既要做“能不能合成/是否易溶”的<strong>离散分类决策</strong>，也要用<strong>非线性的核与集成算法</strong>提高精度，更要用<strong>防泄漏交叉验证与适用域雷达</strong>守住物理可信边界。
+      </p>
+
+      <div class="stepper-4" role="tablist" aria-label="监督学习进阶四讲">
+        <button class="step-btn active" data-step="0">
+          <span class="step-num">02b · 线性分类</span>
+          <span class="step-title">阈值与代价敏感</span>
+        </button>
+        <button class="step-btn" data-step="1">
+          <span class="step-num">02c · 距离与核</span>
+          <span class="step-title">特征缩放与 RBF 间隔</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">02d · 树与集成</span>
+          <span class="step-title">方差缩减与外推盲区</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">02e · 工业防坑</span>
+          <span class="step-title">防泄漏 CV 与适用域</span>
+        </button>
+      </div>
+
+      <div class="card" id="stepDetailCard">
+        <span id="stepDetailBadge" class="tag tag-primary">02b · 线性分类与概率决策</span>
+        <h3 id="stepDetailTitle" style="margin-top: 10px;">从 70.6% 准确率陷阱到代价敏感阈值 τ</h3>
+        <p id="stepDetailDesc">
+          在 AqSolDB 二分类（log <em>S</em> &lt; -4.0 难溶废品占 29.5%）中，全猜“可溶”的傻瓜基线准确率高达 70.6% 但召回率为 0。逻辑回归通过 Sigmoid 输出后验概率 <em>p</em>(<em>y</em>=1|<strong>x</strong>)，允许实验科学家调节阈值 τ 以平衡漏检成本 <em>c</em><sub>FN</sub> 与误报成本 <em>c</em><sub>FP</sub>。
+        </p>
+        <div id="stepDetailOutcome" class="caption" style="color: var(--primary); font-weight: 600;">
+          对应沙盒：下方第 2 节可实时拖动 w₁, w₂, b, τ 或一键执行二元交叉熵梯度下降。
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: 02b Linear Classification, Threshold & Cost Matrix -->
+    <section id="sec-linear-cls" data-keywords="02b 逻辑回归 Sigmoid 决策边界 梯度下降 阈值 ROC PR 混淆矩阵 准确率陷阱 Softmax Ward 2016">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 20 20 3"/><circle cx="7" cy="8" r="2"/><circle cx="17" cy="16" r="2"/></svg>
+        2. 02b · 线性分类边界、Sigmoid 概率与成本敏感 ROC/PR 沙盒
+      </h2>
+      <p class="section-lead">
+        感知机只能在二维平面硬划一条线且遇到不可分数据时震荡；逻辑回归则拟合平滑的 Sigmoid 概率场 <em>p</em>(<strong>x</strong>) = 1 / (1 + exp(-(<em>w</em><sub>1</sub><em>x</em><sub>1</sub> + <em>w</em><sub>2</sub><em>x</em><sub>2</sub> + <em>b</em>)))，并将阈值 τ 与实验筛选代价挂钩。
+      </p>
+
+      <div class="lab-panel">
+        <div class="toolbar">
+          <div class="tabs" style="margin-bottom: 0;" role="tablist" aria-label="分类数据集切换">
+            <button class="tab-btn active" data-clsdataset="aqsoldb">AqSolDB 难溶筛选 (log <em>S</em> &lt; -4.0)</button>
+            <button class="tab-btn" data-clsdataset="ward2016">Ward 2016 金属 / 绝缘体带隙筛查</button>
+          </div>
+          <div class="btn-group">
+            <button id="btnFitGd" class="btn btn-primary btn-sm" type="button">自动拟合梯度下降 (Fit GD)</button>
+            <button id="btnBestTau" class="btn btn-teal btn-sm" type="button">切换至最小成本阈值 τ*</button>
+            <button id="btnResetLinear" class="btn btn-sm" type="button">重置手动参数</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-wrap">
+            <label for="w1Slider" class="slider-label">权重 <em>w</em><sub>1</sub>（横轴）</label>
+            <input id="w1Slider" type="range" min="-4.0" max="4.0" step="0.1" value="1.6" />
+            <span id="w1Val" class="slider-val">1.6</span>
+          </div>
+          <div class="slider-wrap">
+            <label for="w2Slider" class="slider-label">权重 <em>w</em><sub>2</sub>（纵轴）</label>
+            <input id="w2Slider" type="range" min="-4.0" max="4.0" step="0.1" value="1.2" />
+            <span id="w2Val" class="slider-val">1.2</span>
+          </div>
+          <div class="slider-wrap">
+            <label for="bSlider" class="slider-label">偏置 <em>b</em>（截距）</label>
+            <input id="bSlider" type="range" min="-3.0" max="3.0" step="0.1" value="-0.6" />
+            <span id="bVal" class="slider-val">-0.6</span>
+          </div>
+          <div class="slider-wrap">
+            <label for="tauSlider" class="slider-label">判决阈值 τ</label>
+            <input id="tauSlider" type="range" min="0.10" max="0.90" step="0.01" value="0.50" />
+            <span id="tauVal" class="slider-val">0.50</span>
+          </div>
+        </div>
+        <div class="slider-wrap" style="max-width: 500px;">
+          <label for="costSlider" class="slider-label">漏报惩罚比 <em>c</em><sub>FN</sub>/<em>c</em><sub>FP</sub></label>
+          <input id="costSlider" type="range" min="1" max="10" step="1" value="3" />
+          <span id="costVal" class="slider-val">3 : 1</span>
+        </div>
+
+        <div class="grid-2" style="margin-top: 14px;">
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="margin:0;">二维特征空间与 Sigmoid 概率等高线</h3>
+              <span id="clsPlaneTag" class="tag tag-primary">n = 60 标准化样本</span>
+            </div>
+            <svg id="linearPlaneSvg" class="chart-svg" viewBox="0 0 440 360" aria-label="线性分类二维概率场"></svg>
+            <div class="legend-row">
+              <span><strong style="color:#475569;">--</strong> 虚线: <em>p</em> = 0.50</span>
+              <span><strong style="color:#0F172A;">—</strong> 实线: <em>p</em> = τ 决策面</span>
+              <span><strong style="color:var(--danger);">●</strong> 正例 (<em>y</em>=1)</span>
+              <span><strong style="color:var(--primary);">●</strong> 负例 (<em>y</em>=0)</span>
+              <span><strong style="color:var(--accent);">◎</strong> 错判 (FP/FN)</span>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="margin:0;">实时 ROC 曲线与 Precision–Recall 曲线</h3>
+              <span id="aucBadge" class="tag tag-teal">ROC-AUC: 0.900</span>
+            </div>
+            <svg id="rocPrSvg" class="chart-svg" viewBox="0 0 480 280" aria-label="ROC与PR曲线"></svg>
+            <div class="legend-row">
+              <span><strong style="color:var(--primary);">●</strong> 当前阈值 τ 工作点</span>
+              <span><strong style="color:var(--accent);">◆</strong> 代价最小最优 τ*</span>
+              <span id="gdLossNote" class="caption">交叉熵损失 L = —</span>
+            </div>
+
+            <div class="cm-grid" style="margin-top: 12px;">
+              <div class="cm-head">真实 \ 预测</div>
+              <div class="cm-head">预测负类 (0)</div>
+              <div class="cm-head">预测正类 (1)</div>
+              <div class="cm-head">实际负类 (0)</div>
+              <div class="cm-cell cm-good"><strong id="cmTn">0</strong><span>TN (真负)</span></div>
+              <div class="cm-cell cm-warn"><strong id="cmFp">0</strong><span>FP (误报)</span></div>
+              <div class="cm-head">实际正类 (1)</div>
+              <div class="cm-cell cm-bad"><strong id="cmFn">0</strong><span>FN (漏检)</span></div>
+              <div class="cm-cell cm-good"><strong id="cmTp">0</strong><span>TP (检出)</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-grid-4" style="margin-top: 14px;">
+          <div class="card-subtle">
+            <div class="caption">准确率 / F1 分数</div>
+            <div id="clsAccF1" style="font-size: 1.15rem; font-weight: 700; font-family: var(--font-mono);">—</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">精确率 P / 召回率 R</div>
+            <div id="clsPrRe" style="font-size: 1.15rem; font-weight: 700; font-family: var(--font-mono);">—</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">当前筛选总代价</div>
+            <div id="clsCostReadout" style="font-size: 1.15rem; font-weight: 700; font-family: var(--font-mono); color: var(--danger);">—</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">最优成本阈值 τ*</div>
+            <div id="clsBestTauReadout" style="font-size: 1.15rem; font-weight: 700; font-family: var(--font-mono); color: var(--teal);">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="callout callout-danger" style="margin-top: 0;">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <div>
+            <p><strong>准确率陷阱（Accuracy Trap）：</strong>在 8,438 条 AqSolDB 数据中，难溶样本（log <em>S</em> &lt; -4.0）共 2,486 条（29.5%），可溶样本 5,952 条（70.5%）。<code>DummyClassifier(strategy="most_frequent")</code> 永远预测可溶，即可拿到 <strong>Accuracy = 0.706</strong>，但对难溶废品的 <strong>Precision = 0.000、Recall = 0.000</strong>！</p>
+            <p style="margin-top: 8px; font-size: 0.85rem;">课程实测参考：2D 感知机在 <code>[MolLogP, MolWt]</code> 上仅 <code>Acc = 0.751, Recall = 0.155</code>；17 维全特征逻辑回归可达 <code>ROC-AUC = 0.936</code>，阈值 0.30 / 0.50 / 0.70 对应 F1 = 0.790 / 0.782 / 0.721。</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th colspan="4">02b 基准：Softmax 三分类溶解度混淆矩阵（Acc = 0.722 · Macro-F1 = 0.725）</th>
+              </tr>
+              <tr>
+                <th>真实类别（样本数）</th>
+                <th>预测：易溶 (&gt;-2)</th>
+                <th>预测：中等 (-4..-2)</th>
+                <th>预测：难溶 (&lt;-4)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>易溶 Soluble</strong> (3,054)</td>
+                <td><strong style="color:var(--teal);">479</strong></td>
+                <td>121</td>
+                <td>11</td>
+              </tr>
+              <tr>
+                <td><strong>中等 Moderate</strong> (2,898)</td>
+                <td>142</td>
+                <td><strong style="color:var(--primary);">367</strong></td>
+                <td>71</td>
+              </tr>
+              <tr>
+                <td><strong>难溶 Insoluble</strong> (2,486)</td>
+                <td>16</td>
+                <td>108</td>
+                <td><strong style="color:var(--danger);">373</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: 02c kNN vs RBF-SVM -->
+    <section id="sec-knn-svm" data-keywords="02c kNN 近邻 SVM 支持向量机 RBF 核函数 间隔 支持向量 特征缩放 StandardScaler 过拟合">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+        3. 02c · kNN 近邻、特征量纲陷阱与 RBF-SVM 对偶间隔沙盒
+      </h2>
+      <p class="section-lead">
+        当材料相界呈同心圆或弯月形时，线性超平面会彻底失效。在 70% 训练 / 30% 测试集上实时对比 <strong>kNN 投票</strong>与 <strong>RBF-SVM 对偶求解器</strong>（0 ≤ α<sub>i</sub> ≤ <em>C</em>），亲手观察支持向量与 <em>C</em>/γ 如何主导过拟合。
+      </p>
+
+      <div class="lab-panel">
+        <div class="toolbar">
+          <div class="tabs" style="margin-bottom: 0;" role="tablist" aria-label="非线性数据集切换">
+            <button class="tab-btn active" data-knndataset="circles">同心环相界 (make_circles)</button>
+            <button class="tab-btn" data-knndataset="moons">交错溶解度带 (Two Moons)</button>
+            <button class="tab-btn" data-knndataset="scale">量纲陷阱 (MolWt vs HDonors)</button>
+          </div>
+          <div class="tabs" style="margin-bottom: 0;" role="tablist" aria-label="模型算法选择">
+            <button class="tab-btn active" data-clfmode="svm_rbf">RBF-SVM 对偶求解</button>
+            <button class="tab-btn" data-clfmode="svm_lin">线性 SVM 对照</button>
+            <button class="tab-btn" data-clfmode="knn">kNN 近邻分类</button>
+          </div>
+        </div>
+
+        <div id="svmControlsRow" class="controls-grid">
+          <div class="slider-wrap">
+            <label for="svmCSlider" class="slider-label">惩罚系数 log<sub>10</sub>(<em>C</em>)</label>
+            <input id="svmCSlider" type="range" min="-0.7" max="2.0" step="0.05" value="1.0" />
+            <span id="svmCVal" class="slider-val">10.0</span>
+          </div>
+          <div id="gammaSliderWrap" class="slider-wrap">
+            <label for="svmGammaSlider" class="slider-label">核宽度参数 γ</label>
+            <input id="svmGammaSlider" type="range" min="0.2" max="10.0" step="0.2" value="1.6" />
+            <span id="svmGammaVal" class="slider-val">1.6</span>
+          </div>
+        </div>
+
+        <div id="knnControlsRow" class="controls-grid" style="display: none;">
+          <div class="slider-wrap">
+            <label for="knnKSlider" class="slider-label">近邻数 <em>k</em></label>
+            <input id="knnKSlider" type="range" min="1" max="35" step="1" value="5" />
+            <span id="knnKVal" class="slider-val">k = 5</span>
+          </div>
+          <div class="slider-wrap">
+            <span class="slider-label">投票权重方式</span>
+            <div class="tabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-knnweight="uniform">等权 (uniform)</button>
+              <button class="tab-btn" data-knnweight="distance">距离反比 (distance)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="scaleTrapBar" class="callout callout-warn" style="margin-top: 4px; margin-bottom: 14px; display: none; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+          <p id="scaleTrapMsg" style="font-size: 0.875rem; margin: 0;">
+            <strong>量纲碾压预警：</strong>ΔMolWt = 200 vs ΔNumHDonors = 2 → 欧氏距离平方 <em>d</em>² = 200² + 2² = <strong>40,004</strong>，氢键供体被完全淹没！
+          </p>
+          <button id="btnToggleScale" class="btn btn-primary btn-sm" type="button">开启 StandardScaler 标准化</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="margin:0;">36×36 实时决策网格、±1 间隔带与支持向量</h3>
+              <span id="clfBadge" class="tag tag-primary">RBF-SVM · 70/30 Split</span>
+            </div>
+            <svg id="knnSvmSvg" class="chart-svg" viewBox="0 0 440 360" aria-label="kNN与SVM二维决策边界"></svg>
+            <div class="legend-row">
+              <span><strong style="color:#0F172A;">—</strong> 决策面 (<em>f</em>=0)</span>
+              <span><strong style="color:#64748B;">--</strong> 间隔带 (<em>f</em>=±1)</span>
+              <span><strong>○</strong> 训练集</span>
+              <span><strong>▲</strong> 测试集</span>
+              <span><strong style="color:var(--accent);">◎</strong> 支持向量 (α<sub>i</sub> &gt; 10⁻³)</span>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="grid-2" style="gap:12px;">
+              <div class="card-subtle">
+                <div class="caption">训练集准确率 / 误差</div>
+                <div id="clfTrainMetric" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono);">—</div>
+              </div>
+              <div class="card-subtle">
+                <div class="caption">测试集准确率 / 误差</div>
+                <div id="clfTestMetric" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--primary);">—</div>
+              </div>
+              <div class="card-subtle">
+                <div class="caption">过拟合间隙 (Train − Test)</div>
+                <div id="clfGapMetric" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono);">—</div>
+              </div>
+              <div class="card-subtle">
+                <div id="clfExtraLabel" class="caption">支持向量数量 (SV)</div>
+                <div id="clfExtraMetric" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); color: var(--accent);">—</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <span id="clfDiagTag" class="tag tag-teal">诊断结论</span>
+              <h3 id="clfDiagTitle" style="margin-top: 8px;">模型复杂度与核尺度分析</h3>
+              <p id="clfDiagText" style="font-size: 0.9rem; margin-bottom: 0;">—</p>
+            </div>
+
+            <div class="callout callout-info" style="margin-top: 0;">
+              <p style="font-size: 0.875rem;">
+                <strong>课程基准（02c）：</strong>在 <code>make_circles</code> 上线性 SVM 仅 <code>Acc = 0.58</code>，RBF-SVM 达 <code>1.00</code>；在 AqSolDB 17 维回归中，未缩放 kNN (<em>k</em>=7) Test RMSE = <code>1.356</code>，标准化后降至 <code>1.118</code>，而 <code>SVR(C=10, γ="scale")</code> 进一步降至 <strong>1.054</strong>（<em>R</em>² = 0.797）。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: 02d Decision Trees, Random Forest Bagging & Acene Extrapolation -->
+    <section id="sec-trees" data-keywords="02d 决策树 CART Gini 随机森林 Bagging OOB 方差缩减 并苯 外推 叶子锁死">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22v-7"/><path d="M5 15l7-11 7 11H5z"/></svg>
+        4. 02d · CART 决策树深度 vs 随机森林 Bagging 降方差与并苯外推压力测试
+      </h2>
+      <p class="section-lead">
+        单棵 CART 树只按单维正交切分基尼不纯度 <em>G</em> = 1 − Σ <em>p</em><sub>k</sub>²，深度过大时切出锯齿过拟合块；随机森林通过自助采样（Bootstrap，天然留出约 <em>e</em>⁻¹ ≈ 36.8% OOB 袋外样本）与随机子特征投票将方差压低为 <strong>ρσ² + ((1−ρ)/<em>M</em>)σ²</strong>，但仍无法突破训练集叶节点极值做外推。
+      </p>
+
+      <div class="lab-panel">
+        <div class="controls-grid">
+          <div class="slider-wrap">
+            <label for="treeDepthSlider" class="slider-label">最大树深 <code>max_depth</code></label>
+            <input id="treeDepthSlider" type="range" min="1" max="8" step="1" value="4" />
+            <span id="treeDepthVal" class="slider-val">4</span>
+          </div>
+          <div class="slider-wrap">
+            <label for="rfTreesSlider" class="slider-label">森林树数 <em>M</em></label>
+            <input id="rfTreesSlider" type="range" min="1" max="30" step="1" value="15" />
+            <span id="rfTreesVal" class="slider-val">15 棵</span>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="margin:0;">左：单棵 CART 决策树（正交阶梯切割）</h3>
+              <span id="cartStatsTag" class="tag tag-warn">Train — / Test —</span>
+            </div>
+            <svg id="cartSvg" class="chart-svg" viewBox="0 0 420 320" aria-label="单棵CART决策树边界"></svg>
+          </div>
+
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="margin:0;">右：随机森林集成（<em>M</em> 棵树概率平均）</h3>
+              <span id="rfStatsTag" class="tag tag-teal">Test — / OOB —</span>
+            </div>
+            <svg id="rfSvg" class="chart-svg" viewBox="0 0 420 320" aria-label="随机森林集成概率场"></svg>
+          </div>
+        </div>
+
+        <div class="stat-grid-4" style="margin-top: 14px;">
+          <div class="card-subtle">
+            <div class="caption">单树 Train / Test 准确率</div>
+            <div id="treeSingleAcc" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono);">—</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">随机森林 Test / OOB</div>
+            <div id="treeRfAcc" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono); color: var(--teal);">—</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">树间平均相关性 ρ</div>
+            <div id="treeRhoVal" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono);">—</div>
+          </div>
+          <div class="card-subtle">
+            <div class="caption">集成方差比 Var(<em>f̄</em>)/σ²</div>
+            <div id="treeVarRatio" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono); color: var(--primary);">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acene Extrapolation Pressure Test -->
+      <div class="grid-2" style="margin-top: 22px;">
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin:0;">并苯外推压力测试（仅训练 <em>N</em> ≤ 3 环分子）</h3>
+            <span class="tag tag-danger">02d 叶子均值锁死</span>
+          </div>
+          <svg id="aceneExtrapSvg" class="chart-svg" viewBox="0 0 440 270" aria-label="并苯外推曲线对比"></svg>
+          <div class="legend-row">
+            <span><strong style="color:var(--text);">● 实线</strong>：物理趋势 / 实测参考</span>
+            <span><strong style="color:var(--primary);">▲ 虚线</strong>：Ridge 线性外推</span>
+            <span><strong style="color:var(--danger);">■ 虚线</strong>：随机森林平台锁死</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div id="aceneDetailBox">
+            <span class="tag tag-danger">外推诊断 · 点击左侧图节点切换 N=1..5</span>
+            <h3 style="margin-top: 10px;">N = 5 · 并五苯 (Pentacene)</h3>
+            <p style="font-size: 0.9375rem;">
+              只用芳香环数 <code>NumAromaticRings ≤ 3</code> 的分子训练时：Ridge 线性模型顺着斜率外推至 <strong>-6.38</strong>（仍偏高但保住单调下降物理趋势），而随机森林的预测值受限于训练集最难溶叶子节点平均值，被硬生生卡死在 <strong>-7.25</strong> 附近停滞！
+            </p>
+          </div>
+          <div class="callout callout-warn" style="margin-top: 12px;">
+            <p style="font-size: 0.875rem;">
+              <strong>02d 性能基准：</strong>在 AqSolDB 17 维回归上，单棵未剪枝树（<code>max_depth=None</code>）训练 RMSE = <code>0.065</code> 但测试升至 <code>1.418</code>；<code>RandomForest(150)</code> 降至 <code>1.015</code>（OOB <em>R</em>² = 0.817），优于 <code>XGBoost (1.029)</code> 与 <code>GBDT (1.047)</code>。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: 02e Cross-Validation Leakage & Multi-Metric Applicability Domain Radar -->
+    <section id="sec-validation-ad" data-keywords="02e 交叉验证 GroupKFold 数据泄漏 Pipeline 适用域 5-NN Leverage 杠杆率 Tanimoto Aspirin BTBT C8-BTBT Rubrene">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        5. 02e · 交叉验证防泄漏与三维适用域（AD）雷达
+      </h2>
+      <p class="section-lead">
+        随机划分在高度相似的化学数据集上会制造虚假乐观分数；同时，部署任何 QSAR/材料模型前，必须用<strong>距离密度（5-NN）</strong>、<strong>杠杆值（Hat-Matrix Leverage）</strong>与<strong>结构指纹相似度（Tanimoto）</strong>三重指标拦截域外外推分子。
+      </p>
+
+      <!-- Part A: CV Split & Leakage Trap -->
+      <div class="lab-panel">
+        <div class="toolbar">
+          <div>
+            <h3 style="margin:0;">Part A · 划分策略与数据泄漏压测（02e 实测对比）</h3>
+            <p class="caption" style="margin:0;">切换划分方式并尝试打开“先标准化全集”泄漏开关，观察真实泛化误差与虚假虚高分数的反差。</p>
+          </div>
+          <button id="leakageToggleBtn" class="btn btn-sm" type="button">数据泄漏状态：安全（Pipeline 内置缩放）</button>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="交叉验证划分方式">
+          <button class="tab-btn active" data-splitmode="random">Random 5-Fold CV</button>
+          <button class="tab-btn" data-splitmode="group">Ring-Family GroupKFold(5)</button>
+          <button class="tab-btn" data-splitmode="size">Size Extrapolation (&gt;22 重原子)</button>
+        </div>
+
+        <div class="grid-2" style="align-items: center;">
+          <div>
+            <div class="bar-row" style="grid-template-columns: 165px 1fr 85px;">
+              <div class="bar-label">当前验证集 RMSE</div>
+              <div class="bar-track"><div id="cvBarFill" class="bar-fill" style="width: 55%;"></div></div>
+              <div id="cvBarVal" class="bar-val">0.999</div>
+            </div>
+            <div class="bar-row" style="grid-template-columns: 165px 1fr 85px;">
+              <div class="bar-label">基准 Random 5-Fold</div>
+              <div class="bar-track"><div class="bar-fill teal" style="width: 55%;"></div></div>
+              <div class="bar-val">0.999</div>
+            </div>
+            <p id="cvDiagNote" class="caption" style="margin-top: 10px;">
+              Random 5-Fold（0.999 ± 0.038）：同骨架异构体分散到训练折与验证折，指标最乐观，容易掩盖骨架外推短板。
+            </p>
+          </div>
+
+          <div id="leakageCallout" class="callout callout-teal" style="margin-top: 0;">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            <p id="leakageText" style="font-size: 0.9rem;">
+              <strong>Pipeline 隔离已启用：</strong><code>ColumnTransformer</code>（数值中位数填充 + <code>StandardScaler</code> 与分类 <code>OneHotEncoder</code>）仅在每个 CV 训练折内部 <code>fit()</code>，在含 8% 缺失值的脏表上稳健取得 <code>Test RMSE = 1.427</code>。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Part B: Live Interactive Multi-Metric AD Radar -->
+      <div class="lab-panel">
+        <div class="toolbar">
+          <div>
+            <h3 style="margin:0;">Part B · 交互式三维适用域雷达（点击画布任意位置放置待测分子 <em>x</em>*）</h3>
+            <p class="caption" style="margin:0;">在 45 个标准化 AqSolDB 训练集分子云上，实时联动计算 5-NN 距离、Hat 杠杆值与 Tanimoto 相似度。</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-primary" data-adprobe="aspirin" type="button">Aspirin</button>
+            <button class="btn btn-sm" data-adprobe="btbt" type="button">BTBT</button>
+            <button class="btn btn-sm" data-adprobe="c8btbt" type="button">C8-BTBT</button>
+            <button class="btn btn-sm" data-adprobe="rubrene" type="button">Rubrene</button>
+          </div>
+        </div>
+
+        <div class="slider-wrap" style="max-width: 480px;">
+          <label for="tanimotoSlider" class="slider-label">指纹相似度警戒线 <em>T</em><sub>min</sub></label>
+          <input id="tanimotoSlider" type="range" min="0.30" max="0.80" step="0.05" value="0.50" />
+          <span id="tanimotoThreshVal" class="slider-val">0.50</span>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="margin:0;">标准化特征云 (<em>z</em><sub>1</sub> = MolLogP, <em>z</em><sub>2</sub> = MolWt)</h3>
+              <span id="adCoordTag" class="tag">点击 SVG 移动探针</span>
+            </div>
+            <svg id="adRadarSvg" class="chart-svg" viewBox="0 0 460 360" style="cursor: crosshair;" aria-label="适用域交互雷达图"></svg>
+            <div class="legend-row">
+              <span><strong style="color:#64748B;">●</strong> 训练集分子 (n=45)</span>
+              <span><strong style="color:var(--teal);">--</strong> <em>h</em>* = <em>h</em><sub>crit</sub> 杠杆边界</span>
+              <span><strong style="color:var(--primary);">--</strong> 5-NN 连线</span>
+              <span><strong style="color:var(--danger);">★</strong> 当前待测分子 <em>x</em>*</span>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card" id="adVerdictCard">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h3 id="adProbeTitle" style="margin:0;">Aspirin（阿司匹林）</h3>
+                <span id="adVerdictBadge" class="tag tag-teal">✓ 适用域内 (Reliable)</span>
+              </div>
+              <p id="adProbeDesc" class="caption" style="margin-top:6px; margin-bottom:0;">
+                常见小分子药物骨架，位于训练集稠密核心，三项指标均处于安全阈值以内。
+              </p>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>AD 判据</th>
+                    <th>实时计算值</th>
+                    <th>安全警戒线</th>
+                    <th>状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>1. 5-NN 标准化距离</strong> (<em>d</em><sub>AD</sub>)</td>
+                    <td id="adDistVal" style="font-family:var(--font-mono); font-weight:700;">—</td>
+                    <td><em>Q</em><sub>0.95</sub> = 1.77</td>
+                    <td id="adDistState">—</td>
+                  </tr>
+                  <tr>
+                    <td><strong>2. Hat 矩阵杠杆值</strong> (<em>h</em>*)</td>
+                    <td id="adLevVal" style="font-family:var(--font-mono); font-weight:700;">—</td>
+                    <td>3<em>p</em>/<em>n</em> = 0.200</td>
+                    <td id="adLevState">—</td>
+                  </tr>
+                  <tr>
+                    <td><strong>3. 最大 Tanimoto 相似度</strong></td>
+                    <td id="adTanVal" style="font-family:var(--font-mono); font-weight:700;">—</td>
+                    <td id="adTanThreshCell"><em>T</em><sub>c</sub> ≥ 0.50</td>
+                    <td id="adTanState">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <details style="margin-top: 0;">
+              <summary>
+                <span>查看参考代码：Pipeline 防泄漏与 5-NN 适用域计算</span>
+                <span class="caption">展开 / 折叠</span>
+              </summary>
+              <pre><code>from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import GroupKFold, cross_val_score
+from sklearn.neighbors import NearestNeighbors
+
+pipe = Pipeline([("prep", ColumnTransformer(...)), ("rf", RandomForestRegressor())])
+scores = cross_val_score(pipe, X, y, cv=GroupKFold(5), groups=ring_family)
+
+nn = NearestNeighbors(n_neighbors=5).fit(X_train_scaled)
+d_ad = nn.kneighbors(X_query_scaled)[0].mean(axis=1)  # 警戒线 Q_0.95 = 1.77</code></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      AI for Materials · 02b–02e 监督学习进阶实验台 · 下一步进入 <code>03</code> 无监督学习：降维（PCA / t-SNE）与化学空间聚类发现
+    </div>
+  </footer>
+
+  <button id="backToTop" class="back-to-top" aria-label="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    // =========================================================================
+    // Deterministic PRNG helper (Mulberry32)
+    // =========================================================================
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      const u = Math.max(1e-9, rng());
+      const v = rng();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+
+    // =========================================================================
+    // 1. 4-Stage Workflow Stepper
+    // =========================================================================
+    const stepItems = [
+      {
+        badge: "02b · 线性分类与概率决策",
+        title: "从 70.6% 准确率陷阱到代价敏感阈值 τ",
+        desc: "在 AqSolDB 二分类（log S < -4.0 难溶废品占 29.5%）中，全猜“可溶”的傻瓜基线准确率高达 70.6% 但召回率为 0。逻辑回归通过 Sigmoid 输出后验概率 p(y=1|x)，允许实验科学家调节阈值 τ 以平衡漏检成本 c_FN 与误报成本 c_FP。",
+        outcome: "对应沙盒：下方第 2 节可实时拖动 w₁, w₂, b, τ 或一键执行二元交叉熵梯度下降。"
+      },
+      {
+        badge: "02c · 距离近邻与核升维",
+        title: "标准化的生死意义与 RBF-SVM 对偶支持向量",
+        desc: "当分子量差 200 而氢键供体差 2 时，未缩放欧氏距离平方 200² + 2² = 40,004 会彻底淹没化学极性；StandardScaler 标准化与 RBF 核升维能精准切开同心环与弯月相界，通过正则系数 C 与核宽度 γ 控制间隔宽窄。",
+        outcome: "对应沙盒：下方第 3 节可实时求解 RBF-SVM 对偶规划，观察 ±1 间隔带与支持向量数量。"
+      },
+      {
+        badge: "02d · 决策树与集成降方差",
+        title: "CART 阶梯切分、Bagging OOB 与并苯外推盲区",
+        desc: "单棵深树容易记忆噪声形成锯齿孤岛；随机森林对 M 个 Bootstrap 子树投票（自然留出 36.8% OOB 样本），在保持低偏差的同时将方差压低为 ρσ² + ((1-ρ)/M)σ²。但受限于叶节点样本均值，所有树模型均无法向训练区间外外推。",
+        outcome: "对应沙盒：下方第 4 节左右双图同屏对比单树 vs 随机森林，并可交互检视并苯 N=1..5 外推锁死。"
+      },
+      {
+        badge: "02e · 防泄漏交叉验证与适用域",
+        title: "GroupKFold 骨架隔离与三重适用域雷达",
+        desc: "先把全集 fit_transform 再做交叉验证会引发数据泄漏；随机划分（RMSE 0.999）也会高估模型能力，必须使用 Ring-Family GroupKFold（1.154）与尺寸外推测试（1.568）。部署时需同时核验 5-NN 距离、Hat 杠杆值与 Tanimoto 相似度。",
+        outcome: "对应沙盒：下方第 5 节支持自由点击画布放置待测分子，实时计算三大适用域警戒指标。"
+      }
+    ];
+
+    document.querySelectorAll(".step-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".step-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const d = stepItems[Number(btn.dataset.step)];
+        document.getElementById("stepDetailBadge").textContent = d.badge;
+        document.getElementById("stepDetailTitle").textContent = d.title;
+        document.getElementById("stepDetailDesc").textContent = d.desc;
+        document.getElementById("stepDetailOutcome").textContent = d.outcome;
+      });
+    });
+
+    // =========================================================================
+    // 2. Sandbox 1: Linear Decision Boundary, Sigmoid & ROC/PR/Cost Matrix
+    // =========================================================================
+    function buildClsDatasets() {
+      const rng1 = createRng(202602);
+      const aqsoldb = [];
+      for (let i = 0; i < 60; i++) {
+        const isPos = i < 18; // 30% positive (logS < -4.0)
+        const x1 = isPos ? 0.95 + gauss(rng1) * 0.68 : -0.45 + gauss(rng1) * 0.78;
+        const x2 = isPos ? 0.78 + gauss(rng1) * 0.72 : -0.35 + gauss(rng1) * 0.75;
+        aqsoldb.push({ x1: Math.max(-2.6, Math.min(2.6, x1)), x2: Math.max(-2.6, Math.min(2.6, x2)), y: isPos ? 1 : 0 });
+      }
+      const rng2 = createRng(201609);
+      const ward2016 = [];
+      for (let i = 0; i < 60; i++) {
+        const isPos = i < 24; // 40% insulator (Eg > 0)
+        const x1 = isPos ? 0.85 + gauss(rng2) * 0.62 : -0.62 + gauss(rng2) * 0.66;
+        const x2 = isPos ? -0.65 + gauss(rng2) * 0.65 : 0.55 + gauss(rng2) * 0.70;
+        ward2016.push({ x1: Math.max(-2.6, Math.min(2.6, x1)), x2: Math.max(-2.6, Math.min(2.6, x2)), y: isPos ? 1 : 0 });
+      }
+      return {
+        aqsoldb: {
+          pts: aqsoldb,
+          xLabel: "z(MolLogP) 疏水性",
+          yLabel: "z(MolWt) 分子量",
+          defaultW: [1.6, 1.2, -0.6]
+        },
+        ward2016: {
+          pts: ward2016,
+          xLabel: "z(Δχ) 电负性差",
+          yLabel: "z(VEC) 价电子密度",
+          defaultW: [1.7, -1.4, -0.3]
+        }
+      };
+    }
+
+    const clsDatasets = buildClsDatasets();
+    let curClsDataset = "aqsoldb";
+
+    function sigmoid(z) {
+      if (z > 30) return 1 - 1e-13;
+      if (z < -30) return 1e-13;
+      return 1 / (1 + Math.exp(-z));
+    }
+
+    function clipLineToBox(a, b, c, xmin, xmax, ymin, ymax) {
+      // Line: a*x + b*y + c = 0
+      const pts = [];
+      if (Math.abs(b) > 1e-8) {
+        const yAtXmin = -(a * xmin + c) / b;
+        if (yAtXmin >= ymin - 1e-6 && yAtXmin <= ymax + 1e-6) pts.push([xmin, Math.max(ymin, Math.min(ymax, yAtXmin))]);
+        const yAtXmax = -(a * xmax + c) / b;
+        if (yAtXmax >= ymin - 1e-6 && yAtXmax <= ymax + 1e-6) pts.push([xmax, Math.max(ymin, Math.min(ymax, yAtXmax))]);
+      }
+      if (Math.abs(a) > 1e-8) {
+        const xAtYmin = -(b * ymin + c) / a;
+        if (xAtYmin > xmin + 1e-6 && xAtYmin < xmax - 1e-6) pts.push([xAtYmin, ymin]);
+        const xAtYmax = -(b * ymax + c) / a;
+        if (xAtYmax > xmin + 1e-6 && xAtYmax < xmax - 1e-6) pts.push([xAtYmax, ymax]);
+      }
+      if (pts.length < 2) return null;
+      return [pts[0], pts[1]];
+    }
+
+    function evalMetricsAtTau(probs, ys, tau, costRatio) {
+      let tp = 0, fp = 0, tn = 0, fn = 0;
+      for (let i = 0; i < probs.length; i++) {
+        const pred = probs[i] >= tau ? 1 : 0;
+        if (pred === 1 && ys[i] === 1) tp++;
+        else if (pred === 1 && ys[i] === 0) fp++;
+        else if (pred === 0 && ys[i] === 0) tn++;
+        else fn++;
+      }
+      const n = probs.length;
+      const acc = (tp + tn) / n;
+      const prec = tp + fp > 0 ? tp / (tp + fp) : 1.0;
+      const rec = tp + fn > 0 ? tp / (tp + fn) : 0.0;
+      const fpr = fp + tn > 0 ? fp / (fp + tn) : 0.0;
+      const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0.0;
+      const cost = costRatio * fn + 1 * fp;
+      return { tp, fp, tn, fn, acc, prec, rec, fpr, f1, cost };
+    }
+
+    function computeRocPr(probs, ys, costRatio) {
+      const thresholds = Array.from(new Set([1.01, ...probs.map(p => p + 1e-6), ...probs, 0.0])).sort((a, b) => b - a);
+      const rocPts = [];
+      const prPts = [];
+      for (const th of thresholds) {
+        const m = evalMetricsAtTau(probs, ys, th, costRatio);
+        rocPts.push({ x: m.fpr, y: m.rec, th });
+        prPts.push({ x: m.rec, y: (m.tp + m.fp === 0) ? 1.0 : m.prec, th });
+      }
+      // Trapezoid AUC
+      let rocAuc = 0;
+      for (let i = 1; i < rocPts.length; i++) {
+        rocAuc += (rocPts[i].x - rocPts[i - 1].x) * (rocPts[i].y + rocPts[i - 1].y) * 0.5;
+      }
+      let prAuc = 0;
+      for (let i = 1; i < prPts.length; i++) {
+        prAuc += Math.max(0, prPts[i].x - prPts[i - 1].x) * (prPts[i].y + prPts[i - 1].y) * 0.5;
+      }
+      // Best cost tau in [0.10..0.90]
+      let bestTau = 0.50;
+      let bestCost = Infinity;
+      for (let t = 10; t <= 90; t++) {
+        const tau = t / 100;
+        const m = evalMetricsAtTau(probs, ys, tau, costRatio);
+        if (m.cost < bestCost) {
+          bestCost = m.cost;
+          bestTau = tau;
+        }
+      }
+      return { rocPts, prPts, rocAuc, prAuc, bestTau, bestCost };
+    }
+
+    function renderLinearLab() {
+      const ds = clsDatasets[curClsDataset];
+      const w1 = parseFloat(document.getElementById("w1Slider").value);
+      const w2 = parseFloat(document.getElementById("w2Slider").value);
+      const b = parseFloat(document.getElementById("bSlider").value);
+      const tau = parseFloat(document.getElementById("tauSlider").value);
+      const costRatio = parseInt(document.getElementById("costSlider").value, 10);
+
+      document.getElementById("w1Val").textContent = w1.toFixed(1);
+      document.getElementById("w2Val").textContent = w2.toFixed(1);
+      document.getElementById("bVal").textContent = b.toFixed(1);
+      document.getElementById("tauVal").textContent = tau.toFixed(2);
+      document.getElementById("costVal").textContent = `${costRatio} : 1`;
+
+      const probs = ds.pts.map(p => sigmoid(w1 * p.x1 + w2 * p.x2 + b));
+      const ys = ds.pts.map(p => p.y);
+      let bce = 0;
+      for (let i = 0; i < probs.length; i++) {
+        bce -= ys[i] * Math.log(probs[i] + 1e-12) + (1 - ys[i]) * Math.log(1 - probs[i] + 1e-12);
+      }
+      bce /= probs.length;
+
+      const curM = evalMetricsAtTau(probs, ys, tau, costRatio);
+      const curves = computeRocPr(probs, ys, costRatio);
+      const bestM = evalMetricsAtTau(probs, ys, curves.bestTau, costRatio);
+
+      // Update numeric readouts
+      document.getElementById("cmTn").textContent = curM.tn;
+      document.getElementById("cmFp").textContent = curM.fp;
+      document.getElementById("cmFn").textContent = curM.fn;
+      document.getElementById("cmTp").textContent = curM.tp;
+      document.getElementById("clsAccF1").textContent = `${(curM.acc * 100).toFixed(1)}% / ${curM.f1.toFixed(3)}`;
+      document.getElementById("clsPrRe").textContent = `${curM.prec.toFixed(3)} / ${curM.rec.toFixed(3)}`;
+      document.getElementById("clsCostReadout").textContent = `${curM.cost} (${curM.fn}×${costRatio}+${curM.fp})`;
+      document.getElementById("clsBestTauReadout").textContent = `τ* = ${curves.bestTau.toFixed(2)} (代价 ${bestM.cost})`;
+      document.getElementById("aucBadge").textContent = `ROC-AUC: ${curves.rocAuc.toFixed(3)} · PR: ${curves.prAuc.toFixed(3)}`;
+      document.getElementById("gdLossNote").textContent = `交叉熵损失 L = ${bce.toFixed(4)}`;
+
+      // Render Left SVG: 40x40 Sigmoid probability heatmap + boundary lines
+      const svgL = document.getElementById("linearPlaneSvg");
+      const padL = 44, padR = 16, padT = 16, padB = 38, W = 440, H = 360;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const minV = -2.8, maxV = 2.8;
+      const sx = x => padL + ((x - minV) / (maxV - minV)) * plotW;
+      const sy = y => padT + ((maxV - y) / (maxV - minV)) * plotH;
+
+      let htmlL = "";
+      const N = 36;
+      const cellW = plotW / N, cellH = plotH / N;
+      for (let gx = 0; gx < N; gx++) {
+        const x1 = minV + ((gx + 0.5) / N) * (maxV - minV);
+        for (let gy = 0; gy < N; gy++) {
+          const x2 = maxV - ((gy + 0.5) / N) * (maxV - minV);
+          const p = sigmoid(w1 * x1 + w2 * x2 + b);
+          let fill, op;
+          if (p >= tau) {
+            const t = Math.min(1, (p - tau) / Math.max(0.1, 1 - tau));
+            fill = "#FEE2E2";
+            op = (0.18 + 0.42 * t).toFixed(2);
+          } else {
+            const t = Math.min(1, (tau - p) / Math.max(0.1, tau));
+            fill = "#DBEAFE";
+            op = (0.18 + 0.42 * t).toFixed(2);
+          }
+          htmlL += `<rect x="${(padL + gx * cellW).toFixed(1)}" y="${(padT + gy * cellH).toFixed(1)}" width="${(cellW + 0.5).toFixed(1)}" height="${(cellH + 0.5).toFixed(1)}" fill="${fill}" fill-opacity="${op}"/>`;
+        }
+      }
+
+      // Grid & axes
+      [-2, -1, 0, 1, 2].forEach(tk => {
+        htmlL += `<line x1="${sx(tk).toFixed(1)}" y1="${padT}" x2="${sx(tk).toFixed(1)}" y2="${H - padB}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        htmlL += `<line x1="${padL}" y1="${sy(tk).toFixed(1)}" x2="${W - padR}" y2="${sy(tk).toFixed(1)}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        htmlL += `<text x="${sx(tk).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="10" fill="#64748B">${tk}</text>`;
+        htmlL += `<text x="${padL - 7}" y="${(sy(tk) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${tk}</text>`;
+      });
+      htmlL += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#CBD5E1" stroke-width="1"/>`;
+      htmlL += `<text x="${padL + plotW / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569">${ds.xLabel}</text>`;
+      htmlL += `<text x="13" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" fill="#475569" transform="rotate(-90 13 ${padT + plotH / 2})">${ds.yLabel}</text>`;
+
+      // p = 0.50 dashed line
+      const line50 = clipLineToBox(w1, w2, b, minV, maxV, minV, maxV);
+      if (line50) {
+        htmlL += `<line x1="${sx(line50[0][0]).toFixed(1)}" y1="${sy(line50[0][1]).toFixed(1)}" x2="${sx(line50[1][0]).toFixed(1)}" y2="${sy(line50[1][1]).toFixed(1)}" stroke="#475569" stroke-width="1.6" stroke-dasharray="5,4"/>`;
+      }
+
+      // p = tau solid line
+      const logitTau = Math.log(tau / (1 - tau));
+      const lineTau = clipLineToBox(w1, w2, b - logitTau, minV, maxV, minV, maxV);
+      if (lineTau) {
+        htmlL += `<line x1="${sx(lineTau[0][0]).toFixed(1)}" y1="${sy(lineTau[0][1]).toFixed(1)}" x2="${sx(lineTau[1][0]).toFixed(1)}" y2="${sy(lineTau[1][1]).toFixed(1)}" stroke="#0F172A" stroke-width="2.4"/>`;
+      }
+
+      // Points
+      for (let i = 0; i < ds.pts.length; i++) {
+        const pt = ds.pts[i];
+        const pred = probs[i] >= tau ? 1 : 0;
+        const cx = sx(pt.x1), cy = sy(pt.x2);
+        const fill = pt.y === 1 ? "#B91C1C" : "#1D4ED8";
+        if (pred !== pt.y) {
+          htmlL += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7" fill="none" stroke="#B45309" stroke-width="2"/>`;
+        }
+        htmlL += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.2" fill="${fill}" stroke="#FFFFFF" stroke-width="1.2"/>`;
+      }
+      svgL.innerHTML = htmlL;
+
+      // Render Right SVG: Dual Panel ROC + PR
+      const svgR = document.getElementById("rocPrSvg");
+      const rw = 480, rh = 280;
+      const p1 = { x: 42, y: 24, w: 185, h: 205 };
+      const p2 = { x: 274, y: 24, w: 185, h: 205 };
+
+      function drawSubCurve(box, pts, title, xlab, ylab, color, diagLine, curPt, bestPt, aucTxt) {
+        let s = `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#F8FAFC" stroke="#CBD5E1"/>`;
+        [0, 0.5, 1.0].forEach(t => {
+          const gx = box.x + t * box.w;
+          const gy = box.y + (1 - t) * box.h;
+          s += `<line x1="${gx}" y1="${box.y}" x2="${gx}" y2="${box.y + box.h}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+          s += `<line x1="${box.x}" y1="${gy}" x2="${box.x + box.w}" y2="${gy}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+          s += `<text x="${gx}" y="${box.y + box.h + 14}" text-anchor="middle" font-size="9.5" fill="#64748B">${t.toFixed(1)}</text>`;
+          s += `<text x="${box.x - 5}" y="${gy + 3}" text-anchor="end" font-size="9.5" fill="#64748B">${t.toFixed(1)}</text>`;
+        });
+        if (diagLine === "roc") {
+          s += `<line x1="${box.x}" y1="${box.y + box.h}" x2="${box.x + box.w}" y2="${box.y}" stroke="#94A3B8" stroke-dasharray="4,3" stroke-width="1.2"/>`;
+        } else {
+          const baseY = box.y + (1 - ys.filter(v => v === 1).length / ys.length) * box.h;
+          s += `<line x1="${box.x}" y1="${baseY.toFixed(1)}" x2="${box.x + box.w}" y2="${baseY.toFixed(1)}" stroke="#94A3B8" stroke-dasharray="4,3" stroke-width="1.2"/>`;
+        }
+        const poly = pts.map(p => `${(box.x + p.x * box.w).toFixed(1)},${(box.y + (1 - p.y) * box.h).toFixed(1)}`).join(" ");
+        s += `<polyline points="${poly}" fill="none" stroke="${color}" stroke-width="2.4"/>`;
+        // Best cost point (amber diamond)
+        const bx = box.x + bestPt.x * box.w, by = box.y + (1 - bestPt.y) * box.h;
+        s += `<polygon points="${bx},${by - 6} ${bx + 6},${by} ${bx},${by + 6} ${bx - 6},${by}" fill="#B45309" stroke="#FFFFFF" stroke-width="1.2"/>`;
+        // Current tau point (blue dot)
+        const cx = box.x + curPt.x * box.w, cy = box.y + (1 - curPt.y) * box.h;
+        s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"/>`;
+        s += `<text x="${box.x + box.w / 2}" y="14" text-anchor="middle" font-size="11" font-weight="600" fill="#0F172A">${title} (${aucTxt})</text>`;
+        s += `<text x="${box.x + box.w / 2}" y="${box.y + box.h + 32}" text-anchor="middle" font-size="10" fill="#475569">${xlab}</text>`;
+        s += `<text x="${box.x - 28}" y="${box.y + box.h / 2}" text-anchor="middle" font-size="10" fill="#475569" transform="rotate(-90 ${box.x - 28} ${box.y + box.h / 2})">${ylab}</text>`;
+        return s;
+      }
+
+      svgR.innerHTML =
+        drawSubCurve(p1, curves.rocPts, "ROC 曲线", "FPR (假正率)", "TPR (召回率)", "#1D4ED8", "roc",
+          { x: curM.fpr, y: curM.rec }, { x: bestM.fpr, y: bestM.rec }, `AUC=${curves.rocAuc.toFixed(2)}`) +
+        drawSubCurve(p2, curves.prPts, "PR 曲线", "Recall (召回率)", "Precision (精确率)", "#0F766E", "pr",
+          { x: curM.rec, y: curM.prec }, { x: bestM.rec, y: bestM.prec }, `AUC=${curves.prAuc.toFixed(2)}`);
+    }
+
+    ["w1Slider", "w2Slider", "bSlider", "tauSlider", "costSlider"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderLinearLab);
+    });
+
+    document.querySelectorAll("[data-clsdataset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-clsdataset]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        curClsDataset = btn.dataset.clsdataset;
+        const def = clsDatasets[curClsDataset].defaultW;
+        document.getElementById("w1Slider").value = def[0];
+        document.getElementById("w2Slider").value = def[1];
+        document.getElementById("bSlider").value = def[2];
+        renderLinearLab();
+      });
+    });
+
+    document.getElementById("btnFitGd").addEventListener("click", () => {
+      const ds = clsDatasets[curClsDataset];
+      let w1 = parseFloat(document.getElementById("w1Slider").value);
+      let w2 = parseFloat(document.getElementById("w2Slider").value);
+      let b = parseFloat(document.getElementById("bSlider").value);
+      const lr = 0.85;
+      const n = ds.pts.length;
+      for (let step = 0; step < 100; step++) {
+        let g1 = 0, g2 = 0, gb = 0;
+        for (let i = 0; i < n; i++) {
+          const pt = ds.pts[i];
+          const err = sigmoid(w1 * pt.x1 + w2 * pt.x2 + b) - pt.y;
+          g1 += err * pt.x1;
+          g2 += err * pt.x2;
+          gb += err;
+        }
+        w1 = Math.max(-4.0, Math.min(4.0, w1 - lr * (g1 / n)));
+        w2 = Math.max(-4.0, Math.min(4.0, w2 - lr * (g2 / n)));
+        b = Math.max(-3.0, Math.min(3.0, b - lr * (gb / n)));
+      }
+      document.getElementById("w1Slider").value = w1.toFixed(1);
+      document.getElementById("w2Slider").value = w2.toFixed(1);
+      document.getElementById("bSlider").value = b.toFixed(1);
+      renderLinearLab();
+    });
+
+    document.getElementById("btnBestTau").addEventListener("click", () => {
+      const ds = clsDatasets[curClsDataset];
+      const w1 = parseFloat(document.getElementById("w1Slider").value);
+      const w2 = parseFloat(document.getElementById("w2Slider").value);
+      const b = parseFloat(document.getElementById("bSlider").value);
+      const costRatio = parseInt(document.getElementById("costSlider").value, 10);
+      const probs = ds.pts.map(p => sigmoid(w1 * p.x1 + w2 * p.x2 + b));
+      const ys = ds.pts.map(p => p.y);
+      const curves = computeRocPr(probs, ys, costRatio);
+      document.getElementById("tauSlider").value = curves.bestTau.toFixed(2);
+      renderLinearLab();
+    });
+
+    document.getElementById("btnResetLinear").addEventListener("click", () => {
+      const def = clsDatasets[curClsDataset].defaultW;
+      document.getElementById("w1Slider").value = def[0];
+      document.getElementById("w2Slider").value = def[1];
+      document.getElementById("bSlider").value = def[2];
+      document.getElementById("tauSlider").value = "0.50";
+      renderLinearLab();
+    });
+
+    renderLinearLab();
+
+    // =========================================================================
+    // 3. Sandbox 2: kNN vs RBF-SVM Real 2D Decision Grid & Overfitting
+    // =========================================================================
+    function buildKnnSvmDatasets() {
+      const rng = createRng(42);
+      // 1) Concentric circles (56 points: 39 train, 17 test)
+      const circles = [];
+      for (let i = 0; i < 56; i++) {
+        const isInner = i < 28;
+        const r = (isInner ? 0.90 : 2.05) + gauss(rng) * 0.22;
+        const theta = (i / 28) * 2 * Math.PI + rng() * 0.35;
+        circles.push({ x1: r * Math.cos(theta), x2: r * Math.sin(theta), y: isInner ? 1 : -1 });
+      }
+      // 2) Two Moons (56 points)
+      const moons = [];
+      for (let i = 0; i < 56; i++) {
+        const top = i < 28;
+        const t = ((i % 28) / 27) * Math.PI;
+        const x1 = (top ? Math.cos(t) : 1 - Math.cos(t)) - 0.5 + gauss(rng) * 0.17;
+        const x2 = (top ? Math.sin(t) : 0.45 - Math.sin(t)) - 0.2 + gauss(rng) * 0.17;
+        moons.push({ x1: x1 * 1.45, x2: x2 * 1.65, y: top ? 1 : -1 });
+      }
+      // 3) Unscaled vs Standardized MolWt [80..480] vs NumHDonors [0..6]
+      const scaleRaw = [];
+      for (let i = 0; i < 56; i++) {
+        const isPos = i < 28; // Soluble if high HDonors OR lower MolWt
+        const mw = isPos ? 190 + gauss(rng) * 65 : 320 + gauss(rng) * 70;
+        const hd = isPos ? 3.8 + gauss(rng) * 0.95 : 1.1 + gauss(rng) * 0.85;
+        scaleRaw.push({
+          x1: Math.max(80, Math.min(480, mw)),
+          x2: Math.max(0, Math.min(6, hd)),
+          y: isPos ? 1 : -1
+        });
+      }
+      // Deterministic shuffle for 70/30 split
+      function split7030(arr, seed) {
+        const r2 = createRng(seed);
+        const idx = arr.map((_, i) => i);
+        for (let i = idx.length - 1; i > 0; i--) {
+          const j = Math.floor(r2() * (i + 1));
+          [idx[i], idx[j]] = [idx[j], idx[i]];
+        }
+        const nTr = Math.round(arr.length * 0.7);
+        return {
+          train: idx.slice(0, nTr).map(k => arr[k]),
+          test: idx.slice(nTr).map(k => arr[k])
+        };
+      }
+      return {
+        circles: { ...split7030(circles, 101), rangeX: [-2.8, 2.8], rangeY: [-2.8, 2.8], xLabel: "特征 x₁ (主成分 1)", yLabel: "特征 x₂ (主成分 2)" },
+        moons: { ...split7030(moons, 202), rangeX: [-2.8, 2.8], rangeY: [-2.8, 2.8], xLabel: "z(MolLogP)", yLabel: "z(TPSA)" },
+        scale: { ...split7030(scaleRaw, 303), rangeX: [60, 500], rangeY: [-0.4, 6.4], xLabel: "MolWt (g/mol)", yLabel: "NumHDonors (氢键供体数)" }
+      };
+    }
+
+    const knnSvmData = buildKnnSvmDatasets();
+    let curKnnDataset = "circles";
+    let curClfMode = "svm_rbf";
+    let curKnnWeight = "uniform";
+    let scaleEnabled = false;
+
+    function standardizeSplit(ds) {
+      const n = ds.train.length;
+      const m1 = ds.train.reduce((s, p) => s + p.x1, 0) / n;
+      const m2 = ds.train.reduce((s, p) => s + p.x2, 0) / n;
+      const s1 = Math.sqrt(ds.train.reduce((s, p) => s + (p.x1 - m1) ** 2, 0) / n) || 1;
+      const s2 = Math.sqrt(ds.train.reduce((s, p) => s + (p.x2 - m2) ** 2, 0) / n) || 1;
+      return {
+        train: ds.train.map(p => ({ x1: (p.x1 - m1) / s1, x2: (p.x2 - m2) / s2, y: p.y })),
+        test: ds.test.map(p => ({ x1: (p.x1 - m1) / s1, x2: (p.x2 - m2) / s2, y: p.y })),
+        rangeX: [-2.6, 2.6],
+        rangeY: [-2.6, 2.6],
+        xLabel: "z(MolWt) 标准化",
+        yLabel: "z(NumHDonors) 标准化"
+      };
+    }
+
+    function solveDualSvm(trainPts, C, gamma, isRbf) {
+      const n = trainPts.length;
+      const K = Array.from({ length: n }, () => new Float64Array(n));
+      for (let i = 0; i < n; i++) {
+        for (let j = i; j < n; j++) {
+          const dx = trainPts[i].x1 - trainPts[j].x1;
+          const dy = trainPts[i].x2 - trainPts[j].x2;
+          const val = isRbf
+            ? Math.exp(-gamma * (dx * dx + dy * dy)) + 1.0
+            : (trainPts[i].x1 * trainPts[j].x1 + trainPts[i].x2 * trainPts[j].x2) * 0.25 + 1.0;
+          K[i][j] = val;
+          K[j][i] = val;
+        }
+      }
+      const alpha = new Float64Array(n);
+      const fRaw = new Float64Array(n);
+      for (let sweep = 0; sweep < 70; sweep++) {
+        for (let i = 0; i < n; i++) {
+          const yi = trainPts[i].y;
+          const oldA = alpha[i];
+          const newA = Math.max(0, Math.min(C, oldA + (1.0 - yi * fRaw[i]) / K[i][i]));
+          const delta = newA - oldA;
+          if (Math.abs(delta) > 1e-8) {
+            alpha[i] = newA;
+            for (let j = 0; j < n; j++) {
+              fRaw[j] += delta * yi * K[i][j];
+            }
+          }
+        }
+      }
+      function score(x1, x2) {
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+          if (alpha[i] <= 1e-7) continue;
+          const dx = trainPts[i].x1 - x1;
+          const dy = trainPts[i].x2 - x2;
+          const k = isRbf
+            ? Math.exp(-gamma * (dx * dx + dy * dy)) + 1.0
+            : (trainPts[i].x1 * x1 + trainPts[i].x2 * x2) * 0.25 + 1.0;
+          sum += alpha[i] * trainPts[i].y * k;
+        }
+        return sum;
+      }
+      let svCount = 0;
+      for (let i = 0; i < n; i++) if (alpha[i] > 1e-3) svCount++;
+      return { alpha, score, svCount };
+    }
+
+    function knnScore(trainPts, k, weightMode, x1, x2, skipIdx = -1) {
+      const dists = [];
+      for (let i = 0; i < trainPts.length; i++) {
+        if (i === skipIdx) continue;
+        const d = Math.hypot(trainPts[i].x1 - x1, trainPts[i].x2 - x2);
+        dists.push({ d, y: trainPts[i].y });
+      }
+      dists.sort((a, b) => a.d - b.d);
+      const kk = Math.min(k, dists.length);
+      let vote = 0;
+      let wSum = 0;
+      for (let i = 0; i < kk; i++) {
+        const w = weightMode === "distance" ? 1 / (dists[i].d + 1e-4) : 1;
+        vote += w * dists[i].y;
+        wSum += w;
+      }
+      return vote / wSum;
+    }
+
+    // Marching Squares iso-contour segments on a (G+1)x(G+1) grid
+    function marchingSquaresSegments(grid, G, level, sxFn, syFn, xMin, xMax, yMin, yMax) {
+      const segs = [];
+      for (let ix = 0; ix < G; ix++) {
+        const x0 = xMin + (ix / G) * (xMax - xMin);
+        const x1 = xMin + ((ix + 1) / G) * (xMax - xMin);
+        for (let iy = 0; iy < G; iy++) {
+          const y0 = yMax - (iy / G) * (yMax - yMin);
+          const y1 = yMax - ((iy + 1) / G) * (yMax - yMin);
+          const vTL = grid[ix][iy] - level;
+          const vTR = grid[ix + 1][iy] - level;
+          const vBR = grid[ix + 1][iy + 1] - level;
+          const vBL = grid[ix][iy + 1] - level;
+          const mask = (vTL >= 0 ? 8 : 0) | (vTR >= 0 ? 4 : 0) | (vBR >= 0 ? 2 : 0) | (vBL >= 0 ? 1 : 0);
+          if (mask === 0 || mask === 15) continue;
+          const interp = (va, vb, a, b) => {
+            const denom = va - vb;
+            if (Math.abs(denom) < 1e-9) return (a + b) * 0.5;
+            return a + (va / denom) * (b - a);
+          };
+          const edges = {
+            T: [interp(vTL, vTR, x0, x1), y0],
+            R: [x1, interp(vTR, vBR, y0, y1)],
+            B: [interp(vBL, vBR, x0, x1), y1],
+            L: [x0, interp(vTL, vBL, y0, y1)]
+          };
+          const table = {
+            1: [["L", "B"]], 2: [["B", "R"]], 3: [["L", "R"]], 4: [["T", "R"]],
+            5: [["L", "T"], ["B", "R"]], 6: [["T", "B"]], 7: [["L", "T"]],
+            8: [["L", "T"]], 9: [["T", "B"]], 10: [["T", "R"], ["L", "B"]],
+            11: [["T", "R"]], 12: [["L", "R"]], 13: [["B", "R"]], 14: [["L", "B"]]
+          };
+          for (const [e1, e2] of table[mask]) {
+            const pA = edges[e1], pB = edges[e2];
+            segs.push([sxFn(pA[0]), syFn(pA[1]), sxFn(pB[0]), syFn(pB[1])]);
+          }
+        }
+      }
+      return segs;
+    }
+
+    function renderKnnSvmLab() {
+      const rawDs = knnSvmData[curKnnDataset];
+      const ds = (curKnnDataset === "scale" && scaleEnabled) ? standardizeSplit(rawDs) : rawDs;
+
+      // Toggle UI visibility
+      document.getElementById("svmControlsRow").style.display = curClfMode === "knn" ? "none" : "grid";
+      document.getElementById("gammaSliderWrap").style.display = curClfMode === "svm_rbf" ? "flex" : "none";
+      document.getElementById("knnControlsRow").style.display = curClfMode === "knn" ? "grid" : "none";
+      const trapBar = document.getElementById("scaleTrapBar");
+      trapBar.style.display = curKnnDataset === "scale" ? "flex" : "none";
+      if (curKnnDataset === "scale") {
+        const btn = document.getElementById("btnToggleScale");
+        btn.textContent = scaleEnabled ? "已开启 StandardScaler（点击还原未缩放）" : "开启 StandardScaler 标准化";
+        btn.className = scaleEnabled ? "btn btn-teal btn-sm" : "btn btn-primary btn-sm";
+        document.getElementById("scaleTrapMsg").innerHTML = scaleEnabled
+          ? "<strong>标准化已生效：</strong>MolWt 与 NumHDonors 均已缩放为 μ=0, σ=1，两者获得同等距离话语权，测试集准确率显著回升！"
+          : "<strong>量纲碾压预警：</strong>ΔMolWt = 200 vs ΔNumHDonors = 2 → 欧氏距离平方 <em>d</em>² = 200² + 2² = <strong>40,004</strong>，决策边界退化成竖直条纹！";
+      }
+
+      const C = Math.pow(10, parseFloat(document.getElementById("svmCSlider").value));
+      const gamma = parseFloat(document.getElementById("svmGammaSlider").value);
+      const kVal = parseInt(document.getElementById("knnKSlider").value, 10);
+      document.getElementById("svmCVal").textContent = C >= 10 ? C.toFixed(0) : C.toFixed(2);
+      document.getElementById("svmGammaVal").textContent = gamma.toFixed(1);
+      document.getElementById("knnKVal").textContent = `k = ${kVal}`;
+
+      let evalPoint, solverInfo = null;
+      if (curClfMode === "knn") {
+        evalPoint = (x1, x2) => knnScore(ds.train, kVal, curKnnWeight, x1, x2);
+      } else {
+        solverInfo = solveDualSvm(ds.train, C, gamma, curClfMode === "svm_rbf");
+        evalPoint = solverInfo.score;
+      }
+
+      let trCorrect = 0;
+      for (let i = 0; i < ds.train.length; i++) {
+        const p = ds.train[i];
+        const pred = evalPoint(p.x1, p.x2) >= 0 ? 1 : -1;
+        if (pred === p.y) trCorrect++;
+      }
+      let teCorrect = 0;
+      for (let i = 0; i < ds.test.length; i++) {
+        const p = ds.test[i];
+        const pred = evalPoint(p.x1, p.x2) >= 0 ? 1 : -1;
+        if (pred === p.y) teCorrect++;
+      }
+      const trAcc = trCorrect / ds.train.length;
+      const teAcc = teCorrect / ds.test.length;
+      const gap = trAcc - teAcc;
+
+      document.getElementById("clfTrainMetric").textContent = `${(trAcc * 100).toFixed(1)}% (Err ${(100 - trAcc * 100).toFixed(1)}%)`;
+      document.getElementById("clfTestMetric").textContent = `${(teAcc * 100).toFixed(1)}% (Err ${(100 - teAcc * 100).toFixed(1)}%)`;
+      document.getElementById("clfGapMetric").textContent = `${gap >= 0 ? "+" : ""}${(gap * 100).toFixed(1)}%`;
+      document.getElementById("clfGapMetric").style.color = gap > 0.14 ? "var(--danger)" : "var(--text)";
+
+      if (curClfMode === "knn") {
+        document.getElementById("clfExtraLabel").textContent = "有效邻域窗口";
+        document.getElementById("clfExtraMetric").textContent = `k = ${kVal} (${curKnnWeight})`;
+        document.getElementById("clfBadge").textContent = `kNN (k=${kVal}) · 70/30 Split`;
+      } else {
+        document.getElementById("clfExtraLabel").textContent = "支持向量数量 (SV)";
+        document.getElementById("clfExtraMetric").textContent = `${solverInfo.svCount} / ${ds.train.length}`;
+        document.getElementById("clfBadge").textContent = `${curClfMode === "svm_rbf" ? "RBF-SVM" : "Linear SVM"} · 70/30 Split`;
+      }
+
+      // Diagnostic text
+      const diagTag = document.getElementById("clfDiagTag");
+      const diagTitle = document.getElementById("clfDiagTitle");
+      const diagText = document.getElementById("clfDiagText");
+      if (teAcc < 0.72 && trAcc < 0.75) {
+        diagTag.className = "tag tag-warn";
+        diagTag.textContent = "欠拟合 / 线性不可分";
+        diagTitle.textContent = curClfMode === "svm_lin" ? "线性超平面无法切开非线性流形" : "模型过于平滑（欠拟合）";
+        diagText.textContent = curClfMode === "svm_lin"
+          ? "同心环或弯月数据在原始二维空间线性不可分，切换回 RBF-SVM 核升维即可立即获得高准确率。"
+          : (curClfMode === "knn" ? "k 值过大导致邻域跨越类别边界；尝试减小 k。" : "C 或 γ 过小导致决策面欠拟合；尝试适当增大 C 或 γ。");
+      } else if (gap > 0.14) {
+        diagTag.className = "tag tag-danger";
+        diagTag.textContent = "过拟合预警 (Overfitting)";
+        diagTitle.textContent = curClfMode === "knn" ? "k 过小引发 Voronoi 锯齿孤岛" : "C 与 γ 过大导致过窄支持孤岛";
+        diagText.textContent = curClfMode === "knn"
+          ? `当前 Train 准确率 ${(trAcc * 100).toFixed(1)}% 远高于 Test ${(teAcc * 100).toFixed(1)}%，说明模型记住了训练噪声。尝试将 k 调至 5–11。`
+          : `高 γ 让每个训练样本形成局部尖峰（SV = ${solverInfo.svCount}），测试集泛化下降。适当减小 γ 或 C。`;
+      } else {
+        diagTag.className = "tag tag-teal";
+        diagTag.textContent = "泛化良好 (Balanced)";
+        diagTitle.textContent = "决策边界与间隔宽度平衡";
+        diagText.textContent = curClfMode === "knn"
+          ? `k = ${kVal} 在平滑噪声与捕捉局部流形之间取得良好平衡，测试准确率达 ${(teAcc * 100).toFixed(1)}%。`
+          : `支持向量仅占训练集 ${((solverInfo.svCount / ds.train.length) * 100).toFixed(0)}%，±1 间隔带清晰贴合真实相界。`;
+      }
+
+      // Render SVG 36x36 Grid + Marching Squares Contours
+      const svg = document.getElementById("knnSvmSvg");
+      const padL = 44, padR = 16, padT = 16, padB = 38, W = 440, H = 360;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const [xMin, xMax] = ds.rangeX;
+      const [yMin, yMax] = ds.rangeY;
+      const sx = x => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      const sy = y => padT + ((yMax - y) / (yMax - yMin)) * plotH;
+
+      const G = 36;
+      const grid = Array.from({ length: G + 1 }, () => new Float64Array(G + 1));
+      for (let ix = 0; ix <= G; ix++) {
+        const x1 = xMin + (ix / G) * (xMax - xMin);
+        for (let iy = 0; iy <= G; iy++) {
+          const x2 = yMax - (iy / G) * (yMax - yMin);
+          grid[ix][iy] = evalPoint(x1, x2);
+        }
+      }
+
+      let html = "";
+      const cw = plotW / G, ch = plotH / G;
+      for (let ix = 0; ix < G; ix++) {
+        for (let iy = 0; iy < G; iy++) {
+          const v = 0.25 * (grid[ix][iy] + grid[ix + 1][iy] + grid[ix][iy + 1] + grid[ix + 1][iy + 1]);
+          const inMargin = solverInfo && Math.abs(v) < 1.0;
+          const fill = v >= 0 ? "#DBEAFE" : "#FEE2E2";
+          const op = inMargin ? "0.22" : "0.48";
+          html += `<rect x="${(padL + ix * cw).toFixed(1)}" y="${(padT + iy * ch).toFixed(1)}" width="${(cw + 0.5).toFixed(1)}" height="${(ch + 0.5).toFixed(1)}" fill="${fill}" fill-opacity="${op}"/>`;
+        }
+      }
+
+      // Contours: +/-1 margins (if SVM) and f=0 boundary
+      if (solverInfo) {
+        for (const lvl of [-1.0, 1.0]) {
+          const segs = marchingSquaresSegments(grid, G, lvl, sx, sy, xMin, xMax, yMin, yMax);
+          for (const [ax, ay, bx, by] of segs) {
+            html += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#64748B" stroke-width="1.3" stroke-dasharray="4,3"/>`;
+          }
+        }
+      }
+      const bSegs = marchingSquaresSegments(grid, G, 0.0, sx, sy, xMin, xMax, yMin, yMax);
+      for (const [ax, ay, bx, by] of bSegs) {
+        html += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#0F172A" stroke-width="2.2"/>`;
+      }
+
+      html += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#CBD5E1" stroke-width="1"/>`;
+      html += `<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#475569">${ds.xLabel}</text>`;
+      html += `<text x="13" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" fill="#475569" transform="rotate(-90 13 ${padT + plotH / 2})">${ds.yLabel}</text>`;
+
+      // Axis ticks
+      for (let t = 0; t <= 4; t++) {
+        const xv = xMin + (t / 4) * (xMax - xMin);
+        const yv = yMin + (t / 4) * (yMax - yMin);
+        html += `<text x="${sx(xv).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="9.5" fill="#64748B">${Math.abs(xMax - xMin) > 20 ? xv.toFixed(0) : xv.toFixed(1)}</text>`;
+        html += `<text x="${padL - 6}" y="${(sy(yv) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#64748B">${yv.toFixed(1)}</text>`;
+      }
+
+      // Train points + SV ring
+      for (let i = 0; i < ds.train.length; i++) {
+        const p = ds.train[i];
+        const cx = sx(p.x1), cy = sy(p.x2);
+        const fill = p.y === 1 ? "#1D4ED8" : "#B91C1C";
+        if (solverInfo && solverInfo.alpha[i] > 1e-3) {
+          html += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7.5" fill="none" stroke="#B45309" stroke-width="1.8"/>`;
+        }
+        html += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.3" fill="${fill}" stroke="#FFFFFF" stroke-width="1.2"/>`;
+      }
+      // Test points as triangles
+      for (let i = 0; i < ds.test.length; i++) {
+        const p = ds.test[i];
+        const cx = sx(p.x1), cy = sy(p.x2);
+        const fill = p.y === 1 ? "#1D4ED8" : "#B91C1C";
+        html += `<polygon points="${cx.toFixed(1)},${(cy - 5).toFixed(1)} ${(cx + 4.8).toFixed(1)},${(cy + 4).toFixed(1)} ${(cx - 4.8).toFixed(1)},${(cy + 4).toFixed(1)}" fill="${fill}" stroke="#0F172A" stroke-width="1"/>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    document.querySelectorAll("[data-knndataset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-knndataset]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        curKnnDataset = btn.dataset.knndataset;
+        renderKnnSvmLab();
+      });
+    });
+
+    document.querySelectorAll("[data-clfmode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-clfmode]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        curClfMode = btn.dataset.clfmode;
+        renderKnnSvmLab();
+      });
+    });
+
+    document.querySelectorAll("[data-knnweight]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-knnweight]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        curKnnWeight = btn.dataset.knnweight;
+        renderKnnSvmLab();
+      });
+    });
+
+    document.getElementById("btnToggleScale").addEventListener("click", () => {
+      scaleEnabled = !scaleEnabled;
+      renderKnnSvmLab();
+    });
+
+    ["svmCSlider", "svmGammaSlider", "knnKSlider"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderKnnSvmLab);
+    });
+
+    renderKnnSvmLab();
+
+    // =========================================================================
+    // 4. Sandbox 3: CART Decision Tree vs Random Forest Bagging + Acenes
+    // =========================================================================
+    function buildTreeDataset() {
+      const rng = createRng(777);
+      const pts = [];
+      for (let i = 0; i < 56; i++) {
+        const x1 = (rng() - 0.5) * 4.8;
+        const x2 = (rng() - 0.5) * 4.8;
+        // Nonlinear diagonal boundary + pocket + realistic label noise
+        const score = 0.8 * x1 + 0.65 * x2 + 0.35 * Math.sin(1.6 * x1) - 0.25 * (x2 * x2 - 1.2) + gauss(rng) * 0.48;
+        pts.push({ x1, x2, y: score >= 0 ? 1 : 0 });
+      }
+      return {
+        train: pts.slice(0, 39),
+        test: pts.slice(39)
+      };
+    }
+
+    const treeData = buildTreeDataset();
+
+    function gini(ys) {
+      if (ys.length === 0) return 0;
+      let ones = 0;
+      for (let i = 0; i < ys.length; i++) ones += ys[i];
+      const p1 = ones / ys.length;
+      return 1 - p1 * p1 - (1 - p1) * (1 - p1);
+    }
+
+    function fitCart(samples, maxDepth, depth, rng, randomSubspace) {
+      const n = samples.length;
+      let ones = 0;
+      for (let i = 0; i < n; i++) ones += samples[i].y;
+      const p1 = n > 0 ? ones / n : 0.5;
+      if (depth >= maxDepth || n < 3 || ones === 0 || ones === n) {
+        return { leaf: true, p1 };
+      }
+
+      let bestFeat = -1, bestThresh = 0, bestImp = Infinity;
+      let featOrder = [0, 1];
+      if (randomSubspace && rng) {
+        // Random Forest max_features="sqrt" in 2D => 1 random feature per split (with fallback if pure on that axis)
+        featOrder = [rng() < 0.5 ? 0 : 1];
+      }
+
+      for (const f of featOrder) {
+        const vals = Array.from(new Set(samples.map(s => (f === 0 ? s.x1 : s.x2)))).sort((a, b) => a - b);
+        for (let i = 0; i < vals.length - 1; i++) {
+          const th = 0.5 * (vals[i] + vals[i + 1]);
+          const leftY = [], rightY = [];
+          for (let j = 0; j < n; j++) {
+            const v = f === 0 ? samples[j].x1 : samples[j].x2;
+            if (v <= th) leftY.push(samples[j].y);
+            else rightY.push(samples[j].y);
+          }
+          if (leftY.length === 0 || rightY.length === 0) continue;
+          const imp = (leftY.length / n) * gini(leftY) + (rightY.length / n) * gini(rightY);
+          if (imp < bestImp) {
+            bestImp = imp;
+            bestFeat = f;
+            bestThresh = th;
+          }
+        }
+      }
+
+      // Fallback to other feature if random feature had identical values
+      if (bestFeat === -1 && randomSubspace) {
+        const f = 1 - featOrder[0];
+        const vals = Array.from(new Set(samples.map(s => (f === 0 ? s.x1 : s.x2)))).sort((a, b) => a - b);
+        for (let i = 0; i < vals.length - 1; i++) {
+          const th = 0.5 * (vals[i] + vals[i + 1]);
+          const leftY = [], rightY = [];
+          for (let j = 0; j < n; j++) {
+            const v = f === 0 ? samples[j].x1 : samples[j].x2;
+            if (v <= th) leftY.push(samples[j].y);
+            else rightY.push(samples[j].y);
+          }
+          if (leftY.length === 0 || rightY.length === 0) continue;
+          const imp = (leftY.length / n) * gini(leftY) + (rightY.length / n) * gini(rightY);
+          if (imp < bestImp) {
+            bestImp = imp;
+            bestFeat = f;
+            bestThresh = th;
+          }
+        }
+      }
+
+      if (bestFeat === -1) return { leaf: true, p1 };
+      const leftS = [], rightS = [];
+      for (let j = 0; j < n; j++) {
+        const v = bestFeat === 0 ? samples[j].x1 : samples[j].x2;
+        if (v <= bestThresh) leftS.push(samples[j]);
+        else rightS.push(samples[j]);
+      }
+      return {
+        leaf: false,
+        feat: bestFeat,
+        thresh: bestThresh,
+        left: fitCart(leftS, maxDepth, depth + 1, rng, randomSubspace),
+        right: fitCart(rightS, maxDepth, depth + 1, rng, randomSubspace)
+      };
+    }
+
+    function predictTree(node, x1, x2) {
+      let cur = node;
+      while (!cur.leaf) {
+        const v = cur.feat === 0 ? x1 : x2;
+        cur = v <= cur.thresh ? cur.left : cur.right;
+      }
+      return cur.p1;
+    }
+
+    function renderTreeSvg(svgId, probFn) {
+      const svg = document.getElementById(svgId);
+      const padL = 38, padR = 14, padT = 14, padB = 34, W = 420, H = 320;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const minV = -2.6, maxV = 2.6;
+      const sx = x => padL + ((x - minV) / (maxV - minV)) * plotW;
+      const sy = y => padT + ((maxV - y) / (maxV - minV)) * plotH;
+
+      const G = 36;
+      const grid = Array.from({ length: G + 1 }, () => new Float64Array(G + 1));
+      for (let ix = 0; ix <= G; ix++) {
+        const x1 = minV + (ix / G) * (maxV - minV);
+        for (let iy = 0; iy <= G; iy++) {
+          const x2 = maxV - (iy / G) * (maxV - minV);
+          grid[ix][iy] = probFn(x1, x2) - 0.5;
+        }
+      }
+      let html = "";
+      const cw = plotW / G, ch = plotH / G;
+      for (let ix = 0; ix < G; ix++) {
+        for (let iy = 0; iy < G; iy++) {
+          const diff = 0.25 * (grid[ix][iy] + grid[ix + 1][iy] + grid[ix][iy + 1] + grid[ix + 1][iy + 1]);
+          const fill = diff >= 0 ? "#DBEAFE" : "#FEE2E2";
+          const op = (0.18 + Math.min(0.45, Math.abs(diff) * 0.9)).toFixed(2);
+          html += `<rect x="${(padL + ix * cw).toFixed(1)}" y="${(padT + iy * ch).toFixed(1)}" width="${(cw + 0.5).toFixed(1)}" height="${(ch + 0.5).toFixed(1)}" fill="${fill}" fill-opacity="${op}"/>`;
+        }
+      }
+      const segs = marchingSquaresSegments(grid, G, 0.0, sx, sy, minV, maxV, minV, maxV);
+      for (const [ax, ay, bx, by] of segs) {
+        html += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#0F172A" stroke-width="2"/>`;
+      }
+      html += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#CBD5E1"/>`;
+      html += `<text x="${padL + plotW / 2}" y="${H - 7}" text-anchor="middle" font-size="10.5" fill="#475569">z(MolLogP)</text>`;
+      html += `<text x="12" y="${padT + plotH / 2}" text-anchor="middle" font-size="10.5" fill="#475569" transform="rotate(-90 12 ${padT + plotH / 2})">z(TPSA)</text>`;
+
+      for (const p of treeData.train) {
+        const fill = p.y === 1 ? "#1D4ED8" : "#B91C1C";
+        html += `<circle cx="${sx(p.x1).toFixed(1)}" cy="${sy(p.x2).toFixed(1)}" r="4" fill="${fill}" stroke="#FFFFFF" stroke-width="1.1"/>`;
+      }
+      for (const p of treeData.test) {
+        const cx = sx(p.x1), cy = sy(p.x2);
+        const fill = p.y === 1 ? "#1D4ED8" : "#B91C1C";
+        html += `<polygon points="${cx.toFixed(1)},${(cy - 4.6).toFixed(1)} ${(cx + 4.4).toFixed(1)},${(cy + 3.8).toFixed(1)} ${(cx - 4.4).toFixed(1)},${(cy + 3.8).toFixed(1)}" fill="${fill}" stroke="#0F172A" stroke-width="0.9"/>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    function renderTreesLab() {
+      const depth = parseInt(document.getElementById("treeDepthSlider").value, 10);
+      const M = parseInt(document.getElementById("rfTreesSlider").value, 10);
+      document.getElementById("treeDepthVal").textContent = depth;
+      document.getElementById("rfTreesVal").textContent = `${M} 棵`;
+
+      // Single CART tree
+      const singleTree = fitCart(treeData.train, depth, 0, null, false);
+      const singleProb = (x1, x2) => predictTree(singleTree, x1, x2);
+      const singleTrAcc = treeData.train.filter(p => (singleProb(p.x1, p.x2) >= 0.5 ? 1 : 0) === p.y).length / treeData.train.length;
+      const singleTeAcc = treeData.test.filter(p => (singleProb(p.x1, p.x2) >= 0.5 ? 1 : 0) === p.y).length / treeData.test.length;
+
+      // Random Forest M bootstrap trees
+      const trees = [];
+      const oobSum = new Float64Array(treeData.train.length);
+      const oobCnt = new Int32Array(treeData.train.length);
+      for (let m = 0; m < M; m++) {
+        const rng = createRng(1000 + m * 97);
+        const inBag = new Uint8Array(treeData.train.length);
+        const boot = [];
+        for (let i = 0; i < treeData.train.length; i++) {
+          const idx = Math.floor(rng() * treeData.train.length);
+          inBag[idx] = 1;
+          boot.push(treeData.train[idx]);
+        }
+        const tree = fitCart(boot, depth, 0, rng, true);
+        trees.push(tree);
+        for (let i = 0; i < treeData.train.length; i++) {
+          if (!inBag[i]) {
+            oobSum[i] += predictTree(tree, treeData.train[i].x1, treeData.train[i].x2);
+            oobCnt[i]++;
+          }
+        }
+      }
+
+      const rfProb = (x1, x2) => {
+        let s = 0;
+        for (let m = 0; m < M; m++) s += predictTree(trees[m], x1, x2);
+        return s / M;
+      };
+      const rfTeAcc = treeData.test.filter(p => (rfProb(p.x1, p.x2) >= 0.5 ? 1 : 0) === p.y).length / treeData.test.length;
+      let oobValid = 0, oobOk = 0;
+      for (let i = 0; i < treeData.train.length; i++) {
+        if (oobCnt[i] > 0) {
+          oobValid++;
+          const pred = (oobSum[i] / oobCnt[i]) >= 0.5 ? 1 : 0;
+          if (pred === treeData.train[i].y) oobOk++;
+        }
+      }
+      const oobAccText = oobValid > 0 ? `${((oobOk / oobValid) * 100).toFixed(1)}%` : "N/A";
+
+      // Empirical tree variance & pairwise correlation on test points
+      let avgSingleVar = 0, avgEnsVar = 0;
+      for (const p of treeData.test) {
+        const preds = trees.map(t => predictTree(t, p.x1, p.x2));
+        const mean = preds.reduce((a, b) => a + b, 0) / M;
+        const vSingle = preds.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, M - 1);
+        avgSingleVar += vSingle;
+      }
+      avgSingleVar /= treeData.test.length;
+      // Compute empirical correlation rho between distinct trees
+      let rho = 1.0;
+      if (M > 1) {
+        const treeVecs = trees.map(t => treeData.test.map(p => predictTree(t, p.x1, p.x2)));
+        let corrSum = 0, pairs = 0;
+        for (let a = 0; a < M; a++) {
+          for (let b = a + 1; b < M; b++) {
+            const va = treeVecs[a], vb = treeVecs[b];
+            const ma = va.reduce((s, v) => s + v, 0) / va.length;
+            const mb = vb.reduce((s, v) => s + v, 0) / vb.length;
+            let num = 0, da = 0, db = 0;
+            for (let i = 0; i < va.length; i++) {
+              num += (va[i] - ma) * (vb[i] - mb);
+              da += (va[i] - ma) ** 2;
+              db += (vb[i] - mb) ** 2;
+            }
+            if (da > 1e-9 && db > 1e-9) {
+              corrSum += num / Math.sqrt(da * db);
+              pairs++;
+            }
+          }
+        }
+        rho = pairs > 0 ? Math.max(0, Math.min(1, corrSum / pairs)) : 0.45;
+      }
+      const varRatio = rho + (1 - rho) / M;
+
+      document.getElementById("cartStatsTag").textContent = `Train ${(singleTrAcc * 100).toFixed(0)}% / Test ${(singleTeAcc * 100).toFixed(0)}%`;
+      document.getElementById("rfStatsTag").textContent = `Test ${(rfTeAcc * 100).toFixed(0)}% / OOB ${oobAccText}`;
+      document.getElementById("treeSingleAcc").textContent = `${(singleTrAcc * 100).toFixed(1)}% / ${(singleTeAcc * 100).toFixed(1)}%`;
+      document.getElementById("treeRfAcc").textContent = `${(rfTeAcc * 100).toFixed(1)}% / ${oobAccText}`;
+      document.getElementById("treeRhoVal").textContent = rho.toFixed(3);
+      document.getElementById("treeVarRatio").textContent = `${(varRatio * 100).toFixed(1)}%`;
+
+      renderTreeSvg("cartSvg", singleProb);
+      renderTreeSvg("rfSvg", rfProb);
+    }
+
+    document.getElementById("treeDepthSlider").addEventListener("input", renderTreesLab);
+    document.getElementById("rfTreesSlider").addEventListener("input", renderTreesLab);
+    renderTreesLab();
+
+    // Acene Extrapolation Chart (02d Cell 7-8 exact benchmarks)
+    const aceneBench = [
+      { n: 1, name: "苯 (Benzene)", trueVal: -1.64, ridge: -1.75, rf: -1.89, inTrain: true, note: "位于 ≤3 环训练区间内，Ridge 与随机森林均贴近真实水溶解度。" },
+      { n: 2, name: "萘 (Naphthalene)", trueVal: -3.61, ridge: -2.93, rf: -4.17, inTrain: true, note: "位于训练区间内；2 个芳香环使疏水性明显升高。" },
+      { n: 3, name: "蒽 (Anthracene)", trueVal: -5.60, ridge: -4.08, rf: -5.79, inTrain: true, note: "3 环训练边界：AqSolDB 中绝大多数稠环样本止步于此。" },
+      { n: 4, name: "并四苯 (Tetracene)", trueVal: -7.70, ridge: -5.23, rf: -6.04, inTrain: false, note: "进入外推区！真实值已跌至 -7.70，随机森林却在 -6.04 停滞平缓。" },
+      { n: 5, name: "并五苯 (Pentacene)", trueVal: -9.80, ridge: -6.38, rf: -7.25, inTrain: false, note: "完全位于训练集外部：Ridge 仍保留单调下降趋势 (-6.38)，随机森林则被训练集叶节点均值彻底锁死在 -7.25 左右！" }
+    ];
+
+    function renderAceneExtrap() {
+      const svg = document.getElementById("aceneExtrapSvg");
+      const padL = 48, padR = 20, padT = 18, padB = 36, W = 440, H = 270;
+      const sx = n => padL + ((n - 1) / 4) * (W - padL - padR);
+      const sy = v => padT + ((0 - v) / 11) * (H - padT - padB);
+
+      let html = `
+        <rect x="${sx(3)}" y="${padT}" width="${sx(5) - sx(3)}" height="${H - padT - padB}" fill="#FEF2F2"/>
+        <line x1="${sx(3)}" y1="${padT}" x2="${sx(3)}" y2="${H - padB}" stroke="#B91C1C" stroke-dasharray="4,3" stroke-width="1.2"/>
+        <text x="${(sx(3) + sx(5)) / 2}" y="${padT + 14}" text-anchor="middle" font-size="10" fill="#B91C1C" font-weight="600">外推区 (N &gt; 3)</text>
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#CBD5E1"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#CBD5E1"/>
+      `;
+      [0, -2, -4, -6, -8, -10].forEach(tk => {
+        const y = sy(tk);
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        html += `<text x="${padL - 8}" y="${y + 3}" text-anchor="end" font-size="10" fill="#64748B">${tk}</text>`;
+      });
+
+      const truePts = aceneBench.map(a => `${sx(a.n)},${sy(a.trueVal)}`).join(" ");
+      const ridgePts = aceneBench.map(a => `${sx(a.n)},${sy(a.ridge)}`).join(" ");
+      const rfPts = aceneBench.map(a => `${sx(a.n)},${sy(a.rf)}`).join(" ");
+
+      html += `<polyline points="${truePts}" fill="none" stroke="#0F172A" stroke-width="2.2"/>`;
+      html += `<polyline points="${ridgePts}" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-dasharray="5,4"/>`;
+      html += `<polyline points="${rfPts}" fill="none" stroke="#B91C1C" stroke-width="2.4" stroke-dasharray="6,3"/>`;
+
+      for (const a of aceneBench) {
+        const x = sx(a.n);
+        html += `<text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="#475569">N=${a.n}</text>`;
+        html += `<circle cx="${x}" cy="${sy(a.trueVal)}" r="4.5" fill="#0F172A" style="cursor:pointer" data-acene="${a.n}"/>`;
+        html += `<polygon points="${x},${sy(a.ridge) - 5} ${x + 5},${sy(a.ridge) + 4} ${x - 5},${sy(a.ridge) + 4}" fill="#1D4ED8" style="cursor:pointer" data-acene="${a.n}"/>`;
+        html += `<rect x="${x - 4.2}" y="${sy(a.rf) - 4.2}" width="8.4" height="8.4" fill="#B91C1C" style="cursor:pointer" data-acene="${a.n}"/>`;
+      }
+      svg.innerHTML = html;
+
+      svg.querySelectorAll("[data-acene]").forEach(el => {
+        el.addEventListener("click", () => {
+          const item = aceneBench.find(x => x.n === Number(el.dataset.acene));
+          document.getElementById("aceneDetailBox").innerHTML = `
+            <span class="tag ${item.inTrain ? "tag-teal" : "tag-danger"}">${item.inTrain ? "训练集内 (N ≤ 3)" : "外推警告 (N > 3)"}</span>
+            <h3 style="margin-top: 10px;">N = ${item.n} · ${item.name}</h3>
+            <p style="font-size: 0.9375rem;">
+              真实/物理参考值：<strong>${item.trueVal.toFixed(2)}</strong> ｜
+              Ridge 外推：<strong>${item.ridge.toFixed(2)}</strong> ｜
+              随机森林：<strong>${item.rf.toFixed(2)}</strong><br>${item.note}
+            </p>
+          `;
+        });
+      });
+    }
+    renderAceneExtrap();
+
+    // =========================================================================
+    // 5. Sandbox 4: CV Leakage & Multi-Metric Applicability Domain Radar
+    // =========================================================================
+    let curSplitMode = "random";
+    let leakageOn = false;
+
+    const splitConfigs = {
+      random: {
+        cleanRmse: 0.999,
+        leakRmse: 0.942,
+        note: "Random 5-Fold（0.999 ± 0.038）：同骨架异构体分散到训练折与验证折，指标最乐观，容易掩盖骨架外推短板。"
+      },
+      group: {
+        cleanRmse: 1.154,
+        leakRmse: 1.045,
+        note: "Ring-Family GroupKFold（1.154 ± 0.098）：按芳香环家族整组隔离（Meredig 2018 LOCO-CV 思路），真实反映面对全新母核的泛化误差。"
+      },
+      size: {
+        cleanRmse: 1.568,
+        leakRmse: 1.385,
+        note: "Size Extrapolation（HeavyAtomCount > 22，RMSE = 1.568）：仅用小分子训练去预测大分子，误差飙升超过 50%！"
+      }
+    };
+
+    function renderCvPanel() {
+      const cfg = splitConfigs[curSplitMode];
+      const rmse = leakageOn ? cfg.leakRmse : cfg.cleanRmse;
+      const pct = Math.min(100, (rmse / 1.8) * 100);
+      const fill = document.getElementById("cvBarFill");
+      fill.style.width = `${pct.toFixed(1)}%`;
+      fill.className = "bar-fill " + (leakageOn ? "danger" : (curSplitMode === "size" ? "warn" : ""));
+      document.getElementById("cvBarVal").textContent = leakageOn ? `${rmse.toFixed(3)} (虚高!)` : rmse.toFixed(3);
+      document.getElementById("cvDiagNote").textContent = cfg.note;
+
+      const btn = document.getElementById("leakageToggleBtn");
+      const box = document.getElementById("leakageCallout");
+      const txt = document.getElementById("leakageText");
+      if (leakageOn) {
+        btn.textContent = "数据泄漏状态：已触发全集 fit_transform 泄漏！";
+        btn.className = "btn btn-sm";
+        btn.style.borderColor = "var(--danger)";
+        btn.style.color = "var(--danger)";
+        box.className = "callout callout-danger";
+        txt.innerHTML = "<strong>数据泄漏警告：</strong>对全集 <code>X</code> 提前执行了 <code>StandardScaler().fit_transform(X)</code>，测试/验证折的均值 μ 与方差 σ 已提前混入训练阶段，导致表面误差虚降，上线后性能必然塌方！";
+      } else {
+        btn.textContent = "数据泄漏状态：安全（Pipeline 内置缩放）";
+        btn.className = "btn btn-sm";
+        btn.style.borderColor = "var(--teal)";
+        btn.style.color = "var(--teal)";
+        box.className = "callout callout-teal";
+        txt.innerHTML = "<strong>Pipeline 隔离已启用：</strong><code>ColumnTransformer</code>（数值中位数填充 + <code>StandardScaler</code> 与分类 <code>OneHotEncoder</code>）仅在每个 CV 训练折内部 <code>fit()</code>，在含 8% 缺失值的脏表上稳健取得 <code>Test RMSE = 1.427</code>。";
+      }
+    }
+
+    document.querySelectorAll("[data-splitmode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-splitmode]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        curSplitMode = btn.dataset.splitmode;
+        renderCvPanel();
+      });
+    });
+
+    document.getElementById("leakageToggleBtn").addEventListener("click", () => {
+      leakageOn = !leakageOn;
+      renderCvPanel();
+    });
+    renderCvPanel();
+
+    // Part B: 45-Point Calibrated AD Cloud + 16-bit Fingerprints + Exact 3x3 Leverage + 5-NN + Tanimoto
+    const adRawCoords = [
+      [-0.736, -0.346], [-0.727, -0.103], [-0.731, -0.715], [-0.603, -0.372], [-0.756, -0.266],
+      [0.415, 1.991], [1.174, 0.7], [-1.321, -2.167], [0.441, 2.231], [0.075, -0.131],
+      [0.951, -1.825], [-0.559, 0.509], [1.562, 0.33], [0.674, 0.688], [1.399, -1.096],
+      [1.016, -1.89], [-4.686, -3.05], [-1.638, 0.621], [1.188, -1.355], [1.516, -0.872],
+      [-0.154, -0.525], [0.205, 1.361], [1.142, 1.056], [1.163, 1.265], [-1.121, -1.617],
+      [-0.841, 0.396], [-0.447, 3.419], [-1.465, -2.363], [1.375, 2.823], [0.905, 1.703],
+      [2.551, 1.002], [-2.545, -1.97], [1.704, -1.471], [0.06, 0.42], [-0.564, 0.868],
+      [1.039, 4.066], [1.109, -0.446], [-1.005, -1.741], [1.703, -0.112], [-0.126, 1.105],
+      [-1.294, -1.038], [-3.293, -3.16], [-1.015, 0.188], [2.135, 0.932], [0.467, 0.471]
+    ];
+
+    function coordToFp16(z1, z2, idx) {
+      // Deterministic 16-bit chemical feature fingerprint encoded from molecular region
+      let mask = 0;
+      if (z1 < 0) mask |= 0b0000000000001111; // polar / H-bond bits
+      if (z1 >= 0) mask |= 0b0000000011110000; // lipophilic bits
+      if (z2 > 0.5) mask |= 0b0000001100000000; // medium-heavy ring bits
+      if (z1 > 1.8) mask |= 0b0000110000000000; // extended aromatic bits
+      if (idx % 3 === 0) mask |= (1 << (idx % 8));
+      if (mask === 0) mask = 0b0000000000110011;
+      return mask;
+    }
+
+    const adCloud = adRawCoords.map(([z1, z2], idx) => ({
+      z1, z2, fp: coordToFp16(z1, z2, idx)
+    }));
+
+    // Precompute (X_aug^T X_aug)^-1 for Hat-Matrix Leverage h* = x^T (X^T X)^-1 x
+    const xtxInv = (() => {
+      const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (const p of adCloud) {
+        const v = [1, p.z1, p.z2];
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] += v[i] * v[j];
+      }
+      const [a, b, c] = M[0], [d, e, f] = M[1], [g, h, ii] = M[2];
+      const det = a * (e * ii - f * h) - b * (d * ii - f * g) + c * (d * h - e * g);
+      return [
+        [(e * ii - f * h) / det, (c * h - b * ii) / det, (b * f - c * e) / det],
+        [(f * g - d * ii) / det, (a * ii - c * g) / det, (c * d - a * f) / det],
+        [(d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det]
+      ];
+    })();
+
+    function calcLeverage(z1, z2) {
+      const v = [1, z1, z2];
+      let sum = 0;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) sum += v[i] * xtxInv[i][j] * v[j];
+      return sum;
+    }
+
+    function tanimoto16(a, b) {
+      let inter = 0, union = 0;
+      for (let bit = 0; bit < 16; bit++) {
+        const ba = (a >> bit) & 1;
+        const bb = (b >> bit) & 1;
+        if (ba && bb) inter++;
+        if (ba || bb) union++;
+      }
+      return union > 0 ? inter / union : 0;
+    }
+
+    // Calibrated Q_0.95 across training cloud (computed live!)
+    const adQ95 = (() => {
+      const ds = adCloud.map((p, idx) => {
+        const arr = [];
+        for (let j = 0; j < adCloud.length; j++) {
+          if (j !== idx) arr.push(Math.hypot(p.z1 - adCloud[j].z1, p.z2 - adCloud[j].z2));
+        }
+        arr.sort((a, b) => a - b);
+        return (arr[0] + arr[1] + arr[2] + arr[3] + arr[4]) / 5;
+      }).sort((a, b) => a - b);
+      return ds[Math.floor(0.95 * (ds.length - 1))];
+    })();
+
+    const adProbes = {
+      aspirin: {
+        name: "Aspirin（阿司匹林）",
+        z1: -0.556, z2: -0.192,
+        fp: 0b0000000000001111,
+        desc: "常见小分子药物骨架，位于训练集稠密核心，三项适用域判据全部稳居安全线以内。"
+      },
+      btbt: {
+        name: "BTBT（苯并噻吩并苯并噻吩母核）",
+        z1: 2.774, z2: 1.701,
+        fp: 0b0000111111110000,
+        desc: "刚性四环共轭母核，靠近训练集疏水边缘但仍未越过 5-NN（Q₀.₉₅ = 1.77）与杠杆阈值。"
+      },
+      c8btbt: {
+        name: "C8-BTBT（双辛基取代有机半导体）",
+        z1: 4.055, z2: -1.714,
+        fp: 0b1111000000000000,
+        desc: "嫁接长烷基链导致 MolLogP 极高且偏离主分布轴，同时触发 5-NN、杠杆与 Tanimoto 三重越界警报！"
+      },
+      rubrene: {
+        name: "Rubrene（红荧烯 · 四苯基并四苯）",
+        z1: 5.698, z2: 2.544,
+        fp: 0b1010100000000000,
+        desc: "巨大共轭稠环系统，远超 AqSolDB 小分子训练边界，黑箱模型预测极不可靠。"
+      }
+    };
+
+    let curAdQuery = { ...adProbes.aspirin, isCustom: false };
+
+    function renderAdRadar() {
+      const tMin = parseFloat(document.getElementById("tanimotoSlider").value);
+      document.getElementById("tanimotoThreshVal").textContent = tMin.toFixed(2);
+      document.getElementById("adTanThreshCell").innerHTML = `<em>T</em><sub>c</sub> ≥ ${tMin.toFixed(2)}`;
+
+      // 1. Live 5-NN Distance
+      const neighbors = adCloud.map((p, idx) => ({
+        idx, z1: p.z1, z2: p.z2,
+        dist: Math.hypot(curAdQuery.z1 - p.z1, curAdQuery.z2 - p.z2),
+        tc: tanimoto16(curAdQuery.fp, p.fp)
+      })).sort((a, b) => a.dist - b.dist);
+      const nn5 = neighbors.slice(0, 5);
+      const d5nn = nn5.reduce((s, x) => s + x.dist, 0) / 5;
+
+      // 2. Live Hat-Matrix Leverage
+      const hCrit = (3 * 3) / adCloud.length; // 0.200
+      const hStar = calcLeverage(curAdQuery.z1, curAdQuery.z2);
+
+      // 3. Live Max Tanimoto Similarity
+      let maxTc = 0;
+      for (const n of neighbors) if (n.tc > maxTc) maxTc = n.tc;
+
+      const passDist = d5nn <= adQ95;
+      const passLev = hStar <= hCrit;
+      const passTan = maxTc >= tMin;
+      const allPass = passDist && passLev && passTan;
+
+      document.getElementById("adProbeTitle").textContent = curAdQuery.name;
+      document.getElementById("adProbeDesc").textContent = curAdQuery.desc;
+      document.getElementById("adCoordTag").textContent = `z₁=${curAdQuery.z1.toFixed(2)}, z₂=${curAdQuery.z2.toFixed(2)}`;
+      document.getElementById("adDistVal").textContent = d5nn.toFixed(3);
+      document.getElementById("adLevVal").textContent = hStar.toFixed(3);
+      document.getElementById("adTanVal").textContent = maxTc.toFixed(3);
+
+      document.getElementById("adDistState").innerHTML = passDist
+        ? `<span class="tag tag-teal">✓ 域内</span>` : `<span class="tag tag-danger">⚠️ 越界</span>`;
+      document.getElementById("adLevState").innerHTML = passLev
+        ? `<span class="tag tag-teal">✓ 安全</span>` : `<span class="tag tag-danger">⚠️ 高杠杆</span>`;
+      document.getElementById("adTanState").innerHTML = passTan
+        ? `<span class="tag tag-teal">✓ 相似</span>` : `<span class="tag tag-warn">⚠️ 低相似</span>`;
+
+      const vBadge = document.getElementById("adVerdictBadge");
+      if (allPass) {
+        vBadge.className = "tag tag-teal";
+        vBadge.textContent = "✓ 适用域内 (Reliable)";
+      } else {
+        vBadge.className = "tag tag-danger";
+        vBadge.textContent = "⚠️ 越界预警 (Extrapolation Flagged)";
+      }
+
+      // Render SVG Radar
+      const svg = document.getElementById("adRadarSvg");
+      const padL = 44, padR = 16, padT = 16, padB = 38, W = 460, H = 360;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const xMin = -5.2, xMax = 6.5, yMin = -4.2, yMax = 4.8;
+      const sx = x => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      const sy = y => padT + ((yMax - y) / (yMax - yMin)) * plotH;
+
+      let html = "";
+      // Grid lines
+      for (let gx = -4; gx <= 6; gx += 2) {
+        html += `<line x1="${sx(gx).toFixed(1)}" y1="${padT}" x2="${sx(gx).toFixed(1)}" y2="${H - padB}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        html += `<text x="${sx(gx).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="10" fill="#64748B">${gx}</text>`;
+      }
+      for (let gy = -4; gy <= 4; gy += 2) {
+        html += `<line x1="${padL}" y1="${sy(gy).toFixed(1)}" x2="${W - padR}" y2="${sy(gy).toFixed(1)}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        html += `<text x="${padL - 7}" y="${(sy(gy) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${gy}</text>`;
+      }
+      html += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#CBD5E1"/>`;
+      html += `<text x="${padL + plotW / 2}" y="${H - 7}" text-anchor="middle" font-size="11" fill="#475569">z₁ (MolLogP 标准化)</text>`;
+      html += `<text x="13" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" fill="#475569" transform="rotate(-90 13 ${padT + plotH / 2})">z₂ (MolWt 标准化)</text>`;
+
+      // Marching-squares leverage boundary h*(z1, z2) = hCrit
+      const G = 40;
+      const lGrid = Array.from({ length: G + 1 }, () => new Float64Array(G + 1));
+      for (let ix = 0; ix <= G; ix++) {
+        const z1 = xMin + (ix / G) * (xMax - xMin);
+        for (let iy = 0; iy <= G; iy++) {
+          const z2 = yMax - (iy / G) * (yMax - yMin);
+          lGrid[ix][iy] = hCrit - calcLeverage(z1, z2);
+        }
+      }
+      const levSegs = marchingSquaresSegments(lGrid, G, 0.0, sx, sy, xMin, xMax, yMin, yMax);
+      for (const [ax, ay, bx, by] of levSegs) {
+        html += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#0F766E" stroke-width="1.6" stroke-dasharray="5,4"/>`;
+      }
+
+      // 5-NN rays from query to 5 nearest neighbors
+      const qx = sx(curAdQuery.z1), qy = sy(curAdQuery.z2);
+      for (const n of nn5) {
+        html += `<line x1="${qx.toFixed(1)}" y1="${qy.toFixed(1)}" x2="${sx(n.z1).toFixed(1)}" y2="${sy(n.z2).toFixed(1)}" stroke="#1D4ED8" stroke-width="1.4" stroke-dasharray="3,3"/>`;
+      }
+
+      // 45 training points
+      for (const p of adCloud) {
+        html += `<circle cx="${sx(p.z1).toFixed(1)}" cy="${sy(p.z2).toFixed(1)}" r="3.6" fill="#64748B" fill-opacity="0.72" stroke="#FFFFFF" stroke-width="0.8"/>`;
+      }
+      // Highlight 5 nearest neighbors
+      for (const n of nn5) {
+        html += `<circle cx="${sx(n.z1).toFixed(1)}" cy="${sy(n.z2).toFixed(1)}" r="5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.2"/>`;
+      }
+
+      // Query star marker
+      const starColor = allPass ? "#0F766E" : "#B91C1C";
+      html += `<circle cx="${qx.toFixed(1)}" cy="${qy.toFixed(1)}" r="10" fill="${starColor}" fill-opacity="0.16" stroke="${starColor}" stroke-width="1.5"/>`;
+      html += `<polygon points="${qx},${qy - 7} ${qx + 2.2},${qy - 2.2} ${qx + 7},${qy - 1.5} ${qx + 3.4},${qy + 2} ${qx + 4.4},${qy + 7} ${qx},${qy + 4.4} ${qx - 4.4},${qy + 7} ${qx - 3.4},${qy + 2} ${qx - 7},${qy - 1.5} ${qx - 2.2},${qy - 2.2}" fill="${starColor}" stroke="#FFFFFF" stroke-width="0.8"/>`;
+
+      svg.innerHTML = html;
+    }
+
+    document.querySelectorAll("[data-adprobe]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-adprobe]").forEach(b => b.classList.remove("btn-primary"));
+        btn.classList.add("btn-primary");
+        curAdQuery = { ...adProbes[btn.dataset.adprobe], isCustom: false };
+        renderAdRadar();
+      });
+    });
+
+    document.getElementById("adRadarSvg").addEventListener("click", evt => {
+      const svg = document.getElementById("adRadarSvg");
+      const rect = svg.getBoundingClientRect();
+      const vx = ((evt.clientX - rect.left) / rect.width) * 460;
+      const vy = ((evt.clientY - rect.top) / rect.height) * 360;
+      const padL = 44, padR = 16, padT = 16, padB = 38, W = 460, H = 360;
+      const xMin = -5.2, xMax = 6.5, yMin = -4.2, yMax = 4.8;
+      const z1 = Math.max(xMin, Math.min(xMax, xMin + ((vx - padL) / (W - padL - padR)) * (xMax - xMin)));
+      const z2 = Math.max(yMin, Math.min(yMax, yMax - ((vy - padT) / (H - padT - padB)) * (yMax - yMin)));
+      document.querySelectorAll("[data-adprobe]").forEach(b => b.classList.remove("btn-primary"));
+      const customFp = Math.hypot(z1, z2) > 2.4 ? 0b1100100000000000 : coordToFp16(z1, z2, 0);
+      curAdQuery = {
+        name: `自定义查询分子 (${z1.toFixed(2)}, ${z2.toFixed(2)})`,
+        z1, z2,
+        fp: customFp,
+        desc: "在画布上点击自定义的假设候选分子坐标，系统已同步更新 5-NN、Hat 杠杆值与指纹相似度。",
+        isCustom: true
+      };
+      renderAdRadar();
+    });
+
+    document.getElementById("tanimotoSlider").addEventListener("input", renderAdRadar);
+    renderAdRadar();
+
+    // =========================================================================
+    // 6. Search Filter & Back to Top
+    // =========================================================================
+    document.getElementById("searchInput").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("section[data-keywords]").forEach(sec => {
+        const hay = (sec.dataset.keywords + " " + sec.textContent).toLowerCase();
+        sec.classList.toggle("section-hidden", q !== "" && !hay.includes(q));
+      });
+    });
+
+    const backBtn = document.getElementById("backToTop");
+    window.addEventListener("scroll", () => {
+      backBtn.classList.toggle("visible", window.scrollY > 400);
+    });
+    backBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  </script>
+</body>
+</html>

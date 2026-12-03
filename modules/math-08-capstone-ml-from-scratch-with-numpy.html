@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="不调任何机器学习库，纯 NumPy 从零手搓岭回归、Softmax 多分类、PCA 降维与 GMM 软聚类，以及 40 行代码手搓双层神经网络解螺旋分类。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="模块 M08：终章毕业实训：纯 NumPy 手搓四大 AI 算法 | AI for Materials Science" />
+  <meta property="og:description" content="不调任何机器学习库，纯 NumPy 从零手搓岭回归、Softmax 多分类、PCA 降维与 GMM 软聚类，以及 40 行代码手搓双层神经网络解螺旋分类。" />
+  <meta property="og:site_name" content="AI for Materials Science" />  <link rel="canonical" href="https://zeshengliu213.github.io/ai-for-materials/modules/math-08-capstone-ml-from-scratch-with-numpy.html" />
+  <meta property="og:url" content="https://zeshengliu213.github.io/ai-for-materials/modules/math-08-capstone-ml-from-scratch-with-numpy.html" />  <meta property="og:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />
+  <meta name="twitter:image" content="https://zeshengliu213.github.io/ai-for-materials/assets/social-card.png" />  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;7&#39; fill=&#39;%23141a24&#39;/%3E%3Ccircle cx=&#39;25&#39; cy=&#39;7&#39; r=&#39;2.4&#39; fill=&#39;%23c2412d&#39;/%3E%3Ctext x=&#39;16&#39; y=&#39;21&#39; font-size=&#39;13&#39; font-family=&#39;Georgia,serif&#39; font-weight=&#39;bold&#39; fill=&#39;%23faf9f5&#39; text-anchor=&#39;middle&#39;%3EAI%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="../assets/pygments.css?v=5dd6b8c1" />
+  <link rel="stylesheet" href="../assets/style.css?v=5dd6b8c1" />
+  <link rel="stylesheet" href="../assets/components.css?v=5dd6b8c1" />
+  <script>
+    window.AI4M_BASE = "../";
+    (function () {
+      try {
+        var stored = localStorage.getItem("ai4m-theme");
+        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) { /* default light */ }
+    })();
+  </script>
+  <script defer src="../assets/vendor/katex/katex.min.js"></script>
+  <script defer src="../assets/search-index.js?v=5dd6b8c1"></script>
+  <script defer src="../assets/app.js?v=5dd6b8c1"></script>  <link rel="stylesheet" href="../assets/catalog.css" />
+  <link rel="stylesheet" href="../assets/module.css" />
+  <title>模块 M08：终章毕业实训：纯 NumPy 手搓四大 AI 算法 | AI for Materials Science</title>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到正文</a>
+<svg class="vz-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="vz-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"
+            orient="auto-start-reverse">
+      <path d="M0 1l8 4-8 4z" />
+    </marker>
+  </defs>
+</svg>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">
+      <div class="brand-seal">AI4M</div>
+      <div class="brand-text">
+        <span class="brand-title">AI for Materials Science</span>
+        <span class="brand-sub">材料人工智能实战课程 · 研究生课程门户</span>
+      </div>
+    </a>
+    <div class="global-search">
+      <input id="site-search" type="search" autocomplete="off"
+             placeholder="搜索全站课件与讲义（如 Scaffold Split / GNN）"
+             aria-label="搜索全站课件与讲义" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <div id="site-search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="../index.html">首页</a>
+      <a href="../math.html">数学基础</a>
+      <a href="../syllabus.html" class="active">课程大纲</a>
+      <a href="../guide.html">学习指南</a>
+      <a href="../guides.html">交互式讲义</a>
+      <a href="../slides.html">幻灯片</a>
+      <a href="../exercises.html">习题与答案</a>
+      <button type="button" id="auth-btn" class="auth-btn" aria-haspopup="dialog" title="登录或注册账号以云端保存学习进度">登录 / 注册</button>
+      <button type="button" id="theme-toggle" class="theme-toggle"
+              aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
+        <span aria-hidden="true" class="theme-icon-light">☀</span>
+        <span aria-hidden="true" class="theme-icon-dark">☾</span>
+      </button>
+    </nav>
+  </div>
+</header>
+<section class="mh pt-s6" aria-labelledby="module-title">
+  <div class="mh-inner">
+    <div class="mh-copy">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="../index.html">首页</a><span aria-hidden="true">/</span>        <a href="../math.html">数学基础</a><span aria-hidden="true">/</span>        <span>模块 M08</span>
+      </nav>
+
+      <div class="mh-id">
+        <span class="mh-tile" aria-hidden="true">
+          <span class="mh-tile-num">M08</span>
+          <span class="mh-tile-sym">Np</span>
+          <span class="mh-tile-name">纯 NumPy 实战</span>
+        </span>
+        <div>
+          <p class="sec-kicker mh-kicker">Module M08 · 终章手搓闭环</p>          <p class="mh-en">Capstone: ML &amp; Neural Networks from Scratch with NumPy</p>
+        </div>
+      </div>
+
+      <h1 id="module-title" class="mh-title">终章毕业实训：纯 NumPy 手搓四大 AI 算法</h1>
+      <p class="mh-lede">不调任何机器学习库，纯 NumPy 从零手搓岭回归、Softmax 多分类、PCA 降维与 GMM 软聚类，以及 40 行代码手搓双层神经网络解螺旋分类。</p>
+
+      <div class="mh-actions">        <a class="btn btn-primary btn-lg" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08a_ridge_regression_from_scratch.html">开始第一讲 <span aria-hidden="true">→</span></a>      </div>
+
+      <dl class="mh-stats">
+        <div><dt>课件</dt><dd>4</dd></div>
+        <div><dt>习题</dt><dd>0</dd></div>
+        <div><dt>参考答案</dt><dd>1</dd></div>
+        <div><dt>数据集</dt><dd>0</dd></div>
+      </dl>
+    </div>
+
+    <aside class="mh-side">
+      <figure class="mh-figure">
+      </figure>      <div class="mh-progress" data-progress-keys="notebooks/math-08-capstone-ml-from-scratch-with-numpy/08a_ridge_regression_from_scratch.html,notebooks/math-08-capstone-ml-from-scratch-with-numpy/08b_softmax_logistic_from_scratch.html,notebooks/math-08-capstone-ml-from-scratch-with-numpy/08c_pca_and_gmm_from_scratch.html,notebooks/math-08-capstone-ml-from-scratch-with-numpy/08d_two_layer_mlp_from_scratch.html">
+        <div class="mh-progress-head">
+          <span>本模块学习进度</span>
+          <strong class="progress-count" data-progress-count>0 / 4</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" data-progress-fill></div></div>
+        <p class="hint-inline">勾选下方课件即可记录，进度保存在本浏览器。</p>
+      </div>    </aside>
+  </div>
+</section>
+
+<div class="mod-layout pt-s6">
+  <main class="mod-main" id="main-content">    <section id="lectures" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 1 · Notebooks</p>
+        <h2 class="mod-sec-title">互动实战课件</h2>
+        <p class="mod-sec-lead">按顺序学习。每份课件都可以在线阅读、下载到本地，或一键在 Colab 中运行。</p>
+      </header>
+      <ol class="nb-rows">        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-08-capstone-ml-from-scratch-with-numpy/08a_ridge_regression_from_scratch.html"
+                   aria-label="把 08a_ridge_regression_from_scratch.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">08a</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08a_ridge_regression_from_scratch.html">08a · 终章实训 ①：纯 NumPy 手搓多元岭回归（解析解 vs 梯度下降）</a>
+            <span class="nb-file"><code>08a_ridge_regression_from_scratch.ipynb</code> · 73.6 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08a_ridge_regression_from_scratch.html">阅读</a>
+            <a class="act" href="../files/_shared/82a99219ba11-08a_ridge_regression_from_scratch.ipynb" download="08a_ridge_regression_from_scratch.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-08-capstone-ml-from-scratch-with-numpy/08b_softmax_logistic_from_scratch.html"
+                   aria-label="把 08b_softmax_logistic_from_scratch.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">08b</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08b_softmax_logistic_from_scratch.html">08b · 终章实训 ②：纯 NumPy 手搓 Softmax 多分类逻辑回归</a>
+            <span class="nb-file"><code>08b_softmax_logistic_from_scratch.ipynb</code> · 100.3 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08b_softmax_logistic_from_scratch.html">阅读</a>
+            <a class="act" href="../files/_shared/5419391132ae-08b_softmax_logistic_from_scratch.ipynb" download="08b_softmax_logistic_from_scratch.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-08-capstone-ml-from-scratch-with-numpy/08c_pca_and_gmm_from_scratch.html"
+                   aria-label="把 08c_pca_and_gmm_from_scratch.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">08c</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08c_pca_and_gmm_from_scratch.html">08c · 终章实训 ③：5 行 SVD 手搓 PCA 降维 + EM 算法手搓 GMM 软聚类</a>
+            <span class="nb-file"><code>08c_pca_and_gmm_from_scratch.ipynb</code> · 157.1 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08c_pca_and_gmm_from_scratch.html">阅读</a>
+            <a class="act" href="../files/_shared/c4075e1328e5-08c_pca_and_gmm_from_scratch.ipynb" download="08c_pca_and_gmm_from_scratch.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>        <li class="nb-row">
+          <label class="nb-check" title="标记为已学完">
+            <input type="checkbox" class="progress-check" data-progress-key="notebooks/math-08-capstone-ml-from-scratch-with-numpy/08d_two_layer_mlp_from_scratch.html"
+                   aria-label="把 08d_two_layer_mlp_from_scratch.ipynb 标记为已学完" />
+            <span class="nb-check-box" aria-hidden="true"></span>
+          </label>
+          <span class="nb-index" aria-hidden="true">08d</span>
+          <div class="nb-info">
+            <a class="nb-title" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08d_two_layer_mlp_from_scratch.html">08d · 终章实训 ④：40 行纯 NumPy 手搓双层神经网络攻克螺旋分类</a>
+            <span class="nb-file"><code>08d_two_layer_mlp_from_scratch.ipynb</code> · 106.1 KB</span>
+          </div>
+          <div class="nb-actions">
+            <a class="act act-read" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08d_two_layer_mlp_from_scratch.html">阅读</a>
+            <a class="act" href="../files/_shared/e7465cca8e89-08d_two_layer_mlp_from_scratch.ipynb" download="08d_two_layer_mlp_from_scratch.ipynb" title="下载 .ipynb">下载</a>          </div>
+        </li>      </ol>
+    </section>    <section id="exercises" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 2 · Exercises</p>
+        <h2 class="mod-sec-title">课后习题</h2>
+        <p class="mod-sec-lead">建议学完本模块全部课件后再做。参考答案默认折叠——先独立完成，再展开对照。
+          也可以在 <a href="../exercises.html">全部习题汇总页</a> 统一查看。</p>
+      </header>      <div class="note-card">
+        <span class="note-mark" aria-hidden="true">!</span>
+        <div>
+          <strong>本模块的习题 Notebook 还在编写中</strong>
+          <p>可以先完成课件内标有 🏋️ 练习 的段落，或到 <a href="../exercises.html">全部习题汇总页</a> 看看已上线的模块习题。</p>
+        </div>
+      </div>    </section>    <section id="resources" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 3 · Resources</p>
+        <h2 class="mod-sec-title">参考答案与数据集</h2>
+      </header>
+      <div class="res-grid">        <article id="solutions" class="res-card">
+          <h3 class="res-title">参考答案 <span class="res-count">1</span></h3>
+          <p class="res-note">答案页默认折叠，请先独立完成再展开。</p>
+          <ul class="res-list">            <li>
+              <span class="kind-badge kind-lecture">课件答案</span>
+              <a class="res-name" href="../solutions/math-08-capstone-ml-from-scratch-with-numpy/08_capstone_solutions.html">Module 08 · 终章毕业实训挑战参考解答（`08a`–`08d`）</a>
+              <a class="res-dl" href="../files/_shared/71ffac6ba68f-08_capstone_solutions.ipynb" download="08_capstone_solutions.ipynb" title="下载 08_capstone_solutions.ipynb（8.6 KB）">↓ .ipynb</a>
+            </li>          </ul>
+        </article>      </div>
+    </section>    <section id="readme" class="mod-sec">
+      <header class="mod-sec-head">
+        <p class="sec-kicker">§ 4 · Reading</p>
+        <h2 class="mod-sec-title">模块导读与教学设计</h2>
+      </header>      <article class="markdown-body mod-article"><h1>08 — 终章毕业实训：纯 NumPy 手搓四大经典机器学习模型（ML from Scratch）</h1>
+<p>本模块是整门《Basic Math for AI》的大闭环毕业项目：<strong>不调用任何 Scikit-Learn 或 PyTorch 接口</strong>，只用纯 NumPy 把前面七章学到的线性代数、SVD、微积分链式法则、优化器、概率与信息论亲手组装成四个完整可运行的 AI 算法！</p>
+<hr />
+<h2>模块结构（<code>08a</code>–<code>08d</code>）</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">序号</th>
+<th style="text-align:left">Notebook</th>
+<th style="text-align:left">纯 NumPy 实战成果</th>
+<th style="text-align:left">综合串联前序模块</th>
+<th style="text-align:left">建议课时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>08a</strong></td>
+<td style="text-align:left"><code>08a_ridge_regression_from_scratch.ipynb</code></td>
+<td style="text-align:left"><strong>多元岭回归</strong>：正规方程解析解 vs 梯度下降迭代解双轨实现（权重差 <code>2e-4</code>，测试 <span class="math-inline" data-tex="R^2 = 0.926">\(R^2 = 0.926\)</span>）+ Parity Plot</td>
+<td style="text-align:left"><code>02a</code> 标准化 + <code>03b</code> 正规方程 + <code>05b</code> 梯度下降 + <code>07a</code> MAP</td>
+<td style="text-align:left">40–50 min</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>08b</strong></td>
+<td style="text-align:left"><code>08b_softmax_logistic_from_scratch.ipynb</code></td>
+<td style="text-align:left"><strong>Softmax 多分类逻辑回归</strong>：数值稳定 Softmax + 矩阵交叉熵梯度（30 行达 <strong>99.6%</strong> 准确率）+ 二维三色决策边界</td>
+<td style="text-align:left"><code>01a</code> Softmax + <code>02b</code> 超平面 + <code>05a</code> 矩阵梯度 + <code>07c</code> 交叉熵</td>
+<td style="text-align:left">40–50 min</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>08c</strong></td>
+<td style="text-align:left"><code>08c_pca_and_gmm_from_scratch.ipynb</code></td>
+<td style="text-align:left"><strong>PCA 降维 &amp; GMM 软聚类</strong>：5 行 SVD 实现 PCA（PC1 解释 95.1% 方差）+ 30 行手写 EM 算法拟合双椭圆高斯混合模型</td>
+<td style="text-align:left"><code>03c</code> SVD + <code>06b</code> 协方差椭圆 + <code>06c</code> 贝叶斯后验责任</td>
+<td style="text-align:left">50–60 min</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>08d</strong></td>
+<td style="text-align:left"><code>08d_two_layer_mlp_from_scratch.ipynb</code></td>
+<td style="text-align:left"><strong>双层神经网络解螺旋分类</strong>：40 行纯 NumPy 手推反向传播（He 初始化 + ReLU + Softmax），三瓣螺旋分类达 <strong>100%</strong> 准确率</td>
+<td style="text-align:left">全课程 01–07 大汇总（激活函数 + 矩阵乘法 + 链式法则 + 交叉熵）</td>
+<td style="text-align:left">50–60 min</td>
+</tr>
+</tbody>
+</table>
+<h3>参考答案（<code>solutions/</code>）</h3>
+<ul>
+<li><code>solutions/08_capstone_solutions.ipynb</code>：<code>08a</code>–<code>08d</code> 全部 4 道终章扩展挑战的完整可执行解答。</li>
+</ul>
+</article>    </section>
+
+<nav class="pager" aria-label="课程顺序导航">  <a class="pager-link pager-prev" href="../notebooks/math-07-statistics-and-information-theory/07d_exercises.html" rel="prev">
+    <span class="pager-label">← 上一讲</span>
+    <span class="pager-title">07d · 第七模块综合通关习题：MLE/MAP、偏差-方差分解与信息论</span>
+  </a>  <a class="pager-link pager-next" href="../notebooks/math-08-capstone-ml-from-scratch-with-numpy/08a_ridge_regression_from_scratch.html" rel="next">
+    <span class="pager-label">下一讲 →</span>
+    <span class="pager-title">08a · 终章实训 ①：纯 NumPy 手搓多元岭回归（解析解 vs 梯度下降）</span>
+  </a></nav>  </main>  <aside class="mod-rail" aria-label="本页目录与模块切换">
+    <nav class="rail-block" aria-label="本页目录">
+      <p class="rail-label">本页目录</p>
+      <ol class="rail-toc"><li><a href="#lectures">互动实战课件</a></li><li><a href="#exercises">课后习题</a></li><li><a href="#resources">参考答案与数据集</a></li>        <li><a href="#readme">模块导读</a></li>
+      </ol>
+    </nav>
+    <nav class="rail-block" aria-label="切换模块">
+      <p class="rail-label">切换模块</p>
+      <ol class="rail-ptable">        <li>
+          <a class="rail-cell pt-s1"
+             href="../modules/math-01-math-lab-and-functions.html"
+             title="模块 M01：数学实验台：函数、坐标系与 NumPy 几何画板"
+>
+            <span class="rail-cell-num">M01</span>
+            <span class="rail-cell-sym">Fn</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s2"
+             href="../modules/math-02-linear-algebra-i-vectors-and-spaces.html"
+             title="模块 M02：线性代数（上）：向量空间、距离度量与正交投影"
+>
+            <span class="rail-cell-num">M02</span>
+            <span class="rail-cell-sym">Vc</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s2"
+             href="../modules/math-03-linear-algebra-ii-matrices-and-svd.html"
+             title="模块 M03：线性代数（下）：矩阵空间变换、特征分解与 SVD"
+>
+            <span class="rail-cell-num">M03</span>
+            <span class="rail-cell-sym">Sv</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s3"
+             href="../modules/math-04-calculus-i-derivatives-and-integrals.html"
+             title="模块 M04：微积分（上）：导数、泰勒局部逼近与数值积分"
+>
+            <span class="rail-cell-num">M04</span>
+            <span class="rail-cell-sym">Df</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s3"
+             href="../modules/math-05-calculus-ii-gradients-and-optimization.html"
+             title="模块 M05：微积分（下）与最优化：多元梯度、计算图与下山算法"
+>
+            <span class="rail-cell-num">M05</span>
+            <span class="rail-cell-sym">Gd</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s4"
+             href="../modules/math-06-probability-distributions-and-bayes.html"
+             title="模块 M06：概率论：随机变量、多元高斯与贝叶斯推断"
+>
+            <span class="rail-cell-num">M06</span>
+            <span class="rail-cell-sym">Pr</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s5"
+             href="../modules/math-07-statistics-and-information-theory.html"
+             title="模块 M07：统计推断与信息论：损失函数与正则化的真正来历"
+>
+            <span class="rail-cell-num">M07</span>
+            <span class="rail-cell-sym">Kl</span>
+          </a>
+        </li>        <li>
+          <a class="rail-cell pt-s6 is-current"
+             href="../modules/math-08-capstone-ml-from-scratch-with-numpy.html"
+             title="模块 M08：终章毕业实训：纯 NumPy 手搓四大 AI 算法"
+aria-current="page">
+            <span class="rail-cell-num">M08</span>
+            <span class="rail-cell-sym">Np</span>
+          </a>
+        </li>      </ol>
+    </nav>
+    <a class="rail-link" href="../exercises.html">全部习题与答案 <span aria-hidden="true">→</span></a>
+  </aside>
+</div>
+<footer class="footer">
+  <div>AI for Materials Science · 零基础材料研究生一学期实战课程</div>
+  <div class="footer-sub">融合 LiU AI for Materials Science 脉络与 EPFL CH-457 互动实战设计 · 公开课程资源</div>
+</footer>
+<div id="auth-modal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+  <div class="auth-modal-backdrop" data-auth-close></div>
+  <div class="auth-modal-card">
+    <button type="button" class="auth-modal-close" data-auth-close aria-label="关闭">×</button>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <h2 id="auth-modal-title" class="auth-modal-title">登录以云端保存进度</h2>
+    <p class="auth-modal-desc">登录后将自动合并本浏览器的学习记录，更换设备也能同步。</p>
+    <form id="auth-form" class="auth-form">
+      <label class="auth-field" id="auth-name-wrap" hidden>
+        <span>昵称（选填）</span>
+        <input type="text" id="auth-name" name="name" maxlength="40" autocomplete="nickname" placeholder="例如：张三" />
+      </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <input type="email" id="auth-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@example.com" />
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input type="password" id="auth-password" name="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="至少 6 位" />
+      </label>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" id="auth-submit" class="auth-submit">登录</button>
+    </form>
+    <div id="auth-account-panel" class="auth-account-panel" hidden>
+      <div class="auth-user-info">
+        <div class="auth-user-name" id="auth-user-name"></div>
+        <div class="auth-user-email" id="auth-user-email"></div>
+      </div>
+      <p class="auth-sync-note">已开启云端同步，每次勾选「已学完」都会自动保存。</p>
+      <button type="button" id="auth-logout" class="auth-logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

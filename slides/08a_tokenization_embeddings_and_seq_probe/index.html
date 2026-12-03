@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>08a · Chemical Tokenization, Embeddings &amp; Sequence Probes — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Chemical Tokenization, Embeddings &amp; Sequence Probes" data-notes="欢迎来到第八讲第一小节 08a。前七讲我们都在和固定长度的特征向量或图像打交道，从今天起，我们进入面向化学语言与科学文本的离散序列建模。这节课围绕三大核心支柱展开：化学感知分词与 BPE 压缩、Mat2Vec 材料嵌入几何，以及用自回归语言模型做无标签分布外探针和领域微调。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 08A</div>
+        <h1 class="cover-title">Chemical Tokenization, Embeddings &amp; Sequence Probes</h1>
+        <p class="cover-sub">Regex &amp; BPE Compression · Mat2Vec Analogy Algebra · Autoregressive NLL OOD Detection</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 08a_tokenization_embeddings_and_seq_probe.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 08a Roadmap: Strings to Chemical Language Models" data-notes="来看今天 08a 的四步路线图：第一步先教模型正确切分分子字符串，绝不把氯拆成碳和 l；第二步把离散编号映射到有化学语义的稠密向量空间；第三步构建自回归 SMILES 语言模型，利用长度归一化的负对数似然做分布外预警；第四步则聚焦极小样本有机半导体微调，同时防范灾难性遗忘。">
+      <h2 class="slide-title">Lecture 08a Roadmap: Strings to Chemical Language Models</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Tokenization &amp; BPE</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Character splitting trap</li><li>CHEM_REGEX atomicity</li><li>25-step BPE on 800 CEP</li><li>48.1% length compression</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Embedding Geometry</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>One-Hot orthogonal blind spot</li><li>Lookup table E ∈ ℝ^{|V|×d}</li><li>Mat2Vec (Nature 2019)</li><li>Perovskite vector analogies</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">SMILES LM &amp; NLL</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Chain rule factorization</li><li>GRU + Teacher Forcing</li><li>ignore_index=0 masking</li><li>NLL/tok zero-label OOD</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">Replay FT &amp; Pretrained</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>60-sample OSC adaptation</li><li>LR=8e-4 + 30% CEP Replay</li><li>SmilesLSTM (867,941 params)</li><li>5x SMILES aug (Ex 08a-3)</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Convert variable-length SMILES &amp; formulas into dense vectors and calibrated likelihood probes without labels.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Chemical Tokenization &amp; BPE" data-notes="我们进入第一部分：化学分词与 BPE 子词压缩。一切序列模型的第一步都是 Tokenizer，如果在这一步犯了低级错误，后面的神经网络再强大也会学偏。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Chemical Tokenization &amp; BPE</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Turning SMILES strings into chemically valid integer IDs</p>
+        <p class="div-desc">Character splitting trap · CHEM_REGEX · Byte Pair Encoding (BPE) greedy merges</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Tokenization &amp; BPE</div><div class="div-step" >02 · Embeddings &amp; Mat2Vec</div><div class="div-step" >03 · SMILES LM &amp; NLL Probe</div><div class="div-step" >04 · Fine-Tuning &amp; Forgetting</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Character Trap vs. Chemistry-Aware Regex" data-notes="看一个经典反例：对含氯、硅、溴的苯环 SMILES 如果直接调用 list() 按单字符切分，20 个字符会把 Cl 撕成碳原子 C 和无效字符 l，把 Br 撕成硼原子 B 和 r！用右侧这条化学正则表达式按从左到右优先级匹配，就能把方括号原子 [SiH2] 和双字母元素完整保住，压缩成 13 个合法词元，而且拼接后百分之百无损还原。">
+      <h2 class="slide-title">Character Trap vs. Chemistry-Aware Regex</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Tokenizing &quot;Clc1ccc([SiH2]Br)cc1&quot;: Character Trap vs. CHEM_REGEX</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Naive character splitting tears multi-letter elements apart; regex preserves chemical atoms</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="26" y="88" font-size="11.5" fill="#B84A39">Naive list(smi) → 20 chars (✗ chemical split!)</text>
+<rect x="26.0" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="40.5" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">C</text>
+<rect x="59.4" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="73.9" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">l</text>
+<rect x="92.8" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="107.3" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="126.2" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="140.7" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">1</text>
+<rect x="159.6" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="174.1" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="193.0" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="207.5" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="226.4" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="240.9" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="259.8" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="274.3" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">(</text>
+<rect x="293.2" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="307.7" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">[</text>
+<rect x="326.6" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="341.1" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">S</text>
+<rect x="360.0" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="374.5" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">i</text>
+<rect x="393.4" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="407.9" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">H</text>
+<rect x="426.8" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="441.3" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">2</text>
+<rect x="460.2" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="474.7" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">]</text>
+<rect x="493.6" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="508.1" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">B</text>
+<rect x="527.0" y="98" width="29" height="28" rx="4" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.1"/>
+<text x="541.5" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">r</text>
+<rect x="560.4" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="574.9" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">)</text>
+<rect x="593.8" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="608.3" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="627.2" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="641.7" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="660.6" y="98" width="29" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="675.1" y="116" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">1</text>
+<text x="58" y="142" text-anchor="middle" font-size="10" fill="#B84A39">Cl → C + l</text>
+<text x="380" y="142" text-anchor="middle" font-size="10" fill="#B84A39">[SiH2] shattered into 6 chars</text>
+<text x="536" y="142" text-anchor="middle" font-size="10" fill="#B84A39">Br → Boron + r</text>
+<text x="26" y="172" font-size="11.5" fill="#1F4E79">CHEM_REGEX → 13 valid chemical tokens (✓ lossless round-trip)</text>
+<rect x="26" y="182" width="38" height="32" rx="5" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="45.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Cl</text>
+<rect x="72" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="88.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="112" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="128.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">1</text>
+<rect x="152" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="168.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="192" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="208.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="232" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="248.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="272" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="288.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">(</text>
+<rect x="312" y="182" width="60" height="32" rx="5" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="342.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">[SiH2]</text>
+<rect x="380" y="182" width="38" height="32" rx="5" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="399.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Br</text>
+<rect x="426" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="442.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">)</text>
+<rect x="466" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="482.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="506" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="522.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">c</text>
+<rect x="546" y="182" width="32" height="32" rx="5" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="562.0" y="202" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">1</text>
+<g filter="url(#sh)"><rect x="12" y="248" width="286" height="208" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="155.0" y="273" text-anchor="middle" font-size="14" fill="#1F4E79">Target Molecule (RDKit)</text>
+<text x="155.0" y="291" text-anchor="middle" font-size="11.5" fill="#666666">Clc1ccc([SiH2]Br)cc1</text>
+<line x1="28" y1="302" x2="282" y2="302" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<g transform="translate(28,308) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 56.6,76.8 L 86.2,72.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 86.2,72.4 L 97.8,43.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 93.4,71.4 L 102.3,48.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 97.8,43.2 L 129.0,38.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 129.0,38.6 L 148.5,63.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 126.3,45.4 L 141.3,64.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 148.5,63.3 L 175.8,59.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 184.0,64.3 L 195.1,78.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-4 atom-7' d='M 148.5,63.3 L 136.9,92.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 136.9,92.6 L 105.7,97.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 132.3,86.9 L 108.4,90.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-1' d='M 105.7,97.2 L 86.2,72.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 97.2,44.6 L 97.8,43.2 L 99.4,42.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 127.4,38.8 L 129.0,38.6 L 129.9,39.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 137.4,91.1 L 136.9,92.6 L 135.3,92.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 107.2,96.9 L 105.7,97.2 L 104.7,95.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-0' d='M 46.6 77.3
+Q 46.6 75.1, 47.7 73.9
+Q 48.7 72.7, 50.7 72.7
+Q 52.5 72.7, 53.5 74.0
+L 52.7 74.7
+Q 52.0 73.8, 50.7 73.8
+Q 49.3 73.8, 48.6 74.7
+Q 47.9 75.6, 47.9 77.3
+Q 47.9 79.1, 48.6 80.0
+Q 49.4 80.9, 50.8 80.9
+Q 51.8 80.9, 53.0 80.3
+L 53.3 81.2
+Q 52.8 81.5, 52.1 81.7
+Q 51.4 81.9, 50.6 81.9
+Q 48.7 81.9, 47.7 80.7
+Q 46.6 79.5, 46.6 77.3
+' fill='#1F4E79'/>
+<path class='atom-0' d='M 54.4 72.2
+L 55.6 72.2
+L 55.6 81.8
+L 54.4 81.8
+L 54.4 72.2
+' fill='#1F4E79'/>
+<path class='atom-5' d='M 177.1 61.8
+Q 177.2 61.9, 177.7 62.1
+Q 178.1 62.2, 178.5 62.3
+Q 179.0 62.4, 179.5 62.4
+Q 180.3 62.4, 180.8 62.0
+Q 181.3 61.6, 181.3 60.9
+Q 181.3 60.4, 181.0 60.1
+Q 180.8 59.8, 180.4 59.7
+Q 180.0 59.5, 179.4 59.3
+Q 178.6 59.1, 178.1 58.8
+Q 177.7 58.6, 177.3 58.1
+Q 177.0 57.6, 177.0 56.8
+Q 177.0 55.7, 177.8 55.0
+Q 178.5 54.3, 180.0 54.3
+Q 181.1 54.3, 182.2 54.8
+L 181.9 55.8
+Q 180.9 55.4, 180.1 55.4
+Q 179.2 55.4, 178.7 55.7
+Q 178.2 56.1, 178.3 56.7
+Q 178.3 57.2, 178.5 57.5
+Q 178.7 57.8, 179.1 57.9
+Q 179.5 58.1, 180.1 58.3
+Q 180.9 58.5, 181.4 58.8
+Q 181.8 59.0, 182.2 59.5
+Q 182.5 60.0, 182.5 60.9
+Q 182.5 62.1, 181.7 62.8
+Q 180.9 63.5, 179.5 63.5
+Q 178.7 63.5, 178.1 63.3
+Q 177.5 63.1, 176.8 62.8
+L 177.1 61.8
+' fill='#1F4E79'/>
+<path class='atom-5' d='M 183.6 54.3
+L 184.8 54.3
+L 184.8 55.4
+L 183.6 55.4
+L 183.6 54.3
+M 183.6 56.8
+L 184.8 56.8
+L 184.8 63.2
+L 183.6 63.2
+L 183.6 56.8
+' fill='#1F4E79'/>
+<path class='atom-5' d='M 186.4 54.3
+L 187.6 54.3
+L 187.6 58.1
+L 192.1 58.1
+L 192.1 54.3
+L 193.3 54.3
+L 193.3 63.2
+L 192.1 63.2
+L 192.1 59.1
+L 187.6 59.1
+L 187.6 63.2
+L 186.4 63.2
+L 186.4 54.3
+' fill='#1F4E79'/>
+<path class='atom-5' d='M 194.9 62.9
+Q 195.1 62.4, 195.7 62.1
+Q 196.2 61.7, 196.9 61.7
+Q 197.8 61.7, 198.3 62.2
+Q 198.8 62.7, 198.8 63.6
+Q 198.8 64.4, 198.1 65.2
+Q 197.5 66.1, 196.2 67.0
+L 198.9 67.0
+L 198.9 67.7
+L 194.9 67.7
+L 194.9 67.1
+Q 196.0 66.4, 196.7 65.8
+Q 197.3 65.2, 197.6 64.7
+Q 197.9 64.1, 197.9 63.6
+Q 197.9 63.0, 197.7 62.7
+Q 197.4 62.4, 196.9 62.4
+Q 196.4 62.4, 196.1 62.6
+Q 195.8 62.8, 195.6 63.2
+L 194.9 62.9
+' fill='#1F4E79'/>
+<path class='atom-6' d='M 200.5 83.3
+Q 201.4 83.5, 201.8 84.0
+Q 202.2 84.5, 202.2 85.3
+Q 202.2 86.5, 201.4 87.3
+Q 200.7 87.9, 199.2 87.9
+L 196.2 87.9
+L 196.2 79.0
+L 198.8 79.0
+Q 200.3 79.0, 201.1 79.6
+Q 201.9 80.3, 201.9 81.4
+Q 201.9 82.7, 200.5 83.3
+M 197.4 80.0
+L 197.4 82.8
+L 198.8 82.8
+Q 199.7 82.8, 200.1 82.5
+Q 200.6 82.1, 200.6 81.4
+Q 200.6 80.0, 198.8 80.0
+L 197.4 80.0
+M 199.2 86.9
+Q 200.0 86.9, 200.5 86.5
+Q 201.0 86.1, 201.0 85.3
+Q 201.0 84.6, 200.5 84.2
+Q 199.9 83.8, 199.0 83.8
+L 197.4 83.8
+L 197.4 86.9
+L 199.2 86.9
+' fill='#1F4E79'/>
+<path class='atom-6' d='M 204.3 81.5
+L 204.4 82.4
+Q 205.1 81.4, 206.2 81.4
+Q 206.5 81.4, 207.0 81.5
+L 206.8 82.5
+Q 206.3 82.4, 206.0 82.4
+Q 205.5 82.4, 205.1 82.6
+Q 204.8 82.8, 204.5 83.3
+L 204.5 87.9
+L 203.3 87.9
+L 203.3 81.5
+L 204.3 81.5
+' fill='#1F4E79'/>
+</g>
+<g filter="url(#sh)"><rect x="314" y="248" width="394" height="208" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="511.0" y="276" text-anchor="middle" font-size="14" fill="#B84A39">Regex Alternation Priority (Left → Right)</text>
+<line x1="330" y1="288" x2="692" y2="288" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="326" y="302" width="110" height="26" rx="5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="381" y="319" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">1. \[[^\]]+\]</text>
+<line x1="438" y1="315" x2="454" y2="315" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<text x="460" y="319" font-size="10.2" fill="#262626">Bracket atoms: [SiH2], [nH], [O-]</text>
+<rect x="326" y="338" width="110" height="26" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="381" y="355" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#B84A39">2. Br|Cl|Si|Se</text>
+<line x1="438" y1="351" x2="454" y2="351" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<text x="460" y="355" font-size="10.2" fill="#262626">Two-letter elements before C/B/S</text>
+<rect x="326" y="374" width="110" height="26" rx="5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="381" y="391" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">3. %\d{2}</text>
+<line x1="438" y1="387" x2="454" y2="387" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<text x="460" y="391" font-size="10.2" fill="#262626">Two-digit ring closures: %10, %12</text>
+<rect x="326" y="410" width="110" height="26" rx="5" fill="#FFFFFF" stroke="#666666" stroke-width="1.1"/>
+<text x="381" y="427" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">4. .</text>
+<line x1="438" y1="423" x2="454" y2="423" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<text x="460" y="427" font-size="10.2" fill="#262626">Single atoms, bonds, digits, ( )</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">08a · Chemistry-Aware Regex Tokenizer</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">§1.1 CELL 07</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">import</span> re
+
+CHEM_REGEX = re.compile(
+    r<span class="tok-st">&quot;(\[[^\]]+\]|Br|Cl|Si|Se|%\d{2}|.)&quot;</span>
+)
+smi = <span class="tok-st">&quot;Clc1ccc([SiH2]Br)cc1&quot;</span>
+
+naive = <span class="tok-bi">list</span>(smi)
+tokens = CHEM_REGEX.findall(smi)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Naive ({len(naive)}):&quot;</span>, naive[:<span class="tok-num">8</span>], <span class="tok-st">&quot;...&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Regex ({len(tokens)}):&quot;</span>, tokens)
+assert <span class="tok-st">&quot;&quot;</span>.join(tokens) == smi</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Naive (20): [&#x27;C&#x27;, &#x27;l&#x27;, &#x27;c&#x27;, &#x27;1&#x27;, &#x27;c&#x27;, &#x27;c&#x27;, &#x27;c&#x27;, &#x27;(&#x27;] ...
+Regex (13): [&#x27;Cl&#x27;, &#x27;c&#x27;, &#x27;1&#x27;, &#x27;c&#x27;, &#x27;c&#x27;, &#x27;c&#x27;, &#x27;(&#x27;, &#x27;[SiH2]&#x27;, &#x27;Br&#x27;, &#x27;)&#x27;, &#x27;c&#x27;, &#x27;c&#x27;, &#x27;1&#x27;]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CHEMICAL ATOMICITY · </span>Always tokenize multi-letter elements (Cl, Br, Si) and bracket atoms ([SiH2]) as single units—never split by raw characters.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="BPE Subword Compression on 800 CEP Molecules" data-notes="在真正的大分子如 CEP 光伏给受体材料上，平均每条正则分词还要 47 个词元。通过 20 行纯 Python 实现的 25 轮贪心 BPE 合并，模型无需任何人工化学规则，自己就从统计频率里学出了 cc、c12、c1cc 等芳环骨架子词，把平均长度直接压到 24.4 个词元，为后续平方级复杂度的注意力机制省下了近 4 倍显存。">
+      <h2 class="slide-title">BPE Subword Compression on 800 CEP Molecules</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="232" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Byte Pair Encoding (BPE) on 800 Real CEP Organic Photovoltaics</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">25 greedy merge steps cut average sequence length nearly in half</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="78" width="96" height="62" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="76" y="97" text-anchor="middle" font-size="11.5" fill="#1F4E79">1. Init</text>
+<text x="76" y="115" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">Regex tokens</text>
+<text x="76" y="130" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">mean = 47.0</text>
+<line x1="126" y1="109" x2="141" y2="109" stroke="#1F4E79" stroke-width="1.3" marker-end="url(#aNavy)"/>
+<rect x="144" y="78" width="96" height="62" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="192" y="97" text-anchor="middle" font-size="11.5" fill="#1F4E79">2. Count</text>
+<text x="192" y="115" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">Adjacent pairs</text>
+<text x="192" y="130" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">(seq[i], seq[i+1])</text>
+<line x1="242" y1="109" x2="257" y2="109" stroke="#1F4E79" stroke-width="1.3" marker-end="url(#aNavy)"/>
+<rect x="260" y="78" width="96" height="62" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="308" y="97" text-anchor="middle" font-size="11.5" fill="#B84A39">3. Merge</text>
+<text x="308" y="115" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">Top freq pair</text>
+<text x="308" y="130" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">repeat × 25</text>
+<line x1="358" y1="109" x2="373" y2="109" stroke="#1F4E79" stroke-width="1.3" marker-end="url(#aNavy)"/>
+<rect x="376" y="78" width="96" height="62" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="424" y="97" text-anchor="middle" font-size="11.5" fill="#1F4E79">4. Output</text>
+<text x="424" y="115" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">Subword tokens</text>
+<text x="424" y="130" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">mean = 24.4</text>
+<text x="28" y="168" font-size="11" font-family="Consolas, monospace" fill="#666666">Before BPE:</text>
+<rect x="120" y="155" width="320" height="18" rx="4" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1"/>
+<text x="448" y="168" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">47.0 tok</text>
+<text x="28" y="198" font-size="11" font-family="Consolas, monospace" fill="#B84A39">After 25 BPE:</text>
+<rect x="120" y="185" width="166" height="18" rx="4" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="294" y="198" font-size="11" font-family="Consolas, monospace" fill="#B84A39">24.4 tok (−48.1%)</text>
+<text x="28" y="224" font-size="11" fill="#666666">Quadratic Transformer attention cost O(T²): (47/24.4)² ≈ 3.7× memory reduction!</text>
+<rect x="502" y="72" width="190" height="154" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="597" y="90" text-anchor="middle" font-size="11" fill="#1F4E79">CEP Donor-Acceptor Sample</text>
+<g transform="translate(508,95) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 163.2,80.7 L 159.6,64.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 159.6,79.1 L 157.0,67.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 159.6,64.9 L 143.5,63.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 143.5,63.5 L 133.8,50.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 133.8,50.5 L 136.9,34.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 131.1,47.6 L 133.3,36.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 136.9,34.6 L 125.4,28.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 120.1,29.2 L 110.9,37.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 110.9,37.8 L 117.7,52.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 114.8,38.5 L 119.6,48.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 117.7,52.4 L 111.3,67.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 111.3,67.3 L 95.3,69.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 109.9,70.8 L 97.5,72.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 95.3,69.3 L 85.6,60.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 80.5,60.2 L 69.1,66.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 69.1,66.9 L 72.8,82.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 72.8,68.5 L 75.4,79.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 72.8,82.7 L 88.9,84.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 88.9,84.2 L 96.5,94.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 92.6,83.7 L 99.1,92.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 100.9,96.9 L 114.7,95.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 114.7,95.2 L 121.1,80.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 112.4,92.2 L 117.3,80.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 121.1,80.3 L 137.1,78.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-17 atom-18' d='M 137.1,78.4 L 146.1,86.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-11 atom-19' d='M 69.1,66.9 L 54.2,60.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-19 atom-20' d='M 54.2,60.6 L 51.3,47.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-20 atom-21' d='M 48.6,44.6 L 34.5,43.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-21 atom-21 atom-22' d='M 34.5,43.3 L 28.1,58.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-21 atom-21 atom-22' d='M 36.6,46.8 L 32.0,57.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 28.1,58.2 L 14.2,66.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-23 atom-23 atom-24' d='M 14.2,66.6 L 17.8,82.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-23 atom-23 atom-24' d='M 17.9,68.1 L 20.5,79.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-24 atom-24 atom-25' d='M 17.8,82.3 L 34.0,83.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-25 atom-25 atom-26' d='M 34.0,83.8 L 40.3,68.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-26 atom-18 atom-0' d='M 152.1,87.4 L 163.2,80.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-27 atom-26 atom-19' d='M 40.3,68.9 L 54.2,60.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-27 atom-26 atom-19' d='M 40.7,64.9 L 50.6,59.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-17 atom-2' d='M 137.1,78.4 L 143.5,63.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-17 atom-2' d='M 141.0,77.5 L 145.6,66.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-29 atom-26 atom-22' d='M 40.3,68.9 L 28.1,58.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-30 atom-7 atom-3' d='M 117.7,52.4 L 133.8,50.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-31 atom-16 atom-8' d='M 121.1,80.3 L 111.3,67.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-32 atom-13 atom-9' d='M 88.9,84.2 L 95.3,69.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 163.1,79.9 L 163.2,80.7 L 162.7,81.0' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 159.8,65.7 L 159.6,64.9 L 158.8,64.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 136.7,35.4 L 136.9,34.6 L 136.3,34.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 111.3,37.3 L 110.9,37.8 L 111.2,38.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 72.6,81.9 L 72.8,82.7 L 73.6,82.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 114.0,95.3 L 114.7,95.2 L 115.0,94.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 35.2,43.4 L 34.5,43.3 L 34.2,44.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 14.9,66.1 L 14.2,66.6 L 14.4,67.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 17.7,81.6 L 17.8,82.3 L 18.7,82.4' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 33.2,83.7 L 34.0,83.8 L 34.3,83.0' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-5' d='M 120.6 26.7
+Q 120.6 25.6, 121.2 25.0
+Q 121.7 24.4, 122.8 24.4
+Q 123.8 24.4, 124.3 25.0
+Q 124.9 25.6, 124.9 26.7
+Q 124.9 27.9, 124.3 28.5
+Q 123.8 29.1, 122.8 29.1
+Q 121.7 29.1, 121.2 28.5
+Q 120.6 27.9, 120.6 26.7
+M 122.8 28.6
+Q 123.5 28.6, 123.8 28.1
+Q 124.2 27.7, 124.2 26.7
+Q 124.2 25.8, 123.8 25.4
+Q 123.5 24.9, 122.8 24.9
+Q 122.1 24.9, 121.7 25.4
+Q 121.3 25.8, 121.3 26.7
+Q 121.3 27.7, 121.7 28.1
+Q 122.1 28.6, 122.8 28.6
+' fill='#1F4E79'/>
+<path class='atom-10' d='M 81.2 60.2
+Q 81.3 60.2, 81.5 60.3
+Q 81.7 60.4, 81.9 60.5
+Q 82.2 60.5, 82.4 60.5
+Q 82.8 60.5, 83.1 60.3
+Q 83.3 60.1, 83.3 59.7
+Q 83.3 59.5, 83.2 59.3
+Q 83.1 59.2, 82.9 59.1
+Q 82.7 59.0, 82.4 58.9
+Q 82.0 58.8, 81.7 58.7
+Q 81.5 58.5, 81.3 58.3
+Q 81.1 58.1, 81.1 57.6
+Q 81.1 57.1, 81.5 56.7
+Q 81.9 56.3, 82.7 56.3
+Q 83.2 56.3, 83.8 56.6
+L 83.7 57.1
+Q 83.1 56.9, 82.7 56.9
+Q 82.3 56.9, 82.0 57.1
+Q 81.8 57.2, 81.8 57.6
+Q 81.8 57.8, 81.9 58.0
+Q 82.0 58.1, 82.2 58.2
+Q 82.4 58.3, 82.7 58.4
+Q 83.1 58.5, 83.4 58.6
+Q 83.6 58.8, 83.8 59.0
+Q 84.0 59.3, 84.0 59.7
+Q 84.0 60.4, 83.6 60.7
+Q 83.1 61.0, 82.4 61.0
+Q 82.0 61.0, 81.7 61.0
+Q 81.4 60.9, 81.0 60.7
+L 81.2 60.2
+' fill='#1F4E79'/>
+<path class='atom-10' d='M 84.5 56.3
+L 85.1 56.3
+L 85.1 56.9
+L 84.5 56.9
+L 84.5 56.3
+M 84.5 57.6
+L 85.1 57.6
+L 85.1 60.9
+L 84.5 60.9
+L 84.5 57.6
+' fill='#1F4E79'/>
+<path class='atom-10' d='M 81.3 51.2
+L 81.9 51.2
+L 81.9 53.1
+L 84.2 53.1
+L 84.2 51.2
+L 84.8 51.2
+L 84.8 55.8
+L 84.2 55.8
+L 84.2 53.6
+L 81.9 53.6
+L 81.9 55.8
+L 81.3 55.8
+L 81.3 51.2
+' fill='#1F4E79'/>
+<path class='atom-10' d='M 85.7 55.6
+Q 85.8 55.3, 86.1 55.1
+Q 86.4 55.0, 86.7 55.0
+Q 87.2 55.0, 87.5 55.2
+Q 87.7 55.5, 87.7 55.9
+Q 87.7 56.4, 87.4 56.8
+Q 87.1 57.2, 86.4 57.7
+L 87.8 57.7
+L 87.8 58.0
+L 85.7 58.0
+L 85.7 57.8
+Q 86.3 57.4, 86.6 57.1
+Q 87.0 56.8, 87.1 56.5
+Q 87.3 56.2, 87.3 55.9
+Q 87.3 55.7, 87.1 55.5
+Q 87.0 55.3, 86.7 55.3
+Q 86.5 55.3, 86.3 55.4
+Q 86.2 55.5, 86.1 55.7
+L 85.7 55.6
+' fill='#1F4E79'/>
+<path class='atom-14' d='M 97.6 94.8
+L 99.1 97.3
+Q 99.2 97.5, 99.5 97.9
+Q 99.7 98.4, 99.7 98.4
+L 99.7 94.8
+L 100.3 94.8
+L 100.3 99.4
+L 99.7 99.4
+L 98.1 96.8
+Q 97.9 96.5, 97.7 96.1
+Q 97.5 95.8, 97.5 95.6
+L 97.5 99.4
+L 96.9 99.4
+L 96.9 94.8
+L 97.6 94.8
+' fill='#1F4E79'/>
+<path class='atom-18' d='M 146.3 90.6
+Q 146.3 90.6, 146.5 90.7
+Q 146.7 90.8, 147.0 90.8
+Q 147.2 90.9, 147.5 90.9
+Q 147.9 90.9, 148.1 90.7
+Q 148.4 90.5, 148.4 90.1
+Q 148.4 89.9, 148.3 89.7
+Q 148.1 89.5, 147.9 89.5
+Q 147.8 89.4, 147.4 89.3
+Q 147.0 89.2, 146.8 89.0
+Q 146.5 88.9, 146.4 88.7
+Q 146.2 88.4, 146.2 88.0
+Q 146.2 87.4, 146.6 87.1
+Q 147.0 86.7, 147.8 86.7
+Q 148.3 86.7, 148.9 87.0
+L 148.7 87.5
+Q 148.2 87.3, 147.8 87.3
+Q 147.3 87.3, 147.1 87.4
+Q 146.8 87.6, 146.8 87.9
+Q 146.8 88.2, 147.0 88.3
+Q 147.1 88.5, 147.3 88.6
+Q 147.5 88.7, 147.8 88.7
+Q 148.2 88.9, 148.4 89.0
+Q 148.7 89.1, 148.9 89.4
+Q 149.0 89.7, 149.0 90.1
+Q 149.0 90.7, 148.6 91.1
+Q 148.2 91.4, 147.5 91.4
+Q 147.1 91.4, 146.8 91.3
+Q 146.5 91.3, 146.1 91.1
+L 146.3 90.6
+' fill='#1F4E79'/>
+<path class='atom-18' d='M 149.6 89.6
+Q 149.6 88.8, 150.0 88.4
+Q 150.4 87.9, 151.2 87.9
+Q 151.9 87.9, 152.3 88.4
+Q 152.6 88.8, 152.6 89.6
+L 152.6 89.7
+L 150.3 89.7
+Q 150.3 90.3, 150.5 90.6
+Q 150.8 90.9, 151.2 90.9
+Q 151.5 90.9, 151.7 90.8
+Q 152.0 90.8, 152.3 90.6
+L 152.5 91.0
+Q 152.1 91.2, 151.8 91.3
+Q 151.5 91.4, 151.2 91.4
+Q 150.5 91.4, 150.0 90.9
+Q 149.6 90.4, 149.6 89.6
+M 151.2 88.4
+Q 150.8 88.4, 150.6 88.6
+Q 150.4 88.8, 150.3 89.3
+L 151.9 89.3
+Q 151.9 88.8, 151.7 88.6
+Q 151.5 88.4, 151.2 88.4
+' fill='#1F4E79'/>
+<path class='atom-20' d='M 49.3 46.4
+Q 49.4 46.4, 49.6 46.5
+Q 49.8 46.6, 50.1 46.6
+Q 50.3 46.7, 50.5 46.7
+Q 51.0 46.7, 51.2 46.5
+Q 51.5 46.3, 51.5 45.9
+Q 51.5 45.6, 51.3 45.5
+Q 51.2 45.3, 51.0 45.2
+Q 50.8 45.2, 50.5 45.1
+Q 50.1 44.9, 49.8 44.8
+Q 49.6 44.7, 49.4 44.5
+Q 49.3 44.2, 49.3 43.8
+Q 49.3 43.2, 49.7 42.9
+Q 50.0 42.5, 50.8 42.5
+Q 51.4 42.5, 52.0 42.8
+L 51.8 43.3
+Q 51.3 43.0, 50.8 43.0
+Q 50.4 43.0, 50.2 43.2
+Q 49.9 43.4, 49.9 43.7
+Q 49.9 44.0, 50.0 44.1
+Q 50.2 44.3, 50.3 44.3
+Q 50.5 44.4, 50.8 44.5
+Q 51.3 44.7, 51.5 44.8
+Q 51.8 44.9, 51.9 45.2
+Q 52.1 45.4, 52.1 45.9
+Q 52.1 46.5, 51.7 46.9
+Q 51.3 47.2, 50.6 47.2
+Q 50.1 47.2, 49.8 47.1
+Q 49.5 47.0, 49.2 46.9
+L 49.3 46.4
+' fill='#1F4E79'/>
+</g>
+<g filter="url(#sh)"><rect x="12" y="256" width="696" height="200" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="281" text-anchor="middle" font-size="14" fill="#B84A39">Top 8 Automatically Discovered Chemical Subwords (cep.csv[:800])</text>
+<text x="360.0" y="299" text-anchor="middle" font-size="11.5" fill="#666666">Pure frequency counting rediscovers conjugated aromatic rings without chemistry rules</text>
+<line x1="28" y1="310" x2="692" y2="310" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="322" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="106" y="343" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">cc</text>
+<text x="106" y="361" text-anchor="middle" font-size="10" fill="#666666">Aromatic C–C bond</text>
+<rect x="197" y="322" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="275" y="343" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">c1</text>
+<text x="275" y="361" text-anchor="middle" font-size="10" fill="#666666">Ring 1 junction</text>
+<rect x="366" y="322" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="444" y="343" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">c2</text>
+<text x="444" y="361" text-anchor="middle" font-size="10" fill="#666666">Ring 2 junction</text>
+<rect x="535" y="322" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="613" y="343" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">c3</text>
+<text x="613" y="361" text-anchor="middle" font-size="10" fill="#666666">Ring 3 junction</text>
+<rect x="28" y="384" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="106" y="405" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">c(</text>
+<text x="106" y="423" text-anchor="middle" font-size="10" fill="#666666">Substituted aryl branch</text>
+<rect x="197" y="384" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="275" y="405" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">c4</text>
+<text x="275" y="423" text-anchor="middle" font-size="10" fill="#666666">Ring 4 junction</text>
+<rect x="366" y="384" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="444" y="405" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">c12</text>
+<text x="444" y="423" text-anchor="middle" font-size="10" fill="#666666">Fused bicyclic core</text>
+<rect x="535" y="384" width="156" height="50" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="613" y="405" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">c1cc</text>
+<text x="613" y="423" text-anchor="middle" font-size="10" fill="#666666">Benzene / thiophene arc</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08a · 20-Line Pure-Python BPE</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§1.2 CELL 09–10</span>  </div>  <pre class="code-body" style="font-size:12.5px;"><code><span class="tok-kw">from</span> collections <span class="tok-kw">import</span> Counter
+
+<span class="tok-cm"># Merge the most frequent adjacent pair 25 times</span>
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">25</span>):
+    pair_counts = Counter()
+    <span class="tok-kw">for</span> seq <span class="tok-kw">in</span> corpus:
+        <span class="tok-kw">for</span> i <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-bi">len</span>(seq) - <span class="tok-num">1</span>):
+            pair_counts[(seq[i], seq[i+<span class="tok-num">1</span>])] += <span class="tok-num">1</span>
+    best_pair, _ = pair_counts.most_common(<span class="tok-num">1</span>)[<span class="tok-num">0</span>]
+    merged = <span class="tok-st">&quot;&quot;</span>.join(best_pair)
+    <span class="tok-cm"># Replace best_pair across corpus ...</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Mean length: 47.0 -&gt; 24.4 tokens (48.1% compression)
+Top 8 merges: [&#x27;cc&#x27;, &#x27;c1&#x27;, &#x27;c2&#x27;, &#x27;c3&#x27;, &#x27;c(&#x27;, &#x27;c4&#x27;, &#x27;c12&#x27;, &#x27;c1cc&#x27;]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SUBWORD EFFICIENCY · </span>BPE automatically discovers frequent aromatic motifs (c1cc, c12), halving sequence length and cutting Transformer attention memory ~4×.</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Embedding Geometry &amp; Mat2Vec" data-notes="拿到了离散的整数 ID 后，第二部分我们来回答：神经网络是如何仅凭阅读文献或分子上下文，自发理解不同元素和化学体系之间的相似性的？">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Embedding Geometry &amp; Mat2Vec</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">From orthogonal One-Hot blind spots to periodic-table vector spaces</p>
+        <p class="div-desc">Lookup matrix E ∈ ℝ^{|V|×d} · Cosine similarity · Mat2Vec (Nature 2019)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Tokenization &amp; BPE</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Embeddings &amp; Mat2Vec</div><div class="div-step" >03 · SMILES LM &amp; NLL Probe</div><div class="div-step" >04 · Fine-Tuning &amp; Forgetting</div></div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="One-Hot Blind Spots vs. Dense Learned Embeddings" data-notes="One-Hot 编码最大的缺陷是所有元素向量两两正交，余弦相似度永远是 0——在它眼里锂和钠的相似度，跟锂和铅没有任何区别。而 PyTorch 的 nn.Embedding 本质上是一张可学习的查找表 E：2019 年 Nature 发表的 Mat2Vec 仅靠阅读 330 万篇摘要的共现上下文，就在高维空间里自发还原了元素周期表族性聚类。">
+      <h2 class="slide-title">One-Hot Blind Spots vs. Dense Learned Embeddings</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="336" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="180.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">One-Hot Encoding (Orthogonal)</text>
+<text x="180.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Zero chemical similarity between elements</text>
+<line x1="28" y1="62" x2="332" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="80" width="52" height="32" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="56" y="100" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">Li</text>
+<line x1="84" y1="96" x2="112" y2="96" stroke="#666666" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<rect x="118" y="80" width="208" height="32" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="222" y="100" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">[1, 0, 0, 0, ...]</text>
+<rect x="30" y="128" width="52" height="32" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="56" y="148" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">Na</text>
+<line x1="84" y1="144" x2="112" y2="144" stroke="#666666" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<rect x="118" y="128" width="208" height="32" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="222" y="148" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">[0, 1, 0, 0, ...]</text>
+<rect x="30" y="176" width="52" height="32" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="56" y="196" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">Pb</text>
+<line x1="84" y1="192" x2="112" y2="192" stroke="#666666" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<rect x="118" y="176" width="208" height="32" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="222" y="196" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">[0, 0, 1, 0, ...]</text>
+<rect x="30" y="224" width="52" height="32" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="56" y="244" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">Sn</text>
+<line x1="84" y1="240" x2="112" y2="240" stroke="#666666" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<rect x="118" y="224" width="208" height="32" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="222" y="244" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">[0, 0, 0, 1, ...]</text>
+<rect x="30" y="290" width="298" height="142" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="179" y="320" text-anchor="middle" font-size="13" fill="#B84A39">Orthogonal Blind Spot</text>
+<text x="179" y="352" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">cos(Li, Na) = 0.000</text>
+<text x="179" y="376" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">cos(Li, Pb) = 0.000</text>
+<text x="179" y="410" text-anchor="middle" font-size="11.5" fill="#666666">Every element is equidistant (90°)!</text>
+<g filter="url(#sh)"><rect x="364" y="8" width="344" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="536.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Dense Embedding Table E ∈ ℝ^{|V|×d}</text>
+<text x="536.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Learned from context co-occurrence (Mat2Vec)</text>
+<line x1="380" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="384" y="74" width="304" height="72" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="536" y="98" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">nn.Embedding(vocab, d)  lookup:</text>
+<text x="536" y="120" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">id("Li") → row E[id] ∈ ℝ^d</text>
+<text x="536" y="138" text-anchor="middle" font-size="10.5" fill="#666666">O(1) array indexing, not matrix multiply</text>
+<rect x="384" y="162" width="304" height="174" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="536" y="182" text-anchor="middle" font-size="11.5" fill="#1F4E79">Emergent Periodic Clusters in Embedding Space</text>
+<ellipse cx="458" cy="235" rx="48" ry="30" fill="#D6E4F0" fill-opacity="0.4" stroke="#1F4E79" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="434" cy="232" r="5" fill="#1F4E79"/>
+<text x="442" y="236" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Li</text>
+<circle cx="466" cy="224" r="5" fill="#1F4E79"/>
+<text x="474" y="228" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Na</text>
+<circle cx="480" cy="246" r="5" fill="#1F4E79"/>
+<text x="488" y="250" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">K</text>
+<text x="458" y="278" text-anchor="middle" font-size="10" fill="#1F4E79">Alkali (cos 0.451)</text>
+<ellipse cx="604" cy="285" rx="54" ry="28" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="582" cy="286" r="5" fill="#B84A39"/>
+<text x="590" y="290" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Pb</text>
+<circle cx="618" cy="282" r="5" fill="#B84A39"/>
+<text x="626" y="286" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Sn</text>
+<text x="604" y="325" text-anchor="middle" font-size="10" fill="#B84A39">Group 14 (Pb/Sn)</text>
+<rect x="384" y="348" width="304" height="90" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="536" y="370" text-anchor="middle" font-size="12" fill="#1F4E79">Mat2Vec (Tshitoyan et al., Nature 2019)</text>
+<text x="536" y="392" text-anchor="middle" font-size="11" fill="#262626">3.3M abstracts → periodic table emerges</text>
+<text x="536" y="410" text-anchor="middle" font-size="11" fill="#262626">Predicted functional thermoelectrics</text>
+<text x="536" y="427" text-anchor="middle" font-size="10.5" fill="#B84A39">years before experimental discovery</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">08a · Orthogonal vs. Dense Cosine</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">§2.1 CELL 13–14</span>  </div>  <pre class="code-body" style="font-size:11.5px;"><code><span class="tok-kw">import</span> numpy <span class="tok-kw">as</span> np
+
+<span class="tok-kw">def</span> cos_sim(u, v):
+    denom = np.linalg.norm(u) * np.linalg.norm(v)
+    <span class="tok-kw">return</span> <span class="tok-bi">float</span>(np.dot(u, v) / denom)
+
+<span class="tok-cm"># One-Hot: every pair is strictly orthogonal</span>
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;One-Hot cos(Li, Na):&quot;</span>, cos_sim([<span class="tok-num">1</span>,<span class="tok-num">0</span>,<span class="tok-num">0</span>], [<span class="tok-num">0</span>,<span class="tok-num">1</span>,<span class="tok-num">0</span>]))
+
+<span class="tok-cm"># Dense 6D Mat2Vec-style vectors (§2.1 Cell 14)</span>
+li = np.array([<span class="tok-num">1.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">0.1</span>, <span class="tok-num">0.9</span>])
+na = np.array([<span class="tok-num">0.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">1.0</span>, <span class="tok-num">0.1</span>, <span class="tok-num">0.9</span>])
+pb = np.array([<span class="tok-num">0.1</span>, <span class="tok-num">1.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">0.0</span>, <span class="tok-num">0.8</span>, <span class="tok-num">0.1</span>])
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Dense   cos(Li, Na):&quot;</span>, <span class="tok-bi">round</span>(cos_sim(li, na), <span class="tok-num">3</span>))
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Dense   cos(Li, Pb):&quot;</span>, <span class="tok-bi">round</span>(cos_sim(li, pb), <span class="tok-num">3</span>))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>One-Hot cos(Li, Na): 0.0
+Dense   cos(Li, Na): 0.451
+Dense   cos(Li, Pb): 0.155</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SEMANTIC GEOMETRY · </span>One-Hot vectors treat every token as equidistant; dense embeddings organize elements by chemical family via co-occurrence alone.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Mat2Vec Analogy Algebra: Lead-Free Perovskites" data-notes="一旦化学概念落进稠密向量空间，就能做惊艳的“材料类比代数”。比如把碘化铅铯减去铅再加上锡，查询向量与无铅钙钛矿碘化锡铯的余弦相似度高达 1.0；同理把钴酸锂减去锂加上钠，立刻锁定钠电正极材料钴酸钠。注意余弦相似度只衡量方向夹角、不受模长干扰，是跨文献检索的黄金指标。">
+      <h2 class="slide-title">Mat2Vec Analogy Algebra: Lead-Free Perovskites</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="274" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Materials Analogy Algebra: v(CsPbI₃) − v(Pb) + v(Sn) ≈ v(CsSnI₃)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Substitution vectors behave as linear translations in semantic embedding space</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="76" y1="252" x2="660" y2="252" stroke="#CBD5E1" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<line x1="76" y1="252" x2="76" y2="78" stroke="#CBD5E1" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<text x="646" y="268" text-anchor="end" font-size="10.5" fill="#666666">Sn / Group-14 substitution axis</text>
+<text x="86" y="90" font-size="10.5" fill="#666666">Perovskite crystal axis</text>
+<line x1="160" y1="215" x2="412" y2="215" stroke="#B84A39" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#aCoral)"/>
+<text x="290" y="233" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Δ = +v(Sn) − v(Pb)</text>
+<line x1="210" y1="112" x2="462" y2="112" stroke="#B84A39" stroke-width="2" marker-end="url(#aCoral)"/>
+<text x="340" y="102" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">apply same shift Δ</text>
+<line x1="160" y1="215" x2="207" y2="120" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<line x1="420" y1="215" x2="467" y2="120" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<circle cx="160" cy="215" r="6" fill="#1F4E79"/>
+<text x="136" y="220" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Pb</text>
+<circle cx="420" cy="215" r="6" fill="#1F4E79"/>
+<text x="432" y="220" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Sn</text>
+<circle cx="210" cy="112" r="6" fill="#1F4E79"/>
+<text x="152" y="108" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">CsPbI₃</text>
+<circle cx="470" cy="112" r="6" fill="#B84A39"/>
+<text x="482" y="108" font-size="12" font-family="Consolas, monospace" fill="#B84A39">CsSnI₃ (cos = 1.000)</text>
+<g filter="url(#sh)"><rect x="12" y="298" width="696" height="158" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="326" text-anchor="middle" font-size="14" fill="#B84A39">Cosine Analogy Queries (cos = u·v / (||u|| ||v||), Scale-Invariant)</text>
+<line x1="28" y1="338" x2="692" y2="338" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="352" width="322" height="88" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="42" y="373" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">v(CsPbI3) - v(Pb) + v(Sn):</text>
+<text x="42" y="395" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">1. CsSnI3   cos = 1.000  ✓</text>
+<text x="42" y="414" font-size="11" font-family="Consolas, monospace" fill="#262626">2. SiO2     cos = 0.791</text>
+<text x="42" y="431" font-size="11" font-family="Consolas, monospace" fill="#666666">3. Li       cos = 0.141</text>
+<rect x="370" y="352" width="322" height="88" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="384" y="373" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">v(LiCoO2) - v(Li) + v(Na):</text>
+<text x="384" y="395" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1. NaCoO2   cos = 1.000  ✓</text>
+<text x="384" y="414" font-size="11" font-family="Consolas, monospace" fill="#262626">2. Sn       cos = 0.128</text>
+<text x="384" y="431" font-size="11" font-family="Consolas, monospace" fill="#666666">3. Pb       cos = 0.128</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08a · Materials Vector Analogy</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§2.1 CELL 14</span>  </div>  <pre class="code-body" style="font-size:11.5px;"><code><span class="tok-kw">def</span> analogy(a, minus_b, plus_c):
+    q = vecs[a] - vecs[minus_b] + vecs[plus_c]
+    scores = []
+    <span class="tok-kw">for</span> k, v <span class="tok-kw">in</span> vecs.items():
+        <span class="tok-kw">if</span> k <span class="tok-kw">in</span> {a, minus_b, plus_c}:
+            continue
+        nv = np.linalg.norm(q) * np.linalg.norm(v)
+        cos = <span class="tok-bi">float</span>(np.dot(q, v) / nv)
+        scores.append((cos, k))
+    <span class="tok-kw">return</span> <span class="tok-bi">sorted</span>(scores, reverse=<span class="tok-kw">True</span>)[:<span class="tok-num">3</span>]
+
+p1 = [(k, <span class="tok-bi">round</span>(s, <span class="tok-num">3</span>))
+      <span class="tok-kw">for</span> s, k <span class="tok-kw">in</span> analogy(<span class="tok-st">&quot;CsPbI3&quot;</span>, <span class="tok-st">&quot;Pb&quot;</span>, <span class="tok-st">&quot;Sn&quot;</span>)]
+p2 = [(k, <span class="tok-bi">round</span>(s, <span class="tok-num">3</span>))
+      <span class="tok-kw">for</span> s, k <span class="tok-kw">in</span> analogy(<span class="tok-st">&quot;LiCoO2&quot;</span>, <span class="tok-st">&quot;Li&quot;</span>, <span class="tok-st">&quot;Na&quot;</span>)]
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Perovskite:&quot;</span>, p1)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Perovskite: [(&#x27;CsSnI3&#x27;, 1.0), (&#x27;SiO2&#x27;, 0.791), (&#x27;Li&#x27;, 0.141)]
+Cathode: [(&#x27;NaCoO2&#x27;, 1.0), (&#x27;Sn&#x27;, 0.128), (&#x27;Pb&#x27;, 0.128)]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ANALOGY ARITHMETIC · </span>Chemical substitutions behave as linear translations in embedding space, enabling literature-driven candidate retrieval.</div>
+      </div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Autoregressive SMILES LM &amp; NLL Probe" data-notes="第三部分，我们把序列化嵌入送进循环神经网络 GRU，训练一个自回归 SMILES 语言模型，并展示一个常被忽视的科研绝技：不用任何性质标签，也能用似然值精准抓出分布外异常分子。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Autoregressive SMILES LM &amp; NLL Probe</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Next-token chain rule, Teacher Forcing, and zero-label OOD detection</p>
+        <p class="div-desc">P(x₁…x_L) = ∏ P(x_t | x_&lt;t) · SmilesLM (GRU) · NLL/tok &amp; Perplexity</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Tokenization &amp; BPE</div><div class="div-step" >02 · Embeddings &amp; Mat2Vec</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · SMILES LM &amp; NLL Probe</div><div class="div-step" >04 · Fine-Tuning &amp; Forgetting</div></div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="SMILES Enumeration &amp; Teacher Forcing" data-notes="第三部分先用 Cell 17 演示 SMILES 随机枚举对称增强：对同一个分子调用 MolToRandomSmilesVect 生成 5 种随机写法，规范化还原后全部严格一致。接着用 Teacher Forcing 训练 SmilesLM（词表 54，输入与右移目标维度 (480, 63)）：把真实前缀并行喂给 GRU，并设 ignore_index=0 跳过 PAD 填充位，28 轮后损失从初始随机熵 4.089 附近（理论 ln 54=3.989）收敛到 1.511。">
+      <h2 class="slide-title">SMILES Enumeration &amp; Teacher Forcing</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Autoregressive Chain Rule &amp; Shifted Teacher Forcing</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">P(x₁…x_L) = ∏ P(x_t | x_&amp;lt;t) — feed ground-truth prefixes in parallel</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="26" y="96" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Target y[:, 1:]</text>
+<text x="26" y="166" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">GRU Hidden h_t</text>
+<text x="26" y="236" font-size="11" font-family="Consolas, monospace" fill="#262626">Input x[:, :-1]</text>
+<rect x="127" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="148" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">c</text>
+<rect x="130" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="148" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h0</text>
+<rect x="127" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="148" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">&lt;BOS&gt;</text>
+<line x1="148" y1="214" x2="148" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="148" y1="144" x2="148" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="167" y1="160" x2="181" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="181" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="202" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1</text>
+<rect x="184" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="202" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h1</text>
+<rect x="181" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="202" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">c</text>
+<line x1="202" y1="214" x2="202" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="202" y1="144" x2="202" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="221" y1="160" x2="235" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="235" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="256" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">c</text>
+<rect x="238" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="256" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h2</text>
+<rect x="235" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="256" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">1</text>
+<line x1="256" y1="214" x2="256" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="256" y1="144" x2="256" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="275" y1="160" x2="289" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="289" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="310" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">c</text>
+<rect x="292" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="310" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h3</text>
+<rect x="289" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="310" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">c</text>
+<line x1="310" y1="214" x2="310" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="310" y1="144" x2="310" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="329" y1="160" x2="343" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="343" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="364" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">s</text>
+<rect x="346" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="364" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h4</text>
+<rect x="343" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="364" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">c</text>
+<line x1="364" y1="214" x2="364" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="364" y1="144" x2="364" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="383" y1="160" x2="397" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="397" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="418" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">c</text>
+<rect x="400" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="418" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h5</text>
+<rect x="397" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="418" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">s</text>
+<line x1="418" y1="214" x2="418" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="418" y1="144" x2="418" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="437" y1="160" x2="451" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="451" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="472" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1</text>
+<rect x="454" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="472" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h6</text>
+<rect x="451" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="472" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">c</text>
+<line x1="472" y1="214" x2="472" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="472" y1="144" x2="472" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<line x1="491" y1="160" x2="505" y2="160" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<rect x="505" y="76" width="42" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.1"/>
+<text x="526" y="94" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">&lt;EOS&gt;</text>
+<rect x="508" y="146" width="36" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="526" y="164" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h7</text>
+<rect x="505" y="216" width="42" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="526" y="234" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">1</text>
+<line x1="526" y1="214" x2="526" y2="178" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#aNavy)"/>
+<line x1="526" y1="144" x2="526" y2="108" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="570" y="76" width="122" height="168" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="631" y="94" text-anchor="middle" font-size="11" fill="#1F4E79">Thiophene</text>
+<text x="631" y="109" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">c1ccsc1</text>
+<g transform="translate(578,114) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 76.2,58.9 L 59.5,35.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 59.5,35.9 L 32.3,44.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 57.3,42.6 L 38.0,48.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 32.3,44.7 L 32.3,68.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 35.9,74.3 L 59.5,82.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-0' d='M 59.5,82.0 L 76.2,58.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-0' d='M 57.3,75.3 L 69.2,58.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 75.4,57.8 L 76.2,58.9 L 75.4,60.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 60.3,37.0 L 59.5,35.9 L 58.1,36.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 33.7,44.2 L 32.3,44.7 L 32.3,45.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 58.3,81.6 L 59.5,82.0 L 60.3,80.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-3' d='M 30.1 76.0
+Q 30.2 76.0, 30.5 76.2
+Q 30.9 76.3, 31.3 76.4
+Q 31.7 76.5, 32.2 76.5
+Q 32.9 76.5, 33.4 76.1
+Q 33.8 75.8, 33.8 75.1
+Q 33.8 74.7, 33.6 74.4
+Q 33.4 74.1, 33.0 74.0
+Q 32.7 73.8, 32.1 73.7
+Q 31.4 73.4, 31.0 73.2
+Q 30.5 73.0, 30.2 72.6
+Q 29.9 72.2, 29.9 71.4
+Q 29.9 70.4, 30.6 69.8
+Q 31.3 69.2, 32.7 69.2
+Q 33.6 69.2, 34.7 69.6
+L 34.4 70.5
+Q 33.4 70.1, 32.7 70.1
+Q 31.9 70.1, 31.5 70.4
+Q 31.1 70.7, 31.1 71.3
+Q 31.1 71.7, 31.3 72.0
+Q 31.5 72.3, 31.8 72.4
+Q 32.2 72.6, 32.7 72.7
+Q 33.4 73.0, 33.9 73.2
+Q 34.3 73.4, 34.6 73.9
+Q 34.9 74.3, 34.9 75.1
+Q 34.9 76.2, 34.2 76.8
+Q 33.4 77.4, 32.2 77.4
+Q 31.5 77.4, 30.9 77.3
+Q 30.4 77.1, 29.8 76.9
+L 30.1 76.0
+' fill='#1F4E79'/>
+</g>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">SMILES Enumeration (Cell 17) &amp;amp; Masked Loss (ignore_index = 0)</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="350" width="212" height="88" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="134" y="376" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">5x Random SMILES</text>
+<text x="134" y="399" text-anchor="middle" font-size="10.5" fill="#262626">MolToRandomSmilesVect:</text>
+<text x="134" y="417" text-anchor="middle" font-size="10.5" fill="#262626">5 distinct strings → 1 canon</text>
+<rect x="254" y="350" width="212" height="88" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="376" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">&lt;PAD&gt; = 0 Mask</text>
+<text x="360" y="399" text-anchor="middle" font-size="10.5" fill="#262626">ignore_index=0 skips</text>
+<text x="360" y="417" text-anchor="middle" font-size="10.5" fill="#262626">variable-len pad tokens</text>
+<rect x="480" y="350" width="212" height="88" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="586" y="376" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">&lt;BOS&gt;=1 / &lt;EOS&gt;=2</text>
+<text x="586" y="399" text-anchor="middle" font-size="10.5" fill="#262626">|V|=54, train (480,64)</text>
+<text x="586" y="417" text-anchor="middle" font-size="10.5" fill="#262626">loss0=4.089 vs ln54=3.989</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">08a · Enumeration + SmilesLM Training</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">§3.1–3.2 CELL 17/19–21</span>  </div>  <pre class="code-body" style="font-size:11.2px;"><code><span class="tok-cm"># Cell 17: 5x random SMILES -&gt; identical canonical</span>
+rand = Chem.MolToRandomSmilesVect(mol, <span class="tok-num">5</span>, randomSeed=<span class="tok-num">42</span>)
+
+class SmilesLM(nn.Module):
+    <span class="tok-kw">def</span> __init__(self, vocab_size, d_emb=<span class="tok-num">48</span>, d_hid=<span class="tok-num">96</span>):
+        super().__init__()
+        self.emb = nn.Embedding(vocab_size, d_emb, padding_idx=<span class="tok-num">0</span>)
+        self.rnn = nn.GRU(d_emb, d_hid, batch_first=<span class="tok-kw">True</span>)
+        self.head = nn.Linear(d_hid, vocab_size)
+    <span class="tok-kw">def</span> forward(self, x):
+        <span class="tok-kw">return</span> self.head(self.rnn(self.emb(x))[<span class="tok-num">0</span>])
+
+logits = lm(train_ids[:, :-<span class="tok-num">1</span>])  <span class="tok-cm"># (480, 63, 54)</span>
+loss = F.cross_entropy(
+    logits.reshape(-<span class="tok-num">1</span>, V), train_ids[:, <span class="tok-num">1</span>:].reshape(-<span class="tok-num">1</span>),
+    ignore_index=<span class="tok-num">0</span>,             <span class="tok-cm"># mask &lt;PAD&gt;=0</span>
+)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Cell 17: 5 random SMILES -&gt; 100% same canonical SMILES
+Cell 20: logits0=(8,63,54) | loss0=4.089 vs ln(54)=3.989
+Cell 21: 28 epochs (480 CEP mols) -&gt; Loss 4.096 -&gt; 1.511</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">TEACHER FORCING &amp; AUGMENTATION · </span>SMILES enumeration multiplies small datasets symmetrically, while shifted Teacher Forcing ([:, :-1] → [:, 1:]) with ignore_index=0 prevents &lt;PAD&gt; loss distortion.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Length-Normalized NLL/tok &amp; &lt;PAD&gt; Masking Trap" data-notes="为什么不能直接比整条分子的概率、也不能在分母里算进 PAD？因为长分子概率连乘天然更低；必须用有效非填充掩码算出每词元平均负对数似然 NLL/tok（其指数就是困惑度 PPL）。Cell 23 实测：加掩码后同源 CEP 测试集为 1.519、有机半导体 OSC 为 1.829，而完全陌生的 AqSolDB 水溶性盐飙升到 3.963（PPL 约 52.6），无需标签即触发 OOD 警报；反例若不屏蔽 PAD，短分子填充位会把结果扭曲到 7.377！">
+      <h2 class="slide-title">Length-Normalized NLL/tok &amp; &lt;PAD&gt; Masking Trap</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="250" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Pretrained CEP LM as Zero-Label OOD Probe (Cell 23)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">NLL/tok = −(1/L) Σ log P_θ(x_t | x_&amp;lt;t)   |   Perplexity PPL = exp(NLL/tok)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="200" y="102" text-anchor="end" font-size="11" fill="#262626">CEP Test (In-Domain)</text>
+<rect x="210" y="86" width="108.5" height="24" rx="4" fill="#1F4E79" opacity="0.85"/>
+<text x="328.5" y="103" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1.519 (PPL=4.6)</text>
+<text x="210" y="124" font-size="10.5" fill="#666666">Masked PAD | familiar donor-acceptor syntax</text>
+<text x="200" y="156" text-anchor="end" font-size="11" fill="#262626">OSC (Zero-Shot)</text>
+<rect x="210" y="140" width="130.6" height="24" rx="4" fill="#5B84B1" opacity="0.85"/>
+<text x="350.6" y="157" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">1.829 (PPL=6.2)</text>
+<text x="210" y="178" font-size="10.5" fill="#666666">Masked PAD | near-domain acenes / BTBT</text>
+<text x="200" y="210" text-anchor="end" font-size="11" fill="#262626">Solubility OOD (Masked)</text>
+<rect x="210" y="194" width="283.1" height="24" rx="4" fill="#B84A39" opacity="0.85"/>
+<text x="503.1" y="211" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">3.963 (PPL=52.6)</text>
+<text x="210" y="232" font-size="10.5" fill="#666666">Masked PAD | unfamiliar ionic salts (PPL=52.6)</text>
+<g filter="url(#sh)"><rect x="12" y="274" width="696" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="302" text-anchor="middle" font-size="14" fill="#1F4E79">The Unmasked &amp;lt;PAD&amp;gt; Trap: 3.963 Distorted to 7.377!</text>
+<line x1="28" y1="314" x2="692" y2="314" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="330" width="330" height="110" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="42" y="352" font-size="12" fill="#1F4E79">Why Mask &amp; Normalize by L?</text>
+<text x="42" y="373" font-size="10.8" fill="#262626">1. Length bias: raw Π P decays over 60 toks.</text>
+<text x="42" y="392" font-size="10.8" fill="#B84A39">2. mask_pad=False counts &lt;PAD&gt; targets:</text>
+<text x="42" y="412" font-size="11" font-family="Consolas, monospace" fill="#B84A39">   Sol OOD jumps 3.963 → 7.377 (trap!)</text>
+<text x="42" y="430" font-size="10.5" fill="#666666">Always mask (targets != 0) in numerator &amp; L.</text>
+<rect x="374" y="330" width="150" height="110" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="449" y="348" text-anchor="middle" font-size="10.5" fill="#1F4E79">In-Domain (1.519)</text>
+<g transform="translate(384,354) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 119.4,40.9 L 107.4,61.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 113.8,40.9 L 104.6,56.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 107.4,61.7 L 83.4,61.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 83.4,61.7 L 71.4,40.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 86.1,56.9 L 76.9,40.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 71.4,40.9 L 47.4,40.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 47.4,40.9 L 33.3,60.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 41.4,40.9 L 31.4,54.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 33.3,60.3 L 10.4,52.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 10.4,52.9 L 10.4,28.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 15.2,49.4 L 15.2,32.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 10.4,28.9 L 30.3,22.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-3 atom-9' d='M 71.4,40.9 L 83.4,20.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 83.4,20.1 L 107.4,20.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 86.1,24.9 L 104.6,24.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-0' d='M 107.4,20.1 L 119.4,40.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-8 atom-4' d='M 36.2,25.6 L 47.4,40.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 118.8,41.9 L 119.4,40.9 L 118.8,39.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 108.0,60.7 L 107.4,61.7 L 106.2,61.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 84.6,61.7 L 83.4,61.7 L 82.8,60.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 34.0,59.4 L 33.3,60.3 L 32.1,60.0' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 11.6,53.3 L 10.4,52.9 L 10.4,51.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 10.4,30.1 L 10.4,28.9 L 11.4,28.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 82.8,21.2 L 83.4,20.1 L 84.6,20.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 106.2,20.1 L 107.4,20.1 L 108.0,21.2' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-8' d='M 31.3 23.8
+Q 31.4 23.9, 31.7 24.0
+Q 32.0 24.1, 32.4 24.2
+Q 32.8 24.3, 33.1 24.3
+Q 33.7 24.3, 34.1 24.0
+Q 34.5 23.7, 34.5 23.1
+Q 34.5 22.7, 34.3 22.5
+Q 34.1 22.3, 33.8 22.2
+Q 33.5 22.0, 33.1 21.9
+Q 32.5 21.7, 32.1 21.5
+Q 31.7 21.4, 31.5 21.0
+Q 31.2 20.6, 31.2 20.0
+Q 31.2 19.2, 31.8 18.6
+Q 32.4 18.1, 33.5 18.1
+Q 34.3 18.1, 35.2 18.5
+L 35.0 19.2
+Q 34.2 18.9, 33.6 18.9
+Q 32.9 18.9, 32.5 19.2
+Q 32.2 19.4, 32.2 19.9
+Q 32.2 20.3, 32.4 20.5
+Q 32.6 20.7, 32.8 20.8
+Q 33.1 21.0, 33.6 21.1
+Q 34.2 21.3, 34.5 21.5
+Q 34.9 21.7, 35.2 22.1
+Q 35.4 22.5, 35.4 23.1
+Q 35.4 24.1, 34.8 24.6
+Q 34.2 25.1, 33.1 25.1
+Q 32.5 25.1, 32.1 24.9
+Q 31.6 24.8, 31.1 24.6
+L 31.3 23.8
+' fill='#1F4E79'/>
+</g>
+<rect x="538" y="330" width="154" height="110" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="615" y="348" text-anchor="middle" font-size="10.5" fill="#B84A39">OOD Salt (3.963)</text>
+<g transform="translate(546,354) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-1 atom-2' d='M 120.8,44.8 L 100.7,58.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-2 atom-3' d='M 100.7,58.0 L 79.3,47.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-3 atom-4' d='M 79.3,47.2 L 59.2,60.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-4 atom-5' d='M 59.2,60.4 L 41.1,51.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-5 atom-6' d='M 35.7,53.8 L 27.0,71.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-7' d='M 39.9,45.4 L 48.5,28.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-5 atom-8' d='M 34.4,47.9 L 16.3,38.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 101.7,57.3 L 100.7,58.0 L 99.6,57.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 80.3,47.7 L 79.3,47.2 L 78.3,47.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 60.2,59.7 L 59.2,60.4 L 58.3,59.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-0' d='M 57.7 12.0
+Q 58.3 12.2, 58.6 12.6
+Q 59.0 13.0, 59.0 13.5
+Q 59.0 14.5, 58.4 15.0
+Q 57.8 15.6, 56.6 15.6
+L 54.4 15.6
+L 54.4 8.8
+L 56.4 8.8
+Q 57.5 8.8, 58.1 9.2
+Q 58.7 9.7, 58.7 10.6
+Q 58.7 11.6, 57.7 12.0
+M 55.3 9.5
+L 55.3 11.7
+L 56.4 11.7
+Q 57.0 11.7, 57.4 11.4
+Q 57.7 11.1, 57.7 10.6
+Q 57.7 9.5, 56.4 9.5
+L 55.3 9.5
+M 56.6 14.8
+Q 57.3 14.8, 57.7 14.5
+Q 58.0 14.2, 58.0 13.5
+Q 58.0 13.0, 57.6 12.7
+Q 57.2 12.4, 56.5 12.4
+L 55.3 12.4
+L 55.3 14.8
+L 56.6 14.8
+' fill='#B84A39'/>
+<path class='atom-0' d='M 60.5 10.6
+L 60.6 11.3
+Q 61.1 10.5, 62.0 10.5
+Q 62.2 10.5, 62.6 10.6
+L 62.5 11.4
+Q 62.1 11.3, 61.8 11.3
+Q 61.4 11.3, 61.2 11.5
+Q 60.9 11.7, 60.7 12.0
+L 60.7 15.6
+L 59.8 15.6
+L 59.8 10.6
+L 60.5 10.6
+' fill='#B84A39'/>
+<path class='atom-0' d='M 63.1 10.8
+L 65.4 10.8
+L 65.4 11.3
+L 63.1 11.3
+L 63.1 10.8
+' fill='#B84A39'/>
+<path class='atom-5' d='M 36.3 46.2
+L 38.5 49.8
+Q 38.7 50.2, 39.1 50.8
+Q 39.4 51.4, 39.4 51.5
+L 39.4 46.2
+L 40.3 46.2
+L 40.3 53.0
+L 39.4 53.0
+L 37.0 49.1
+Q 36.7 48.6, 36.4 48.1
+Q 36.2 47.5, 36.1 47.4
+L 36.1 53.0
+L 35.2 53.0
+L 35.2 46.2
+L 36.3 46.2
+' fill='#B84A39'/>
+<path class='atom-5' d='M 41.6 47.4
+L 42.8 47.4
+L 42.8 46.2
+L 43.3 46.2
+L 43.3 47.4
+L 44.6 47.4
+L 44.6 47.9
+L 43.3 47.9
+L 43.3 49.1
+L 42.8 49.1
+L 42.8 47.9
+L 41.6 47.9
+L 41.6 47.4
+' fill='#B84A39'/>
+</g>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08a · Masked vs. Unmasked NLL/tok</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§3.3 CELL 23</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code>@torch.no_grad()
+<span class="tok-kw">def</span> nll_per_tok(model, smiles_list, mask_pad=<span class="tok-kw">True</span>):
+    ids = encode_batch(smiles_list)
+    logits = model(ids[:, :-<span class="tok-num">1</span>])
+    tgt = ids[:, <span class="tok-num">1</span>:]
+    tok = F.cross_entropy(
+        logits.reshape(-<span class="tok-num">1</span>, V), tgt.reshape(-<span class="tok-num">1</span>),
+        reduction=<span class="tok-st">&quot;none&quot;</span>
+    ).view(ids.size(<span class="tok-num">0</span>), -<span class="tok-num">1</span>)
+    <span class="tok-kw">if</span> mask_pad:
+        m = (tgt != <span class="tok-num">0</span>).<span class="tok-bi">float</span>()
+        <span class="tok-kw">return</span> ((tok * m).<span class="tok-bi">sum</span>(<span class="tok-num">1</span>) / m.<span class="tok-bi">sum</span>(<span class="tok-num">1</span>)).mean()
+    <span class="tok-kw">return</span> tok.mean(<span class="tok-num">1</span>).mean()  <span class="tok-cm"># &lt;PAD&gt; distortion trap!</span>
+
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;CEP / OSC:&quot;</span>, nll_per_tok(lm, cep_test), ...)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>[Masked]   CEP test = 1.519 | OSC zero-shot = 1.829
+[Masked]   Solubility OOD = 3.963 (PPL = 52.6, OOD alarm!)
+[Unmasked] Solubility &lt;PAD&gt; trap = 7.377 (distorted!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LENGTH NORMALIZATION · </span>Dividing masked NLL by non-pad token count L isolates per-token surprise (3.963 OOD vs. 1.519 CEP)—whereas forgetting mask_pad=True distorts Solubility to 7.377.</div>
+      </div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Replay Fine-Tuning &amp; Pretrained LSTM" data-notes="第四部分我们进入真实科研迁移场景：当课题组只有几十到一百多条有机半导体实验数据时，如何利用经验回放机制微调语言模型、防住灾难性遗忘，并衔接预训练 SmilesLSTM 底座？">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Replay Fine-Tuning &amp; Pretrained LSTM</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Adapting pretrained chemical syntax to small OSC sets without catastrophic forgetting</p>
+        <p class="div-desc">§4.1 Replay FT (max_len=64) · Cell 28 SmilesLSTM (867,941 params) · Exercise 08a-3</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Tokenization &amp; BPE</div><div class="div-step" >02 · Embeddings &amp; Mat2Vec</div><div class="div-step" >03 · SMILES LM &amp; NLL Probe</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · Fine-Tuning &amp; Forgetting</div></div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Replay Fine-Tuning &amp; Pretrained SmilesLSTM (Cell 28)" data-notes="看第四节两个关键实操：首先在 Cell 26 对比纯高学习率微调（lr=3e-3）与温和经验回放（lr=8e-4 并混入 30% CEP 回放池）——注意工程上必须把 OSC 与 CEP 一起按 max_len=64 统一填充对齐长度，torch.cat 才不会张量维度报错！其次看 Cell 28 加载的工业级预训练 SmilesLSTM（867,941 参数、词表 37、在 7,314 个 AqSolDB 分子上用随机 SMILES 增强训了 40 轮），零样本评估 AqSolDB 为 1.015、OSC 为 0.978。课后练习 08a-3 正是基于它用 135 条训练集做 5 倍 SMILES 枚举微调。">
+      <h2 class="slide-title">Replay Fine-Tuning &amp; Pretrained SmilesLSTM (Cell 28)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="238" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Replay Fine-Tuning (§4.1 Cell 26) &amp;amp; Pretrained SmilesLSTM (Cell 28)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Balance target OSC adaptation vs. source CEP forgetting; anchor on 867,941-param LSTM</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="74" width="290" height="156" rx="8" fill="#F8F1F0" fill-opacity="0.35" stroke="#B84A39" stroke-width="1.2"/>
+<text x="173" y="96" text-anchor="middle" font-size="12" fill="#B84A39">§4.1 Cell 26 · Replay FT Mechanism</text>
+<text x="42" y="120" font-size="10.8" font-family="Consolas, monospace" fill="#262626">Pure FT : lr=3e-3, replay=0.0</text>
+<text x="42" y="138" font-size="10.5" fill="#B84A39">→ Rapid shift, risks CEP forgetting</text>
+<text x="42" y="162" font-size="10.8" font-family="Consolas, monospace" fill="#1F4E79">Replay  : lr=8e-4, 30% CEP buffer</text>
+<text x="42" y="182" font-size="10.5" fill="#262626">Pad OSC &amp; CEP to max_len=64</text>
+<text x="42" y="200" font-size="10.5" fill="#262626">together so torch.cat matches!</text>
+<text x="42" y="218" font-size="10" fill="#666666">16 steps on 60 osc_df[60:120] mols</text>
+<rect x="332" y="74" width="166" height="156" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="415" y="96" text-anchor="middle" font-size="11.5" fill="#1F4E79">Cell 28 · Pretrained</text>
+<text x="415" y="118" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">smiles_lstm_pt</text>
+<text x="415" y="138" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">867,941 params</text>
+<text x="415" y="156" text-anchor="middle" font-size="10" fill="#666666">vocab=37, 7,314 mols</text>
+<line x1="346" y1="168" x2="484" y2="168" stroke="#CBD5E1" stroke-width="1"/>
+<text x="415" y="188" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">AqSolDB: 1.015</text>
+<text x="415" y="208" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">OSC 0-shot: 0.978</text>
+<rect x="510" y="74" width="182" height="156" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="601" y="94" text-anchor="middle" font-size="11" fill="#B84A39">BTBT OSC Core</text>
+<g transform="translate(518,100) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 13.3,66.7 L 17.9,44.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 18.2,65.1 L 21.8,48.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 17.9,44.8 L 39.2,37.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 39.2,37.8 L 55.9,52.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 38.2,42.9 L 51.0,54.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 55.9,52.8 L 51.3,74.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 51.3,74.8 L 30.0,81.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 47.4,71.3 L 31.0,76.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-4 atom-6' d='M 51.3,74.8 L 67.9,84.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 73.5,83.4 L 87.4,70.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 87.4,70.9 L 109.7,68.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 109.7,68.5 L 126.3,83.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 114.6,66.9 L 127.4,78.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 126.3,83.5 L 147.7,76.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 147.7,76.5 L 152.3,54.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 143.8,73.1 L 147.4,56.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 152.3,54.6 L 135.6,39.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 135.6,39.6 L 114.3,46.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 134.5,44.7 L 118.1,50.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 114.3,46.6 L 97.6,37.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 92.1,37.9 L 78.2,50.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-5 atom-0' d='M 30.0,81.7 L 13.3,66.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-15 atom-7' d='M 78.2,50.4 L 87.4,70.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-15 atom-7' d='M 75.4,55.2 L 81.9,69.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-15 atom-3' d='M 78.2,50.4 L 55.9,52.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-13 atom-8' d='M 114.3,46.6 L 109.7,68.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 13.5,65.6 L 13.3,66.7 L 14.1,67.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 17.7,45.9 L 17.9,44.8 L 19.0,44.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 38.2,38.2 L 39.2,37.8 L 40.1,38.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 31.0,81.4 L 30.0,81.7 L 29.1,81.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 125.5,82.8 L 126.3,83.5 L 127.4,83.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 146.6,76.9 L 147.7,76.5 L 147.9,75.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 152.0,55.7 L 152.3,54.6 L 151.4,53.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 136.4,40.4 L 135.6,39.6 L 134.5,40.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-6' d='M 68.9 88.1
+Q 69.0 88.1, 69.3 88.3
+Q 69.6 88.4, 69.9 88.5
+Q 70.2 88.5, 70.6 88.5
+Q 71.2 88.5, 71.5 88.3
+Q 71.9 88.0, 71.9 87.5
+Q 71.9 87.1, 71.7 86.9
+Q 71.5 86.7, 71.2 86.6
+Q 71.0 86.4, 70.5 86.3
+Q 70.0 86.1, 69.6 86.0
+Q 69.3 85.8, 69.0 85.5
+Q 68.8 85.1, 68.8 84.6
+Q 68.8 83.8, 69.4 83.3
+Q 69.9 82.8, 71.0 82.8
+Q 71.7 82.8, 72.5 83.1
+L 72.3 83.8
+Q 71.6 83.5, 71.0 83.5
+Q 70.4 83.5, 70.0 83.8
+Q 69.7 84.0, 69.7 84.5
+Q 69.7 84.8, 69.9 85.0
+Q 70.1 85.2, 70.3 85.3
+Q 70.6 85.4, 71.0 85.6
+Q 71.6 85.8, 71.9 85.9
+Q 72.3 86.1, 72.5 86.5
+Q 72.8 86.8, 72.8 87.5
+Q 72.8 88.3, 72.2 88.8
+Q 71.6 89.3, 70.6 89.3
+Q 70.0 89.3, 69.6 89.2
+Q 69.2 89.0, 68.7 88.8
+L 68.9 88.1
+' fill='#B84A39'/>
+<path class='atom-14' d='M 93.0 37.6
+Q 93.1 37.6, 93.4 37.7
+Q 93.7 37.9, 94.0 37.9
+Q 94.4 38.0, 94.7 38.0
+Q 95.3 38.0, 95.6 37.7
+Q 96.0 37.4, 96.0 36.9
+Q 96.0 36.6, 95.8 36.4
+Q 95.6 36.1, 95.4 36.0
+Q 95.1 35.9, 94.7 35.8
+Q 94.1 35.6, 93.7 35.4
+Q 93.4 35.3, 93.2 34.9
+Q 92.9 34.6, 92.9 34.0
+Q 92.9 33.2, 93.5 32.7
+Q 94.0 32.2, 95.1 32.2
+Q 95.8 32.2, 96.7 32.6
+L 96.5 33.3
+Q 95.7 33.0, 95.1 33.0
+Q 94.5 33.0, 94.2 33.2
+Q 93.8 33.5, 93.8 33.9
+Q 93.8 34.3, 94.0 34.5
+Q 94.2 34.7, 94.4 34.8
+Q 94.7 34.9, 95.1 35.0
+Q 95.7 35.2, 96.0 35.4
+Q 96.4 35.6, 96.6 35.9
+Q 96.9 36.3, 96.9 36.9
+Q 96.9 37.8, 96.3 38.3
+Q 95.7 38.7, 94.7 38.7
+Q 94.2 38.7, 93.7 38.6
+Q 93.3 38.5, 92.8 38.3
+L 93.0 37.6
+' fill='#B84A39'/>
+</g>
+<g filter="url(#sh)"><rect x="12" y="262" width="696" height="194" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="290" text-anchor="middle" font-size="14" fill="#B84A39">Engineering Guardrails &amp;amp; Exercise 08a-3 Workflow</text>
+<line x1="28" y1="302" x2="692" y2="302" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="318" width="212" height="122" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="134" y="341" text-anchor="middle" font-size="12" fill="#1F4E79">1. Tame Forgetting</text>
+<text x="134" y="366" text-anchor="middle" font-size="11" fill="#262626">Lower LR (8e-4 vs 3e-3)</text>
+<text x="134" y="386" text-anchor="middle" font-size="11" fill="#262626">+ 30% CEP Replay buffer</text>
+<text x="134" y="406" text-anchor="middle" font-size="11" fill="#262626">(with shared L=64 pad).</text>
+<rect x="254" y="318" width="212" height="122" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="341" text-anchor="middle" font-size="12" fill="#B84A39">2. Exercise 08a-3</text>
+<text x="360" y="366" text-anchor="middle" font-size="11" fill="#262626">Fine-tune SmilesLSTM on</text>
+<text x="360" y="386" text-anchor="middle" font-size="11" fill="#262626">135 OSC train (5x SMILES</text>
+<text x="360" y="406" text-anchor="middle" font-size="11" fill="#262626">aug) / 24 val (lr=6e-4).</text>
+<rect x="480" y="318" width="212" height="122" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="586" y="341" text-anchor="middle" font-size="12" fill="#1F4E79">3. Pretrain → Focus</text>
+<text x="586" y="366" text-anchor="middle" font-size="11" fill="#262626">Segler et al. (2018):</text>
+<text x="586" y="386" text-anchor="middle" font-size="11" fill="#262626">Pretrain broad chemistry,</text>
+<text x="586" y="406" text-anchor="middle" font-size="11" fill="#262626">then steer narrow targets.</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08a · Replay Buffer &amp; Pretrained LSTM</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§4.1–4.2 CELL 26/28</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code><span class="tok-cm"># Cell 26: Shared encode_batch(..., max_len=64)</span>
+<span class="tok-cm"># aligns OSC &amp; CEP shapes before torch.cat!</span>
+all_ft = encode_batch(osc_60 + cep_smiles[:<span class="tok-num">60</span>])
+osc_tr, cep_pool = all_ft[:<span class="tok-num">60</span>], all_ft[<span class="tok-num">60</span>:]
+
+<span class="tok-kw">def</span> run_ft(base, lr=<span class="tok-num">8e-4</span>, replay_frac=<span class="tok-num">0.30</span>):
+    <span class="tok-cm"># Mix 30% CEP replay to tame forgetting</span>
+    batch = torch.cat([osc_tr, cep_pool[idx]], dim=<span class="tok-num">0</span>)
+    ...
+
+<span class="tok-cm"># Cell 28: smiles_lstm_pretrained.pt (867,941 params)</span>
+pre = SmilesLSTM(<span class="tok-bi">len</span>(pt_vocab), **ckpt[<span class="tok-st">&quot;config&quot;</span>])
+pre.load_state_dict(ckpt[<span class="tok-st">&quot;state_dict&quot;</span>])</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Cell 26: Pure FT (lr=3e-3) vs Replay (lr=8e-4, 30%)
+Cell 28: 867,941 params | vocab=37 (7,314 AqSolDB mols)
+Zero-shot NLL/tok -&gt; AqSolDB: 1.015 | OSC: 0.978</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">TRANSFER &amp; REPLAY · </span>Pad OSC &amp; CEP sequences to a shared max_len=64 before torch.cat replay; then leverage the 867,941-param pretrained SmilesLSTM with 5× SMILES augmentation (08a-3).</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 08a" data-notes="总结 08a 全节：我们从化学正则分词和 BPE 压缩出发，跨过 One-Hot 盲区走进 Mat2Vec 语义空间，利用 Teacher Forcing 与掩码 NLL/tok 实现无标签 OOD 探测（3.963 vs 未掩码陷阱 7.377），并用统一长度填充的经验回放与预训练 SmilesLSTM 完成小样本迁移。请依次完成练习 08a-1（化学正则往返）、08a-2（钙钛矿/TCO 向量类比）与 08a-3（135 条 OSC 5 倍枚举微调）后，进入 08b 的 Transformer 世界！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 08a</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · TOKENIZATION</div>
+          <div class="card-heading" style="color:#1F4E79;">Regex &amp; BPE</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>CHEM_REGEX keeps Cl, Br, [SiH2]</li><li>100% lossless round-trip check</li><li>25-step BPE cuts len −48.1%</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · EMBEDDINGS</div>
+          <div class="card-heading" style="color:#B84A39;">Dense Geometry</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>One-Hot cos = 0.0 blind spot</li><li>Lookup E ∈ ℝ^{|V|×d}</li><li>Mat2Vec perovskite analogies</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · NLL PROBE</div>
+          <div class="card-heading" style="color:#1F4E79;">Likelihood &amp; OOD</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>5x SMILES enum + Teacher Forcing</li><li>Masked NLL/tok flags OOD (3.963)</li><li>Unmasked &lt;PAD&gt; distorts to 7.377</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · FINE-TUNING</div>
+          <div class="card-heading" style="color:#B84A39;">Replay &amp; LSTM</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Replay FT: lr=8e-4 + 30% buffer</li><li>Shared max_len=64 pad for torch.cat</li><li>SmilesLSTM (867k) -&gt; Ex 08a-3</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 08B</span>
+        <span class="next-text">08b_attention_and_transformers.ipynb — Scaled Dot-Product Attention, Multi-Head Blocks, KV-Cache &amp; Reaction Translation</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete 08a-1 (CHEM_TOKEN_RE round-trip), 08a-2 (perovskite/TCO Mat2Vec analogies), and 08a-3 (135 OSC, 5x SMILES aug on SmilesLSTM) before 08b.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 08a Tokenization, Embeddings &amp; Sequence Probes</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

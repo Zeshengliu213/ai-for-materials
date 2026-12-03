@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02a · Linear Regression, Gradient Descent &amp; Regularization — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Linear Regression, Gradient Descent &amp; Regularization" data-notes="欢迎进入第二章监督学习首节 02a！这一讲不搞公式轰炸，我们直接用 8,438 个纯净 AqSolDB 分子的水溶解度预测为主线，依次打通基线、线性回归、梯度下降、过拟合 U 型曲线以及 Ridge 与 Lasso 正则化。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 02A</div>
+        <h1 class="cover-title">Linear Regression, Gradient Descent &amp; Regularization</h1>
+        <p class="cover-sub">Dummy Baseline · 1D/17D OLS · Gradient Descent · Bias–Variance · Ridge &amp; Lasso (AqSolDB, N = 8,438)</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 02a_regression_and_regularization.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 02a Roadmap: From Mean Guess to Regularized Models" data-notes="本节路线图分四大块：先从闭眼猜均值的 2.338 及格线起步，用 MolLogP 直线把误差压到 1.528；接着揭秘核心引擎梯度下降；第三部分亲眼见证 8 次多项式过拟合；最后用 Ridge 和 Lasso 治好 17 维特征共线性拔河。">
+      <h2 class="slide-title">Lecture 02a Roadmap: From Mean Guess to Regularized Models</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Baseline &amp; OLS</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>8,438 clean molecules</li><li>Universal 3-line sklearn API</li><li>Dummy 2.338 → 1D 1.528</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Gradient Descent</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>MSE loss bowl L(w, b)</li><li>6-line NumPy GD loop</li><li>Normal Eq O(d³) limit</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Bias–Variance</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Poly d=1..8 on N=45</li><li>Test blowup at d=8 (2.387)</li><li>Irreducible lab noise σ²</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">Regularization</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>17D OLS collinearity trap</li><li>Ridge L2 anti-slip mat</li><li>Lasso L1 feature pruning</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CORE GOAL · </span>Predict aqueous solubility logS from molecular descriptors using sklearn&#x27;s 3-line API while defeating overfitting and collinearity.</div>
+      </div>
+      <div class="slide-num">2 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Baselines &amp; Linear Regression" data-notes="进入第一部分：在训练任何复杂模型前，必须先划定“闭眼猜均值”的及格线，再用单个物理描述符看看直线模型能把溶解度误差压低多少。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Baselines &amp; Linear Regression</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Setting a honest mean baseline before fitting our first molecular descriptor line</p>
+        <p class="div-desc">Clean AqSolDB (8,438) · 80/20 split · Universal 3-line sklearn API · Dummy vs. 1D OLS</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Baseline &amp; OLS</div><div class="div-step" >02 · Gradient Descent</div><div class="div-step" >03 · Bias–Variance</div><div class="div-step" >04 · Regularization</div></div>
+      <div class="slide-num">3 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="AqSolDB Clean Split &amp; The Universal 3-Line sklearn Pattern" data-notes="首先过滤掉含点号的盐类与混合物，留下 8,438 个纯净单组分分子按 8:2 拆成平时作业和闭卷考卷。记住贯穿全课的 sklearn 万能三行：选定算法、在训练集 fit、在测试集 predict。">
+      <h2 class="slide-title">AqSolDB Clean Split &amp; The Universal 3-Line sklearn Pattern</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">AqSolDB Single-Component Curation &amp; 80/20 Train–Test Split</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Exclude salts &amp; mixtures (SMILES containing &#x27;.&#x27;) before splitting into homework vs. closed-book exam</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="76" width="154" height="58" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="107" y="100" text-anchor="middle" font-size="12.5" fill="#262626">Raw AqSolDB</text>
+<text x="107" y="120" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">9,482 rows</text>
+<line x1="184" y1="105" x2="236" y2="105" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<text x="210" y="95" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">~salts</text>
+<rect x="242" y="76" width="196" height="58" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="340" y="100" text-anchor="middle" font-size="12.5" fill="#1F4E79">Clean Single-Mol X</text>
+<text x="340" y="120" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">8,438 × 17 descriptors</text>
+<line x1="438" y1="105" x2="484" y2="105" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<text x="461" y="95" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">80 / 20</text>
+<rect x="490" y="76" width="198" height="27" rx="5" fill="#D6E4F0" fill-opacity="0.7" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="589" y="94" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">X_train: 6,750 (80%)</text>
+<rect x="490" y="107" width="198" height="27" rx="5" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="589" y="125" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">X_test : 1,688 (20%)</text>
+<text x="360" y="166" text-anchor="middle" font-size="11.5" fill="#262626">17 RDKit features: MolWt, MolLogP, MolMR, HeavyAtomCount, HDonors/Acceptors, TPSA, Rings...</text>
+<text x="360" y="190" text-anchor="middle" font-size="11.5" fill="#B84A39">Iron Rule: X_test stays locked in a vault until final evaluation (random_state=42)</text>
+<g filter="url(#sh)"><rect x="12" y="232" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="257" text-anchor="middle" font-size="14" fill="#B84A39">The Universal 3-Line scikit-learn Pattern (Modules 02–06)</text>
+<text x="360.0" y="275" text-anchor="middle" font-size="11.5" fill="#666666">LinearRegression, Ridge, Lasso, SVR, RandomForest &amp; XGBoost all share this identical API</text>
+<line x1="28" y1="286" x2="692" y2="286" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="306" width="196" height="122" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="132" y="330" text-anchor="middle" font-size="11" fill="#1F4E79">1 · INSTANTIATE</text>
+<line x1="50" y1="342" x2="214" y2="342" stroke="#CBD5E1" stroke-width="1"/>
+<text x="132" y="374" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">model = Algo()</text>
+<text x="132" y="406" text-anchor="middle" font-size="11.5" fill="#666666">Pick blank recipe</text>
+<line x1="230" y1="367" x2="258" y2="367" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aSlate)"/>
+<rect x="262" y="306" width="196" height="122" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="360" y="330" text-anchor="middle" font-size="11" fill="#B84A39">2 · FIT (TRAIN)</text>
+<line x1="278" y1="342" x2="442" y2="342" stroke="#CBD5E1" stroke-width="1"/>
+<text x="360" y="374" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">model.fit(X_tr, y_tr)</text>
+<text x="360" y="406" text-anchor="middle" font-size="11.5" fill="#666666">Learn w &amp; b from data</text>
+<line x1="458" y1="367" x2="486" y2="367" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aSlate)"/>
+<rect x="490" y="306" width="196" height="122" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.3"/>
+<text x="588" y="330" text-anchor="middle" font-size="11" fill="#5B84B1">3 · PREDICT</text>
+<line x1="506" y1="342" x2="670" y2="342" stroke="#CBD5E1" stroke-width="1"/>
+<text x="588" y="374" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">y_hat = model.predict(X_te)</text>
+<text x="588" y="406" text-anchor="middle" font-size="11.5" fill="#666666">Closed-book exam</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02a · Data Clean, Split &amp; 3-Line API</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>salts = df_raw[<span class="tok-st">&quot;SMILES&quot;</span>].<span class="tok-bi">str</span>.contains(r<span class="tok-st">&quot;\.&quot;</span>, na=<span class="tok-kw">False</span>)
+cols = feature_cols + [<span class="tok-st">&quot;Solubility&quot;</span>]
+df = df_raw[~salts].dropna(subset=cols)
+X, y = df[feature_cols].values, df[<span class="tok-st">&quot;Solubility&quot;</span>].values
+
+X_tr, X_te, y_tr, y_te = train_test_split(
+    X, y, test_size=<span class="tok-num">0.2</span>, random_state=<span class="tok-num">42</span>
+)
+<span class="tok-cm"># Universal 3-line scikit-learn pattern:</span>
+model = LinearRegression()
+model.fit(X_tr, y_tr)
+y_pred = model.predict(X_te)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Clean: 8438 × 17 | Train: 6750 | Test: 1688
+y_train.mean() = -3.013 (log mol/L)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">UNIVERSAL API · </span>Every scikit-learn estimator—from OLS to Random Forests—shares model = Algo() → .fit(train) → .predict(test); always lock X_test out.</div>
+      </div>
+      <div class="slide-num">4 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Dummy Mean Baseline vs. 1D Linear Regression (MolLogP)" data-notes="注意 RMSE 等于 1 约等于 10 倍浓度误差：闭眼猜均值负 3.013 的 RMSE 高达 2.338，相当于猜错 218 倍！而仅仅引入亲脂性描述符 MolLogP 画一条直线，就把误差直接砍到 1.528，R 方达到 0.573。">
+      <h2 class="slide-title">Dummy Mean Baseline vs. 1D Linear Regression (MolLogP)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="294" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Step 1 · Dummy Mean Baseline</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Guess y_train.mean() = -3.013 for every molecule</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="56" y1="246" x2="328" y2="246" stroke="#262626" stroke-width="1.2"/>
+<line x1="56" y1="86" x2="56" y2="246" stroke="#262626" stroke-width="1.2"/>
+<line x1="56" y1="164" x2="328" y2="164" stroke="#B84A39" stroke-width="2.2" stroke-dasharray="6 4"/>
+<text x="324" y="156" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">ŷ = -3.013</text>
+<line x1="78" y1="102" x2="78" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="78" cy="102" r="4.5" fill="#1F4E79"/>
+<line x1="114" y1="118" x2="114" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="114" cy="118" r="4.5" fill="#1F4E79"/>
+<line x1="150" y1="146" x2="150" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="150" cy="146" r="4.5" fill="#1F4E79"/>
+<line x1="186" y1="174" x2="186" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="186" cy="174" r="4.5" fill="#1F4E79"/>
+<line x1="222" y1="198" x2="222" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="222" cy="198" r="4.5" fill="#1F4E79"/>
+<line x1="260" y1="214" x2="260" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="260" cy="214" r="4.5" fill="#1F4E79"/>
+<line x1="298" y1="228" x2="298" y2="164" stroke="#B84A39" stroke-width="1.3" opacity="0.7"/>
+<circle cx="298" cy="228" r="4.5" fill="#1F4E79"/>
+<text x="192" y="266" text-anchor="middle" font-size="11" fill="#666666">MolLogP (ignored!)</text>
+<text x="192" y="286" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">RMSE = 2.338 (~218× error)</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="294" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Step 2 · 1D Linear (MolLogP)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">logS = -0.702 × MolLogP - 1.323</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="412" y1="246" x2="684" y2="246" stroke="#262626" stroke-width="1.2"/>
+<line x1="412" y1="86" x2="412" y2="246" stroke="#262626" stroke-width="1.2"/>
+<line x1="422" y1="100" x2="672" y2="224" stroke="#1F4E79" stroke-width="2.4"/>
+<line x1="434" y1="104" x2="434" y2="106" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="434" cy="104" r="4.5" fill="#1F4E79"/>
+<line x1="470" y1="118" x2="470" y2="124" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="470" cy="118" r="4.5" fill="#1F4E79"/>
+<line x1="506" y1="148" x2="506" y2="142" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="506" cy="148" r="4.5" fill="#1F4E79"/>
+<line x1="542" y1="168" x2="542" y2="160" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="542" cy="168" r="4.5" fill="#1F4E79"/>
+<line x1="578" y1="192" x2="578" y2="178" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="578" cy="192" r="4.5" fill="#1F4E79"/>
+<line x1="616" y1="206" x2="616" y2="196" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="616" cy="206" r="4.5" fill="#1F4E79"/>
+<line x1="654" y1="226" x2="654" y2="215" stroke="#B84A39" stroke-width="1.4" opacity="0.8"/>
+<circle cx="654" cy="226" r="4.5" fill="#1F4E79"/>
+<text x="548" y="266" text-anchor="middle" font-size="11" fill="#666666">MolLogP (lipophilicity)</text>
+<text x="548" y="286" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">RMSE = 1.528 | R² = 0.573</text>
+<g filter="url(#sh)"><rect x="12" y="316" width="696" height="140" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="344" text-anchor="middle" font-size="14" fill="#1F4E79">Physical Intuition on Real AqSolDB Molecules: ΔRMSE = 1.0 ≈ 10× Solubility</text>
+<line x1="28" y1="356" x2="692" y2="356" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="366" width="316" height="76" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<g transform="translate(38,372) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 16.2,36.0 L 40.9,21.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 40.9,21.7 L 60.9,33.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 39.6,22.4 L 40.9,21.7 L 41.9,22.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-2' d='M 61.9 36.0
+Q 61.9 34.1, 62.8 33.0
+Q 63.8 31.9, 65.6 31.9
+Q 67.4 31.9, 68.3 33.0
+Q 69.3 34.1, 69.3 36.0
+Q 69.3 38.0, 68.3 39.1
+Q 67.3 40.2, 65.6 40.2
+Q 63.8 40.2, 62.8 39.1
+Q 61.9 38.0, 61.9 36.0
+M 65.6 39.3
+Q 66.8 39.3, 67.5 38.5
+Q 68.1 37.6, 68.1 36.0
+Q 68.1 34.4, 67.5 33.6
+Q 66.8 32.8, 65.6 32.8
+Q 64.3 32.8, 63.7 33.6
+Q 63.0 34.4, 63.0 36.0
+Q 63.0 37.6, 63.7 38.5
+Q 64.3 39.3, 65.6 39.3
+' fill='#1F4E79'/>
+<path class='atom-2' d='M 70.5 32.0
+L 71.6 32.0
+L 71.6 35.4
+L 75.7 35.4
+L 75.7 32.0
+L 76.8 32.0
+L 76.8 40.1
+L 75.7 40.1
+L 75.7 36.3
+L 71.6 36.3
+L 71.6 40.1
+L 70.5 40.1
+L 70.5 32.0
+' fill='#1F4E79'/>
+</g>
+<text x="142" y="392" font-size="12.5" fill="#1F4E79">Ethanol (hydrophilic)</text>
+<text x="142" y="413" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MolLogP =  0.00</text>
+<text x="142" y="431" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">logS    = +1.23</text>
+<rect x="374" y="366" width="314" height="76" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<g transform="translate(380,368) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 95.5,34.6 L 87.1,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 91.6,34.6 L 85.2,45.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 87.1,49.1 L 70.4,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 70.4,49.1 L 62.0,63.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 66.5,49.1 L 60.1,60.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 62.0,63.6 L 45.3,63.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 45.3,63.6 L 36.9,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 47.2,60.3 L 40.8,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 36.9,49.1 L 20.2,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 20.2,49.1 L 11.8,34.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 22.1,45.8 L 15.6,34.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 11.8,34.6 L 20.2,20.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 20.2,20.1 L 36.9,20.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 22.1,23.4 L 35.0,23.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 36.9,20.1 L 45.3,5.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 45.3,5.6 L 62.0,5.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 47.2,8.9 L 60.1,8.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 62.0,5.6 L 70.4,20.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 70.4,20.1 L 87.1,20.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 72.3,23.4 L 85.2,23.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-12 atom-14' d='M 70.4,20.1 L 62.0,34.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 62.0,34.6 L 45.3,34.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 60.1,37.9 L 47.2,37.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-13 atom-0' d='M 87.1,20.1 L 95.5,34.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-14 atom-2' d='M 62.0,34.6 L 70.4,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-15 atom-5' d='M 45.3,34.6 L 36.9,49.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-15 atom-9' d='M 45.3,34.6 L 36.9,20.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 95.1,35.3 L 95.5,34.6 L 95.1,33.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 87.5,48.4 L 87.1,49.1 L 86.3,49.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 62.4,62.9 L 62.0,63.6 L 61.2,63.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 46.1,63.6 L 45.3,63.6 L 44.8,62.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 21.0,49.1 L 20.2,49.1 L 19.7,48.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 12.2,35.3 L 11.8,34.6 L 12.2,33.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 19.7,20.8 L 20.2,20.1 L 21.0,20.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 44.8,6.3 L 45.3,5.6 L 46.1,5.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 61.2,5.6 L 62.0,5.6 L 62.4,6.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 86.3,20.1 L 87.1,20.1 L 87.5,20.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+</g>
+<text x="498" y="392" font-size="12.5" fill="#B84A39">Pyrene (lipophilic PAH)</text>
+<text x="498" y="413" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MolLogP = +4.58</text>
+<text x="498" y="431" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">logS    = -6.18</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02a · Baseline vs. 1D MolLogP</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-cm"># Step 1: Dummy mean baseline</span>
+y_dum = np.full_like(y_te, fill_value=y_tr.mean())
+rmse_d = root_mean_squared_error(y_te, y_dum)
+r2_d = r2_score(y_te, y_dum)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Dummy | RMSE={rmse_d:.3f} | R2={r2_d:.3f}&quot;</span>)
+
+<span class="tok-cm"># Step 2: 1D Linear Regression (MolLogP only)</span>
+j = feature_cols.index(<span class="tok-st">&quot;MolLogP&quot;</span>)
+m1 = LinearRegression().fit(X_tr[:, [j]], y_tr)
+yp = m1.predict(X_te[:, [j]])
+rmse_1 = root_mean_squared_error(y_te, yp)
+r2_1 = r2_score(y_te, yp)
+w, b = m1.coef_[<span class="tok-num">0</span>], m1.intercept_
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;1D    | RMSE={rmse_1:.3f} | R2={r2_1:.3f}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;logS = {w:.3f}*MolLogP + {b:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Dummy | RMSE=2.338 | R2=-0.000
+1D    | RMSE=1.528 | R2=0.573
+logS = -0.702*MolLogP + -1.323</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">FIRST BASELINE · </span>RMSE = 1.0 corresponds to ~10× error in molar solubility; a single lipophilicity feature cuts RMSE from 2.338 (~218×) to 1.528.</div>
+      </div>
+      <div class="slide-num">5 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Gradient Descent &amp; Normal Equation" data-notes="进入第二部分：电脑到底是怎么自动找到误差最小的那条直线的？我们来拆解整个 AI 时代的核心引擎——梯度下降，并对比解析正规方程的局限。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Gradient Descent &amp; Normal Equation</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">How computers automatically walk downhill to the bottom of the MSE loss bowl</p>
+        <p class="div-desc">MSE Loss L(w, b) · Learning rate lr · 6-line NumPy GD · Normal Equation O(d³) limit</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Baseline &amp; OLS</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Gradient Descent</div><div class="div-step" >03 · Bias–Variance</div><div class="div-step" >04 · Regularization</div></div>
+      <div class="slide-num">6 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="MSE Loss Bowl &amp; 6-Line NumPy Gradient Descent" data-notes="把均方误差想象成一个光滑的大碗，每次沿负梯度方向迈出步长 lr。学习率太小（0.01）30 步走不到碗底，太大（0.98）会在碗壁来回乱飞；而取 0.15 时，6 行纯 NumPy 代码 30 步就精确收敛到 sklearn 碗底！">
+      <h2 class="slide-title">MSE Loss Bowl &amp; 6-Line NumPy Gradient Descent</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="434" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="229.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">MSE Loss Bowl L(w, b): Blindfolded Downhill Walk</text>
+<text x="229.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Start (1.2, 1.5) → 30 steps @ lr=0.15 → (-1.727, -3.013)</text>
+<line x1="28" y1="62" x2="430" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="56" y1="364" x2="424" y2="364" stroke="#262626" stroke-width="1.2"/>
+<line x1="56" y1="364" x2="56" y2="96" stroke="#262626" stroke-width="1.2"/>
+<text x="240" y="388" text-anchor="middle" font-size="11.5" fill="#666666">Weight w (standardized slope)</text>
+<text x="40" y="230" text-anchor="middle" font-size="11.5" fill="#666666" transform="rotate(-90 40 230)">MSE Loss L(w, b)</text>
+<path d="M 76 118 Q 220 554 396 118" fill="none" stroke="#5B84B1" stroke-width="2.2"/>
+<circle cx="220" cy="336" r="6" fill="#1F4E79"/>
+<text x="220" y="356" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">min: (-1.727, -3.013)</text>
+<line x1="372" y1="166" x2="318" y2="258" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<line x1="318" y1="258" x2="274" y2="308" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<line x1="274" y1="308" x2="242" y2="329" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<line x1="242" y1="329" x2="225" y2="335" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<circle cx="372" cy="166" r="4.5" fill="#B84A39" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="318" cy="258" r="4.5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="274" cy="308" r="4.5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="242" cy="329" r="4.5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="225" cy="335" r="4.5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.8"/>
+<text x="342" y="148" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Start (1.2, 1.5)</text>
+<text x="230" y="422" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">w &lt;- w - lr * (2/n) Σ (ŷ - y) x</text>
+<g filter="url(#sh)"><rect x="460" y="8" width="248" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="584.0" y="33" text-anchor="middle" font-size="14" fill="#5B84B1">lr = 0.01 (Too Small)</text>
+<text x="584.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Crawls slowly; misses bottom</text>
+<line x1="476" y1="62" x2="692" y2="62" stroke="#5B84B1" stroke-width="1" opacity="0.38"/>
+<path d="M 488 92 Q 584 268 680 92" fill="none" stroke="#CBD5E1" stroke-width="1.8"/>
+<line x1="662" y1="122" x2="652" y2="136" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="652" y1="136" x2="642" y2="148" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="642" y1="148" x2="634" y2="157" stroke="#1F4E79" stroke-width="1.6"/>
+<circle cx="662" cy="122" r="3.8" fill="#1F4E79"/>
+<circle cx="652" cy="136" r="3.8" fill="#1F4E79"/>
+<circle cx="642" cy="148" r="3.8" fill="#1F4E79"/>
+<circle cx="634" cy="157" r="3.8" fill="#1F4E79"/>
+<text x="584" y="204" text-anchor="middle" font-size="11" fill="#666666">30 steps stop halfway down</text>
+<g filter="url(#sh)"><rect x="460" y="238" width="248" height="216" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="584.0" y="263" text-anchor="middle" font-size="14" fill="#B84A39">lr = 0.98 (Too Large!)</text>
+<text x="584.0" y="281" text-anchor="middle" font-size="11.5" fill="#666666">Overshoots &amp; bounces wildly</text>
+<line x1="476" y1="292" x2="692" y2="292" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<path d="M 488 322 Q 584 498 680 322" fill="none" stroke="#CBD5E1" stroke-width="1.8"/>
+<line x1="662" y1="352" x2="506" y2="352" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#aCoral)"/>
+<line x1="506" y1="352" x2="668" y2="340" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#aCoral)"/>
+<line x1="668" y1="340" x2="500" y2="338" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#aCoral)"/>
+<circle cx="662" cy="352" r="3.8" fill="#B84A39"/>
+<circle cx="506" cy="352" r="3.8" fill="#B84A39"/>
+<circle cx="668" cy="340" r="3.8" fill="#B84A39"/>
+<circle cx="500" cy="338" r="3.8" fill="#B84A39"/>
+<text x="584" y="436" text-anchor="middle" font-size="11" fill="#B84A39">Bouncing across bowl walls!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02a · 6-Line Hand-Coded Gradient Descent</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>xj = X_tr[:, j]
+x_std = (xj - xj.mean()) / xj.std()
+w, b, lr = <span class="tok-num">1.2</span>, <span class="tok-num">1.5</span>, <span class="tok-num">0.15</span>
+
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">30</span>):
+    err = (w * x_std + b) - y_tr
+    w -= lr * (<span class="tok-num">2.0</span> * np.mean(err * x_std))
+    b -= lr * (<span class="tok-num">2.0</span> * np.mean(err))
+
+sk = LinearRegression().fit(x_std[:, <span class="tok-kw">None</span>], y_tr)
+ws, bs = sk.coef_[<span class="tok-num">0</span>], sk.intercept_
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;GD 30 steps  : w={w:.5f}, b={b:.5f}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;sklearn exact: w={ws:.5f}, b={bs:.5f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>GD 30 steps  : w=-1.72740, b=-3.01253
+sklearn exact: w=-1.72746, b=-3.01263</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CORE OPTIMIZER · </span>Minimizing MSE slides down a smooth bowl via w -= lr * grad; 30 steps of 6-line NumPy match sklearn&#x27;s exact solution to 4 decimals.</div>
+      </div>
+      <div class="slide-num">7 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Normal Equation vs. Iterative Gradient Descent" data-notes="既然正规方程能一步求逆算出解析解，为什么还要迭代梯度下降？实测一下 17 维特征矩阵的条件数高达 6.75 乘 10 的 15 次方，因为环数之和等共线性导致矩阵奇异，而且求逆代价 O(d³) 无法扩展到神经网络。">
+      <h2 class="slide-title">Normal Equation vs. Iterative Gradient Descent</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Closed-Form Normal Equation</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Solve gradient = 0 analytically in 1 matrix jump</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="80" width="300" height="58" rx="7" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="182" y="106" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">θ* = (X̃ᵀX̃)⁻¹ X̃ᵀ y</text>
+<text x="182" y="126" text-anchor="middle" font-size="11" fill="#666666">Augmented X̃ = [1, X]</text>
+<rect x="32" y="154" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="42" y="175" font-size="11" fill="#666666">Complexity:</text>
+<text x="322" y="175" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">O(d³) matrix inversion</text>
+<rect x="32" y="198" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="42" y="219" font-size="11" fill="#666666">d = 17:</text>
+<text x="322" y="219" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Instant (&lt; 1 ms)</text>
+<rect x="32" y="242" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="42" y="263" font-size="11" fill="#666666">d = 50,000:</text>
+<text x="322" y="263" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">10¹⁴ ops — RAM blowup!</text>
+<rect x="32" y="286" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="42" y="307" font-size="11" fill="#666666">Collinearity:</text>
+<text x="322" y="307" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">det(XᵀX) → 0 (singular)</text>
+<rect x="32" y="330" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="42" y="351" font-size="11" fill="#666666">17D AqSolDB:</text>
+<text x="322" y="351" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">cond = 6.75e15 (singular!)</text>
+<text x="182" y="424" text-anchor="middle" font-size="11.5" fill="#B84A39">Fails on nonlinear &amp; deep nets (no closed form)</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Iterative Gradient Descent</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Small cheap steps — scales to millions of weights</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="388" y="80" width="300" height="58" rx="7" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="538" y="106" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">θ ← θ - η ∇L(θ)</text>
+<text x="538" y="126" text-anchor="middle" font-size="11" fill="#666666">No matrix inverse required</text>
+<rect x="388" y="154" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="398" y="175" font-size="11" fill="#666666">Complexity:</text>
+<text x="678" y="175" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">O(n·d) per step (linear)</text>
+<rect x="388" y="198" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="398" y="219" font-size="11" fill="#666666">d = 50,000:</text>
+<text x="678" y="219" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Scales via mini-batch</text>
+<rect x="388" y="242" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="398" y="263" font-size="11" fill="#666666">Collinearity:</text>
+<text x="678" y="263" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">No inverse → stable</text>
+<rect x="388" y="286" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="398" y="307" font-size="11" fill="#666666">Deep Learning:</text>
+<text x="678" y="307" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">CNNs, Transformers, GNNs</text>
+<rect x="388" y="330" width="300" height="34" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="398" y="351" font-size="11" fill="#666666">Trade-off:</text>
+<text x="678" y="351" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Pick learning rate η (lr)</text>
+<text x="538" y="424" text-anchor="middle" font-size="11.5" fill="#1F4E79">Universal engine of modern AI &amp; materials DL</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02a · Matrix Conditioning Check</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 05</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-cm"># Compare condition numbers of X_aug.T @ X_aug</span>
+ones = np.ones(<span class="tok-bi">len</span>(X_tr))
+X_1d = np.column_stack([ones, X_tr_s[:, <span class="tok-num">1</span>]])
+X_17 = np.column_stack([ones, X_tr_s])
+
+cond_1d = np.linalg.cond(X_1d.T @ X_1d)
+cond_17 = np.linalg.cond(X_17.T @ X_17)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;1D  cond(X^T X) = {cond_1d:.2f}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;17D cond(X^T X) = {cond_17:.2e} (singular!)&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>1D  cond(X^T X) = 1.00
+17D cond(X^T X) = 6.75e+15  (singular!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SCALE &amp; STABILITY · </span>Matrix inversion (XᵀX)⁻¹ costs O(d³) and explodes under collinearity—so high-dimensional ML and neural nets rely on Gradient Descent.</div>
+      </div>
+      <div class="slide-num">8 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Bias–Variance Tradeoff" data-notes="进入第三部分：既然直线太死板，换成高次多项式曲线是不是越弯越准？我们在 45 个小样本分子上亲自测试一次，认识过拟合与不可约实验噪声天花板。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Bias–Variance Tradeoff</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Why bending a polynomial curve too hard memorizes lab noise and fails the exam</p>
+        <p class="div-desc">Underfitting (d=1) · Overfitting (d=8) · Bias² + Var + σ²_noise · Irreducible noise floor</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Baseline &amp; OLS</div><div class="div-step" >02 · Gradient Descent</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Bias–Variance</div><div class="div-step" >04 · Regularization</div></div>
+      <div class="slide-num">9 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Underfitting vs. Overfitting &amp; Bias–Variance U-Curve" data-notes="在 45 个小样本上扫描多项式阶数：从 d=1 到 d=8，训练集误差一路降到 1.098，但测试集在 d=2 后掉头飙升到 2.387——模型把实验噪声死记硬背了下来！同时记住 0.5 到 0.6 的实验测量噪声是任何模型都突破不了的天花板。">
+      <h2 class="slide-title">Underfitting vs. Overfitting &amp; Bias–Variance U-Curve</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#5B84B1">d = 1 · Underfitting (High Bias)</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Train 1.309 | Test 1.436 (too stiff)</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#5B84B1" stroke-width="1" opacity="0.38"/>
+<line x1="42" y1="184" x2="326" y2="184" stroke="#262626" stroke-width="1.1"/>
+<line x1="42" y1="184" x2="42" y2="80" stroke="#262626" stroke-width="1.1"/>
+<line x1="54" y1="98" x2="314" y2="168" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="66" cy="118" r="4" fill="#B84A39"/>
+<circle cx="102" cy="102" r="4" fill="#B84A39"/>
+<circle cx="144" cy="112" r="4" fill="#B84A39"/>
+<circle cx="186" cy="128" r="4" fill="#B84A39"/>
+<circle cx="228" cy="152" r="4" fill="#B84A39"/>
+<circle cx="270" cy="166" r="4" fill="#B84A39"/>
+<circle cx="304" cy="154" r="4" fill="#B84A39"/>
+<text x="184" y="202" text-anchor="middle" font-size="11" fill="#666666">Misses curvature; high error on both train &amp; test</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">d = 8 · Overfitting (High Variance)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Train 1.098 | Test 2.387 (memorized noise!)</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="398" y1="184" x2="682" y2="184" stroke="#262626" stroke-width="1.1"/>
+<line x1="398" y1="184" x2="398" y2="80" stroke="#262626" stroke-width="1.1"/>
+<path d="M 412 138 C 434 74, 444 136, 458 102 C 478 66, 488 158, 504 112 C 522 172, 534 118, 550 128 C 572 176, 588 134, 608 152 C 626 184, 646 150, 668 166" fill="none" stroke="#B84A39" stroke-width="2.1"/>
+<circle cx="422" cy="118" r="4" fill="#1F4E79"/>
+<circle cx="458" cy="102" r="4" fill="#1F4E79"/>
+<circle cx="504" cy="112" r="4" fill="#1F4E79"/>
+<circle cx="550" cy="128" r="4" fill="#1F4E79"/>
+<circle cx="596" cy="152" r="4" fill="#1F4E79"/>
+<circle cx="636" cy="166" r="4" fill="#1F4E79"/>
+<circle cx="666" cy="154" r="4" fill="#1F4E79"/>
+<text x="540" y="202" text-anchor="middle" font-size="11" fill="#B84A39">Wild roller-coaster explodes on unseen test points</text>
+<g filter="url(#sh)"><rect x="12" y="228" width="696" height="228" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="256" text-anchor="middle" font-size="14" fill="#1F4E79">Bias–Variance U-Curve (N = 45): E[(y - f̂)²] = Bias² + Var + σ²_noise</text>
+<line x1="28" y1="268" x2="692" y2="268" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="84" y1="418" x2="644" y2="418" stroke="#262626" stroke-width="1.2"/>
+<line x1="84" y1="290" x2="84" y2="418" stroke="#262626" stroke-width="1.2"/>
+<line x1="84" y1="396" x2="644" y2="396" stroke="#666666" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="92" y="409" text-anchor="start" font-size="10.5" fill="#666666">Irreducible lab noise floor σ_noise ≈ 0.52 logS</text>
+<polyline points="130,354 275,356 440,368 590,374" fill="none" stroke="#1F4E79" stroke-width="2.2"/>
+<polyline points="130,344 275,347 440,343 590,286" fill="none" stroke="#B84A39" stroke-width="2.4"/>
+<circle cx="130" cy="354" r="4.5" fill="#1F4E79"/>
+<circle cx="130" cy="344" r="5" fill="#B84A39"/>
+<text x="130" y="434" text-anchor="middle" font-size="11.5" fill="#262626">d=1</text>
+<text x="130" y="334" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.436</text>
+<circle cx="275" cy="356" r="4.5" fill="#1F4E79"/>
+<circle cx="275" cy="347" r="5" fill="#B84A39"/>
+<text x="275" y="434" text-anchor="middle" font-size="11.5" fill="#1F4E79">d=2 (sweet spot)</text>
+<text x="275" y="337" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.406</text>
+<circle cx="440" cy="368" r="4.5" fill="#1F4E79"/>
+<circle cx="440" cy="343" r="5" fill="#B84A39"/>
+<text x="440" y="434" text-anchor="middle" font-size="11.5" fill="#262626">d=5</text>
+<text x="440" y="333" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.447</text>
+<circle cx="590" cy="374" r="4.5" fill="#1F4E79"/>
+<circle cx="590" cy="286" r="5" fill="#B84A39"/>
+<text x="590" y="434" text-anchor="middle" font-size="11.5" fill="#B84A39">d=8 (blowup!)</text>
+<text x="590" y="276" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">2.387</text>
+<text x="130" y="372" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Train 1.309</text>
+<text x="590" y="362" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Train 1.098</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02a · Polynomial Degree Scan (N = 45)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 08</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>rng = np.random.default_rng(<span class="tok-num">12</span>)
+sub = rng.choice(in_tr, <span class="tok-num">45</span>, replace=<span class="tok-kw">False</span>)
+xtr = x_std[sub].reshape(-<span class="tok-num">1</span>, <span class="tok-num">1</span>)
+xte = x_te_std[in_te].reshape(-<span class="tok-num">1</span>, <span class="tok-num">1</span>)
+<span class="tok-kw">for</span> d <span class="tok-kw">in</span> [<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">5</span>, <span class="tok-num">8</span>]:
+    pipe = make_pipeline(
+        PolynomialFeatures(d), LinearRegression()
+    ).fit(xtr, y_tr[sub])
+    tr_r = root_mean_squared_error(
+        y_tr[sub], pipe.predict(xtr))
+    te_r = root_mean_squared_error(
+        y_te[in_te], pipe.predict(xte))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;d={d} | Train={tr_r:.3f} | Test={te_r:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>d=1 | Train=1.309 | Test=1.436
+d=2 | Train=1.291 | Test=1.406
+d=5 | Train=1.148 | Test=1.447
+d=8 | Train=1.098 | Test=2.387</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">U-CURVE LAW · </span>On N = 45 molecules, d = 8 lowers Train RMSE to 1.098 but explodes Test RMSE to 2.387; total error = Bias² + Var + σ²_noise.</div>
+      </div>
+      <div class="slide-num">10 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Collinearity &amp; Regularization" data-notes="进入第四部分：把全部 17 个分子描述符一起喂给线性回归会怎样？先看高相关特征如何互相拔河，再请出 Ridge 和 Lasso 给权重套上预算罚款。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Collinearity &amp; Regularization</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Taming 17-dimensional descriptor tug-of-war with L2 (Ridge) and L1 (Lasso) budgets</p>
+        <p class="div-desc">Anti-leakage scaling · 17D OLS tug-of-war · Ridge (XᵀX+nαI)⁻¹ · Lasso sparsity · Exercises</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Baseline &amp; OLS</div><div class="div-step" >02 · Gradient Descent</div><div class="div-step" >03 · Bias–Variance</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · Regularization</div></div>
+      <div class="slide-num">11 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="17D OLS Collinearity Tug-of-War &amp; Anti-Leakage Scaling" data-notes="17 维多元线性回归把测试误差进一步降到 1.379，但因为分子量、重原子数和价电子数相关性高达 0.94，无约束 OLS 给出正负 2.89 相互抵消的极端权重。同时牢记：标准化器只能在训练集上 fit，绝不能偷看测试集！">
+      <h2 class="slide-title">17D OLS Collinearity Tug-of-War &amp; Anti-Leakage Scaling</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="268" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">17D OLS Collinearity Tug-of-War (Test RMSE = 1.379 | R² = 0.652)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Correlated size descriptors (r = 0.94) cancel each other with wild ± weights</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="72" width="302" height="26" rx="13" fill="#F8F1F0" stroke="#B84A39" stroke-width="1"/>
+<text x="185" y="89" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">corr(MolWt, HeavyAtomCount) = 0.943</text>
+<rect x="364" y="72" width="322" height="26" rx="13" fill="#F8F1F0" stroke="#B84A39" stroke-width="1"/>
+<text x="525" y="89" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">corr(MolWt, NumValenceElectrons) = 0.940</text>
+<line x1="428" y1="112" x2="428" y2="262" stroke="#262626" stroke-width="1.3"/>
+<text x="176" y="136" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">LabuteASA</text>
+<rect x="288.4" y="123" width="139.6" height="17" rx="3" fill="#B84A39" fill-opacity="0.8"/>
+<text x="280.4" y="136" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">-2.89</text>
+<text x="176" y="164" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">NumValenceElectrons</text>
+<rect x="428" y="151" width="108.1" height="17" rx="3" fill="#1F4E79" fill-opacity="0.8"/>
+<text x="544.1" y="164" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">+2.24</text>
+<text x="176" y="192" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MolMR</text>
+<rect x="428" y="179" width="86.8" height="17" rx="3" fill="#1F4E79" fill-opacity="0.8"/>
+<text x="522.8" y="192" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">+1.79</text>
+<text x="176" y="220" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MolLogP</text>
+<rect x="347.2" y="207" width="80.8" height="17" rx="3" fill="#B84A39" fill-opacity="0.8"/>
+<text x="339.2" y="220" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">-1.67</text>
+<text x="176" y="248" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">HeavyAtomCount</text>
+<rect x="355.1" y="235" width="72.9" height="17" rx="3" fill="#B84A39" fill-opacity="0.8"/>
+<text x="347.1" y="248" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">-1.51</text>
+<g filter="url(#sh)"><rect x="12" y="292" width="696" height="164" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="317" text-anchor="middle" font-size="14" fill="#1F4E79">Anti-Leakage Iron Rule: Fit StandardScaler on X_train ONLY!</text>
+<text x="360.0" y="335" text-anchor="middle" font-size="11.5" fill="#666666">Scaling before train_test_split leaks test mean &amp; std into training</text>
+<line x1="28" y1="346" x2="692" y2="346" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="362" width="302" height="74" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="185" y="388" text-anchor="middle" font-size="12" fill="#1F4E79">✓ Correct (Zero Leakage)</text>
+<text x="185" y="409" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">scaler.fit_transform(X_train)</text>
+<text x="185" y="426" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">scaler.transform(X_test)</text>
+<rect x="364" y="362" width="322" height="74" rx="7" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="525" y="388" text-anchor="middle" font-size="12" fill="#B84A39">✗ Data Leakage Trap</text>
+<text x="525" y="409" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">scaler.fit_transform(X_all)</text>
+<text x="525" y="426" text-anchor="middle" font-size="11" fill="#B84A39">Exam statistics leaked before split!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02a · Fit Scaler on Train Only &amp; 17D OLS</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 10</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-cm"># Anti-leakage rule: fit scaler on X_train ONLY!</span>
+scaler = StandardScaler()
+X_tr_s = scaler.fit_transform(X_tr)
+X_te_s = scaler.transform(X_te)
+
+ols = LinearRegression().fit(X_tr_s, y_tr)
+yh = ols.predict(X_te_s)
+rmse = root_mean_squared_error(y_te, yh)
+r2 = r2_score(y_te, yh)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;17D OLS | RMSE={rmse:.3f} | R2={r2:.3f}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;max |w| = {np.max(np.abs(ols.coef_)):.2f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>17D OLS | RMSE=1.379 | R2=0.652
+max |w| = 2.89 (LabuteASA=-2.89, ValenceE=+2.24)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NO LEAKAGE · </span>Always .fit_transform(X_train) and .transform(X_test); unconstrained 17D OLS hits RMSE = 1.379 but suffers wild ±2.89 canceling weights.</div>
+      </div>
+      <div class="slide-num">12 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Ridge (L2), Lasso (L1) &amp; ElasticNet Regularization" data-notes="正则化就是给权重加上超标罚款：Ridge 的圆形 L2 罚款在矩阵对角线垫上 nαI 防滑垫，把最大权重从 2.89 压到 1.62；Lasso 的菱形 L1 罚款有尖角，直接把 9 个冗余特征精确清零！这正是锂电寿命与晶体分类顶刊的核心利器。">
+      <h2 class="slide-title">Ridge (L2), Lasso (L1) &amp; ElasticNet Regularization</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="326" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Ridge (L2): Circular Penalty</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Smoothly shrinks all weights; keeps all 17 features</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="62" y1="174" x2="302" y2="174" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="182" y1="84" x2="182" y2="264" stroke="#CBD5E1" stroke-width="1"/>
+<circle cx="182" cy="174" r="50" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="2"/>
+<ellipse cx="242" cy="112" rx="46" ry="26" transform="rotate(-25 242 112)" fill="none" stroke="#B84A39" stroke-width="1.4" stroke-dasharray="4 3"/>
+<ellipse cx="242" cy="112" rx="28" ry="15" transform="rotate(-25 242 112)" fill="none" stroke="#B84A39" stroke-width="1.2"/>
+<circle cx="218" cy="138" r="5" fill="#B84A39"/>
+<text x="228" y="156" font-size="10.5" fill="#B84A39">non-zero (w₁, w₂)</text>
+<text x="182" y="286" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">w* = (XᵀX + nαI)⁻¹ Xᵀy</text>
+<text x="182" y="308" text-anchor="middle" font-size="11" fill="#666666">+nαI anti-slip mat: max|w| 2.89 → 1.62</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="326" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Lasso (L1): Diamond Penalty</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Sharp corners hit axes → exact zeros (feature pruning)</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="418" y1="174" x2="658" y2="174" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="538" y1="84" x2="538" y2="264" stroke="#CBD5E1" stroke-width="1"/>
+<polygon points="538,120 592,174 538,228 484,174" fill="#F8F1F0" fill-opacity="0.7" stroke="#B84A39" stroke-width="2"/>
+<ellipse cx="598" cy="112" rx="44" ry="24" transform="rotate(-20 598 112)" fill="none" stroke="#1F4E79" stroke-width="1.4" stroke-dasharray="4 3"/>
+<ellipse cx="598" cy="112" rx="26" ry="14" transform="rotate(-20 598 112)" fill="none" stroke="#1F4E79" stroke-width="1.2"/>
+<circle cx="538" cy="120" r="5.5" fill="#1F4E79"/>
+<text x="548" y="116" font-size="10.5" fill="#1F4E79">corner hit: w₁ = 0!</text>
+<text x="538" y="286" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Lasso(0.05): 9/17 zeroed</text>
+<text x="538" y="308" text-anchor="middle" font-size="11" fill="#666666">ElasticNet blends L1 + L2 (8/17 zeroed)</text>
+<g filter="url(#sh)"><rect x="12" y="348" width="696" height="108" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="376" text-anchor="middle" font-size="14" fill="#1F4E79">Landmark Materials Papers Using Regularized Linear Models</text>
+<line x1="28" y1="388" x2="692" y2="388" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="396" width="318" height="46" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="191" y="415" text-anchor="middle" font-size="11.5" fill="#1F4E79">Severson et al., Nature Energy (2019)</text>
+<text x="191" y="433" text-anchor="middle" font-size="10.5" fill="#666666">ElasticNet predicts Li-ion cycle life (9.1% err)</text>
+<rect x="370" y="396" width="318" height="46" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="529" y="415" text-anchor="middle" font-size="11.5" fill="#B84A39">Ghiringhelli et al., PRL (2015)</text>
+<text x="529" y="433" text-anchor="middle" font-size="10.5" fill="#666666">Lasso picks 2 descriptors → 100% RS/ZB split</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02a · Ridge, Lasso &amp; ElasticNet</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 10</span>  </div>  <pre class="code-body" style="font-size:11.5px;"><code>models = [
+    (<span class="tok-st">&quot;OLS&quot;</span>,        LinearRegression()),
+    (<span class="tok-st">&quot;Ridge(50)&quot;</span>,  Ridge(alpha=<span class="tok-num">50.0</span>)),
+    (<span class="tok-st">&quot;Lasso(.05)&quot;</span>, Lasso(alpha=<span class="tok-num">0.05</span>, max_iter=<span class="tok-num">6000</span>)),
+    (<span class="tok-st">&quot;ElasticNet&quot;</span>, ElasticNet(alpha=<span class="tok-num">0.05</span>, l1_ratio=<span class="tok-num">0.5</span>,
+                              max_iter=<span class="tok-num">6000</span>)),
+]
+<span class="tok-kw">for</span> name, m <span class="tok-kw">in</span> models:
+    m.fit(X_tr_s, y_tr)
+    yh = m.predict(X_te_s)
+    r = root_mean_squared_error(y_te, yh)
+    mw = np.<span class="tok-bi">max</span>(np.abs(m.coef_))
+    z = <span class="tok-bi">int</span>(np.<span class="tok-bi">sum</span>(np.isclose(m.coef_, <span class="tok-num">0.0</span>)))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{name:10s}| {r:.3f} | &quot;</span>
+          <span class="tok-st">f&quot;max|w|={mw:.2f} | {z}/17&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>OLS       | 1.379 | max|w|=2.89 | 0/17
+Ridge(50) | 1.388 | max|w|=1.62 | 0/17
+Lasso(.05)| 1.399 | max|w|=1.60 | 9/17
+ElasticNet| 1.400 | max|w|=1.43 | 8/17</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">BUDGET PENALTY · </span>Ridge (L2) smoothly tames collinear weights via (XᵀX+nαI)⁻¹; Lasso (L1) hits diamond corners to zero out 9/17 redundant descriptors.</div>
+      </div>
+      <div class="slide-num">13 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lab Exercises: Lasso Pruning &amp; Small-N 170D Rescue" data-notes="来看课内两道分层实战：02a-1 把 Lasso 的 alpha 调大到 0.20，直接做特征断舍离只留 4 个核心；02a-2 在 250 个分子、170 维二次多项式特征上，无约束 OLS 测试误差崩到 5.352，而 Ridge(120) 稳稳救回 1.498。">
+      <h2 class="slide-title">Lab Exercises: Lasso Pruning &amp; Small-N 170D Rescue</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="212" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Exercise 02a-1 · Chemical Feature Pruning via Lasso α</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Increasing α from 0.05 to 0.20 drops redundant descriptors down to 4 core drivers</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="80" width="290" height="120" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="179" y="106" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">Lasso(alpha = 0.05)</text>
+<text x="179" y="130" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Test RMSE = 1.399</text>
+<text x="179" y="152" text-anchor="middle" font-size="11.5" fill="#666666">9/17 zeroed · 8 survivors</text>
+<text x="179" y="178" text-anchor="middle" font-size="10.5" fill="#666666">Keeps HDonors, Heteroatoms, RotBonds...</text>
+<line x1="328" y1="140" x2="386" y2="140" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<text x="357" y="128" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">4× α</text>
+<rect x="392" y="80" width="294" height="120" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="539" y="106" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">Lasso(alpha = 0.20)</text>
+<text x="539" y="130" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Test RMSE = 1.451</text>
+<text x="539" y="152" text-anchor="middle" font-size="11.5" fill="#B84A39">13/17 zeroed · 4 survivors</text>
+<text x="539" y="178" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">MolWt, MolLogP, AromRings, RingCount</text>
+<g filter="url(#sh)"><rect x="12" y="236" width="696" height="220" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="261" text-anchor="middle" font-size="14" fill="#B84A39">Exercise 02a-2 · Small-N (N = 250) × 170D Poly2: OLS Collapse vs. Ridge Rescue</text>
+<text x="360.0" y="279" text-anchor="middle" font-size="11.5" fill="#666666">When p = 170 approaches N = 250, unregularized OLS memorizes noise; Ridge restores generalization</text>
+<line x1="28" y1="290" x2="692" y2="290" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="196" y="328" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#B84A39">170D OLS (N=250)</text>
+<rect x="210" y="310" width="410" height="26" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="630" y="328" font-size="12" font-family="Consolas, monospace" fill="#B84A39">5.352</text>
+<text x="220" y="327" font-size="11" font-family="Consolas, monospace" fill="#FFFFFF">Train = 0.590 (extreme overfit!)</text>
+<text x="196" y="384" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">170D Ridge(120)</text>
+<rect x="210" y="366" width="115" height="26" rx="4" fill="#1F4E79" fill-opacity="0.85"/>
+<text x="335" y="384" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Test RMSE = 1.498 (Train = 1.246)</text>
+<text x="360" y="434" text-anchor="middle" font-size="11.5" fill="#666666">Wrap StandardScaler → PolynomialFeatures(2) → Ridge(120) inside make_pipeline() for zero leakage</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02a · Exercises 02a-1 &amp; 02a-2</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">EXERCISES</span>  </div>  <pre class="code-body" style="font-size:11.5px;"><code><span class="tok-cm"># 02a-1: Lasso feature pruning</span>
+<span class="tok-kw">for</span> a <span class="tok-kw">in</span> [<span class="tok-num">0.05</span>, <span class="tok-num">0.20</span>]:
+    m = Lasso(alpha=a, max_iter=<span class="tok-num">6000</span>).fit(X_tr_s, y_tr)
+    r = root_mean_squared_error(y_te, m.predict(X_te_s))
+    z = <span class="tok-bi">int</span>(np.<span class="tok-bi">sum</span>(m.coef_ == <span class="tok-num">0</span>))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;Lasso({a:.2f}) | RMSE={r:.3f} | zero={z}/17&quot;</span>)
+
+<span class="tok-cm"># 02a-2: N=250, 170D Poly2 OLS vs Ridge(120)</span>
+<span class="tok-kw">for</span> nm, est <span class="tok-kw">in</span> [(<span class="tok-st">&quot;OLS&quot;</span>, LinearRegression()),
+                (<span class="tok-st">&quot;Ridge&quot;</span>, Ridge(alpha=<span class="tok-num">120.0</span>))]:
+    p = make_pipeline(StandardScaler(),
+        PolynomialFeatures(<span class="tok-num">2</span>, include_bias=<span class="tok-kw">False</span>), est
+    ).fit(X_tr[:<span class="tok-num">250</span>], y_tr[:<span class="tok-num">250</span>])
+    te = root_mean_squared_error(y_te, p.predict(X_te))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;170D {nm:5s} | Te={te:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Lasso(0.05) | RMSE=1.399 | zero=9/17
+Lasso(0.20) | RMSE=1.451 | zero=13/17
+170D OLS   | Te=5.352
+170D Ridge | Te=1.498</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SMALL-N RESCUE · </span>When features approach sample count (170 vs. 250), unregularized OLS explodes to 5.352; Ridge(120) inside a Pipeline restores 1.498.</div>
+      </div>
+      <div class="slide-num">14 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 02a" data-notes="总结 02a 全课要点：永远先测均值基线、牢记 sklearn 万能三行与防泄漏原则、用梯度下降走向碗底、警惕过拟合 U 型曲线并用 Ridge/Lasso 治好共线性。下一节 02b 我们将进入线性分类家族！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 02a</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · API &amp; BASELINE</div>
+          <div class="card-heading" style="color:#1F4E79;">Measure First</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>8,438 clean single-mol split</li><li>model.fit() / .predict() API</li><li>Dummy 2.338 → 1D OLS 1.528</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · OPTIMIZATION</div>
+          <div class="card-heading" style="color:#B84A39;">Gradient Descent</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>MSE bowl L(w,b) downhill walk</li><li>6-line NumPy matches sklearn</li><li>Normal Eq O(d³) &amp; singular</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · BIAS–VARIANCE</div>
+          <div class="card-heading" style="color:#1F4E79;">Generalization</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Poly d=8 memorizes noise</li><li>Error = Bias² + Var + σ²_noise</li><li>Respect 0.52 logS noise floor</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · REGULARIZATION</div>
+          <div class="card-heading" style="color:#B84A39;">Tame Weights</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>StandardScaler on train ONLY</li><li>Ridge L2: (XᵀX+nαI)⁻¹ anti-slip</li><li>Lasso L1: sparse 9/17 pruning</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 02B</span>
+        <span class="next-text">02b_linear_classification.ipynb — Perceptron, Sigmoid Logistic Regression, Cross-Entropy &amp; Softmax</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete Exercises 02a-1 &amp; 02a-2 in the notebook and explore bias–variance &amp; regularization live in 02a_regression_guide.html.</div>
+      </div>
+      <div class="slide-num">15 / 15</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 02a Regression &amp; Regularization</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 15</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>
