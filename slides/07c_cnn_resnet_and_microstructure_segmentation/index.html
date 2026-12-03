@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07c · CNNs, ResNet &amp; Microstructure Segmentation — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="CNNs, ResNet &amp; Microstructure Segmentation" data-notes="大家好，欢迎回到《材料科学中的人工智能》第七章第三节 07c：卷积神经网络、残差连接与显微组织语义分割。当数据切换到金相、SEM 和 TEM 显微图像时，深度学习凭借空间归纳偏置展现出绝对统治力。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 07C</div>
+        <h1 class="cover-title">CNNs, ResNet &amp; Microstructure Segmentation</h1>
+        <p class="cover-sub">2D Inductive Bias, D4 Symmetry, Skip Highways &amp; U-Net Alloy Stereology</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 07c_cnn_resnet_and_microstructure_segmentation.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 07c Roadmap: Materials Computer Vision" data-notes="07c 节分四部分：第一部分算清展平 MLP 的三千万参数灾难与卷积平移等变性；第二部分结合 D4 群 8 倍无损增强以 1.4 万参数 CNN 在四类金相拿满分；第三部分用 ResNet 残差高速路和 12-shot 两阶段迁移微调达到 91.3%；第四部分用 Mini U-Net 击败非均匀光照下的 Otsu 提取体视学体积分数。">
+      <h2 class="slide-title">Lecture 07c Roadmap: Materials Computer Vision</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">2D Conv Bias</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Flatten MLP: 33.5M params!</li><li>3×3 Conv2d: only 160 params</li><li>Shift equivariance: L1=0</li><li>Sobel &amp; conv size formula</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">CNN &amp; D4 Group</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Conv1→Conv2→Conv3→GAP</li><li>8× lossless D4 symmetry</li><li>4-class alloy benchmark</li><li>CNN 100.0% vs MLP 35.0%</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">ResNet &amp; Transfer</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>y = x + 0.3·F(x) highway</li><li>20-layer stem: +168,000×</li><li>1×1 stride-2 projection</li><li>12-shot 2-stage: 91.3%</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">U-Net Stereology</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Encoder-decoder + skips</li><li>Skip ablation: 0.927→0.965</li><li>Beats Otsu shaded SEM</li><li>IoU 0.876, A_A err 1.2%</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Exploit 2D translation equivariance and D4 symmetry for tiny-data microscopy, stabilize depth with ResNet, and quantify phase fractions via U-Net.</div>
+      </div>
+      <div class="slide-num">2 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Inductive Bias of 2D Convolutions" data-notes="第一部分深入二维卷积的物理归纳偏置：像素具有严格的二维空间邻接关系，局部感受野和权重共享是显微图像理解的基石。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Inductive Bias of 2D Convolutions</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Local receptive fields, weight sharing, and translation equivariance</p>
+        <p class="div-desc">33,554,944 vs 160 params · 4-px shift cos=0.434 vs equiv_l1=0.00e+00 · Sobel filter</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · 2D Conv Bias</div><div class="div-step" >02 · CNN &amp; D4 Group</div><div class="div-step" >03 · ResNet &amp; Transfer</div><div class="div-step" >04 · U-Net Stereology</div></div>
+      <div class="slide-num">3 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Flattened MLP Disaster vs. 2D Conv Inductive Bias" data-notes="把 256×256 电镜图直接展平送进 512 神经元全连接层需要 3,355 万参数，且仅仅把析出相平移 4 个像素，去背景后的展平向量余弦相似度就跌到 0.434；而 16 个 3×3 卷积核仅 160 参数，平移等变误差严格为 0.00e+00。">
+      <h2 class="slide-title">Flattened MLP Disaster vs. 2D Conv Inductive Bias</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Flattened MLP: 33.5M Params &amp;amp; Fragile</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Destroys 2D adjacency; binds weights to pixels</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="82" width="108" height="108" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<circle cx="72" cy="120" r="14" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.3"/>
+<circle cx="108" cy="154" r="11" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="88" y="208" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">256×256 SEM</text>
+<line x1="146" y1="136" x2="188" y2="136" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="194" y="82" width="136" height="108" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="262" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">flatten(65,536)</text>
+<text x="262" y="138" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">× 512 hidden</text>
+<text x="262" y="164" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">33,554,944 p!</text>
+<rect x="34" y="242" width="296" height="190" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="182" y="270" text-anchor="middle" font-size="12.5" fill="#B84A39">4-Pixel Shift Test (Cell 10)</text>
+<text x="182" y="302" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">torch.roll(x_demo - 0.4, 4)</text>
+<text x="182" y="336" text-anchor="middle" font-size="15" font-family="Consolas, monospace" fill="#B84A39">cos_sim = 0.434</text>
+<text x="182" y="368" text-anchor="middle" font-size="11.5" fill="#666666">Severe mismatch after 4-px shift!</text>
+<text x="182" y="400" text-anchor="middle" font-size="11" fill="#262626">Small isolated particle drops near 0</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Conv2d: 160 Params &amp;amp; Shift Equivariant</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Local 3×3 receptive field + weight sharing</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="390" y="82" width="108" height="108" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<circle cx="430" cy="122" r="14" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.3"/>
+<rect x="434" y="114" width="24" height="24" fill="none" stroke="#B84A39" stroke-width="1.8"/>
+<text x="444" y="208" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">3×3 sliding kernel</text>
+<line x1="502" y1="136" x2="544" y2="136" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="550" y="82" width="136" height="108" rx="7" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="618" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Conv2d(1, 16, 3)</text>
+<text x="618" y="138" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">16 × (9 + 1)</text>
+<text x="618" y="164" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">160 params!</text>
+<rect x="390" y="242" width="296" height="190" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="538" y="270" text-anchor="middle" font-size="12.5" fill="#1F4E79">Translation Equivariance</text>
+<text x="538" y="302" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">shift(conv(x)) == conv(shift(x))</text>
+<text x="538" y="336" text-anchor="middle" font-size="15" font-family="Consolas, monospace" fill="#1F4E79">equiv_l1 = 0.00e+00</text>
+<text x="538" y="368" text-anchor="middle" font-size="11.5" fill="#666666">209,718× fewer params in layer 1</text>
+<text x="538" y="400" text-anchor="middle" font-size="11" fill="#1F4E79">Detects precipitates anywhere!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07c · 4-Pixel Shift Vulnerability vs. Conv2d</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 10</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>x_shifted = torch.roll(x_demo, shifts=<span class="tok-num">4</span>, dims=-<span class="tok-num">1</span>)
+cos_flatten = F.cosine_similarity(
+    (x_demo - <span class="tok-num">0.4</span>).flatten(),
+    (x_shifted - <span class="tok-num">0.4</span>).flatten(), dim=<span class="tok-num">0</span>).item()
+
+orig_s = torch.roll(F.conv2d(x_demo, kernels[<span class="tok-num">1</span>:<span class="tok-num">2</span>], padding=<span class="tok-num">1</span>), <span class="tok-num">4</span>, -<span class="tok-num">1</span>)
+shif_c = F.conv2d(x_shifted, kernels[<span class="tok-num">1</span>:<span class="tok-num">2</span>], padding=<span class="tok-num">1</span>)
+equiv_l1 = (orig_s[:,:,<span class="tok-num">2</span>:-<span class="tok-num">2</span>,<span class="tok-num">5</span>:-<span class="tok-num">2</span>] - shif_c[:,:,<span class="tok-num">2</span>:-<span class="tok-num">2</span>,<span class="tok-num">5</span>:-<span class="tok-num">2</span>]).abs().mean()</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Flatten cos_sim (bg-sub, 4px shift) : 0.434 (mismatch!)
+Conv2d interior equivariance L1     : 0.00e+00 (exact!)
+Layer-1 params: Flatten MLP 33,554,944 vs Conv2d 160</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">INDUCTIVE BIAS · </span>Flattening binds weights to fixed pixel indices (cos_sim=0.434 after 4-px shift); 3×3 Conv2d cuts params 209,718× with 0.00e+00 shift error.</div>
+      </div>
+      <div class="slide-num">4 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="2D Conv Output Formula &amp; Sobel Phase-Boundary Filter" data-notes="Sobel 垂直边缘核扫过平坦基体时正负抵消为零，跨过析出相左右界面时瞬间亮起。记住输出尺寸公式 floor((H+2p-k)/s)+1，并验证练习 07c-1：3 通道 64×64 经 k=5, s=2, p=1, C_out=24 输出为 (8, 24, 31, 31)，参数量 1,824 个。">
+      <h2 class="slide-title">2D Conv Output Formula &amp; Sobel Phase-Boundary Filter</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="232" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Physical Convolution Kernels: Sobel-X Phase Boundary Detector</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Uniform matrix cancels to 0; bright/dark precipitate rims light up (+/-)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="36" y="76" width="136" height="136" rx="8" fill="#E8EDF2" stroke="#CBD5E1" stroke-width="1.2"/>
+<circle cx="104" cy="144" r="34" fill="#1F4E79" opacity="0.22" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="104" y="228" text-anchor="middle" font-size="11" fill="#262626">Input SEM (32×32)</text>
+<text x="196" y="150" text-anchor="middle" font-size="18" fill="#666666">*</text>
+<rect x="222" y="92" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="240" y="113" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">-1</text>
+<rect x="262" y="92" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#666666" stroke-width="1.1"/>
+<text x="280" y="113" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#666666">0</text>
+<rect x="302" y="92" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="320" y="113" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">+1</text>
+<rect x="222" y="128" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="240" y="149" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">-2</text>
+<rect x="262" y="128" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#666666" stroke-width="1.1"/>
+<text x="280" y="149" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#666666">0</text>
+<rect x="302" y="128" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="320" y="149" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">+2</text>
+<rect x="222" y="164" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="240" y="185" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">-1</text>
+<rect x="262" y="164" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#666666" stroke-width="1.1"/>
+<text x="280" y="185" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#666666">0</text>
+<rect x="302" y="164" width="36" height="32" rx="4" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="320" y="185" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">+1</text>
+<text x="280" y="228" text-anchor="middle" font-size="11" fill="#1F4E79">Sobel-X Kernel (3×3)</text>
+<line x1="352" y1="144" x2="404" y2="144" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="414" y="76" width="268" height="136" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<path d="M 526 112 A 34 34 0 0 0 526 176" fill="none" stroke="#1F4E79" stroke-width="4"/>
+<path d="M 566 112 A 34 34 0 0 1 566 176" fill="none" stroke="#B84A39" stroke-width="4"/>
+<text x="466" y="148" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">+edge</text>
+<text x="628" y="148" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">−edge</text>
+<text x="548" y="198" text-anchor="middle" font-size="10.5" fill="#666666">Flat interior = 0 (cancelled)</text>
+<g filter="url(#sh)"><rect x="12" y="256" width="696" height="200" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="284" text-anchor="middle" font-size="14" fill="#B84A39">Engineer&#x27;s Formula Sheet: Output Size &amp;amp; Parameter Count</text>
+<line x1="28" y1="296" x2="692" y2="296" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="314" width="340" height="124" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="204" y="344" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">H_out = ⌊(H + 2p − k)/s⌋ + 1</text>
+<text x="204" y="374" text-anchor="middle" font-size="11.5" fill="#262626">Same-size trick: k=3, p=1, s=1 → H_out = H</text>
+<text x="204" y="402" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">params = C_out · (C_in · k² + 1)</text>
+<rect x="394" y="314" width="292" height="124" rx="8" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.2"/>
+<text x="540" y="342" text-anchor="middle" font-size="12" fill="#B84A39">Exercise 07c-1 RGB Check</text>
+<text x="540" y="370" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">(8,3,64,64) → k=5, s=2, p=1, C=24</text>
+<text x="540" y="396" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">out = (8, 24, 31, 31)</text>
+<text x="540" y="420" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">params = 24×(3×25+1) = 1,824</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07c · Shape Trace &amp; Global Average Pooling</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 08–14</span>  </div>  <pre class="code-body" style="font-size:12.2px;"><code>c1  = nn.Conv2d(<span class="tok-num">1</span>, <span class="tok-num">16</span>, kernel_size=<span class="tok-num">3</span>, padding=<span class="tok-num">1</span>)
+p1  = nn.MaxPool2d(<span class="tok-num">2</span>)
+c2  = nn.Conv2d(<span class="tok-num">16</span>, <span class="tok-num">32</span>, kernel_size=<span class="tok-num">3</span>, padding=<span class="tok-num">1</span>)
+gap = nn.AdaptiveAvgPool2d(<span class="tok-num">1</span>)
+
+z1 = F.relu(c1(x_trace))   <span class="tok-cm"># (4, 16, 32, 32)</span>
+z2 = F.relu(c2(p1(z1)))    <span class="tok-cm"># (4, 32, 16, 16)</span>
+z_gap = gap(z2).flatten(<span class="tok-num">1</span>) <span class="tok-cm"># (4, 32)</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Input : (4,  1, 32, 32)
+Conv1 : (4, 16, 32, 32) (params=160)
+Conv2 : (4, 32, 16, 16) (params=4640)
+GAP   : (4, 32) -&gt; 07c-1: (8,24,31,31), 1824 params</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DIMENSIONS &amp; FILTERS · </span>Conv2d learns generalized Sobel filters; use H_out = floor((H+2p-k)/s)+1 and GAP to decouple parameters from image resolution.</div>
+      </div>
+      <div class="slide-num">5 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Hierarchical Features &amp; D4 Physics Augmentation" data-notes="第二部分展示多层卷积如何由浅入深捕获边缘、片层与马氏体针束，并用严格遵守物理定律的 D4 对称群完成 8 倍无损增强。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Hierarchical Features &amp; D4 Physics Augmentation</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Multi-scale microstructure abstraction and lossless symmetry expansion</p>
+        <p class="div-desc">Conv1→Conv2→Conv3→GAP · D4 8× symmetry · 4-class alloy classification benchmark</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · 2D Conv Bias</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · CNN &amp; D4 Group</div><div class="div-step" >03 · ResNet &amp; Transfer</div><div class="div-step" >04 · U-Net Stereology</div></div>
+      <div class="slide-num">6 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="CNN Feature Hierarchy &amp; D4 Physics-Compliant Augmentation" data-notes="各向同性金相照片在 4 次 90° 旋转乘以水平翻转构成的 D4 群下物理完全等效，提供 8 倍零插值模糊的无损扩充，晶粒尺寸、面积分数和标尺比例毫发无伤；而自然图像常用的不等比拉伸或大幅亮度抖动会直接破坏组织物理特征。">
+      <h2 class="slide-title">CNN Feature Hierarchy &amp; D4 Physics-Compliant Augmentation</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="186" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Hierarchical Visual Abstraction + Global Average Pooling (GAP)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Receptive field grows across depth; GAP removes huge Flatten layer</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="78" width="152" height="92" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="104" y="106" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">Conv1 (1→16)</text>
+<text x="104" y="128" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">32×32</text>
+<text x="104" y="150" text-anchor="middle" font-size="10.5" fill="#666666">Edges &amp; rims</text>
+<line x1="182" y1="124" x2="194" y2="124" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="196" y="78" width="152" height="92" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.3"/>
+<text x="272" y="106" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#5B84B1">Conv2 (16→32)</text>
+<text x="272" y="128" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">16×16</text>
+<text x="272" y="150" text-anchor="middle" font-size="10.5" fill="#666666">Lamellae &amp; grains</text>
+<line x1="350" y1="124" x2="362" y2="124" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="364" y="78" width="152" height="92" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="440" y="106" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">Conv3 (32→32)</text>
+<text x="440" y="128" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">8×8</text>
+<text x="440" y="150" text-anchor="middle" font-size="10.5" fill="#666666">Needles &amp; clusters</text>
+<line x1="518" y1="124" x2="530" y2="124" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="532" y="78" width="152" height="92" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="608" y="106" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">GAP → Linear</text>
+<text x="608" y="128" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">32D → 4</text>
+<text x="608" y="150" text-anchor="middle" font-size="10.5" fill="#666666">Resolution-free!</text>
+<g filter="url(#sh)"><rect x="12" y="210" width="340" height="246" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="235" text-anchor="middle" font-size="14" fill="#1F4E79">✓ Physics-Safe D₄ Group (8×)</text>
+<text x="182.0" y="253" text-anchor="middle" font-size="11.5" fill="#666666">Isotropic microstructure symmetries</text>
+<line x1="28" y1="264" x2="336" y2="264" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="276" width="296" height="68" rx="7" fill="#D6E4F0" fill-opacity="0.4" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="182" y="304" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">4 × 90° Rotations × 2 Flips = 8×</text>
+<text x="182" y="328" text-anchor="middle" font-size="11" fill="#262626">Zero interpolation blur (exact grid)</text>
+<text x="36" y="376" font-size="12" fill="#262626">· Grain size &amp; aspect ratio preserved</text>
+<text x="36" y="402" font-size="12" fill="#262626">· Phase area fraction A_A invariant</text>
+<text x="36" y="428" font-size="12" fill="#1F4E79">· Scale bar calibration untouched</text>
+<g filter="url(#sh)"><rect x="368" y="210" width="340" height="246" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="235" text-anchor="middle" font-size="14" fill="#B84A39">✗ Forbidden Distortions</text>
+<text x="538.0" y="253" text-anchor="middle" font-size="11.5" fill="#666666">Corrupts materials physics labels</text>
+<line x1="384" y1="264" x2="692" y2="264" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="390" y="276" width="296" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="538" y="304" text-anchor="middle" font-size="12.5" fill="#B84A39">Anisotropic Stretch / Shear</text>
+<text x="538" y="328" text-anchor="middle" font-size="11" fill="#262626">Turns equiaxed grains into laths!</text>
+<text x="392" y="376" font-size="12" fill="#262626">· Heavy brightness/contrast jitter</text>
+<text x="392" y="402" font-size="12" fill="#262626">  breaks etching/phase contrast</text>
+<text x="392" y="428" font-size="12" fill="#B84A39">· Arbitrary angle blur softens edges</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07c · Lossless D4 Dihedral Symmetry Augment</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 19</span>  </div>  <pre class="code-body" style="font-size:12.2px;"><code><span class="tok-kw">def</span> d4_augment(xb):
+    <span class="tok-cm"># Random 90-deg rotations (k=0,1,2,3)</span>
+    k = <span class="tok-bi">int</span>(torch.randint(<span class="tok-num">0</span>, <span class="tok-num">4</span>, (<span class="tok-num">1</span>,)).item())
+    out = torch.rot90(xb, k=k, dims=(-<span class="tok-num">2</span>, -<span class="tok-num">1</span>))
+    <span class="tok-cm"># Random horizontal reflection (x2 -&gt; 8 symmetries)</span>
+    <span class="tok-kw">if</span> torch.rand(<span class="tok-num">1</span>).item() &lt; <span class="tok-num">0.5</span>:
+        out = torch.flip(out, dims=(-<span class="tok-num">1</span>,))
+    <span class="tok-kw">return</span> out</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>D4 symmetries = 4 rotations x 2 flips = 8x lossless
+Preserves grain size, aspect ratio &amp; scale bar!</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PHYSICS AUGMENTATION · </span>For isotropic micrographs, D4 rotations &amp; flips give 8× lossless data without distorting grain aspect ratios or etching contrast.</div>
+      </div>
+      <div class="slide-num">7 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="4-Class Microstructure Benchmark: 14k CNN vs. 148k MLP" data-notes="在球状析出相、珠光体、马氏体和等轴晶四类随机位置与朝向的金相测试集上，148,180 参数的展平 MLP 仅拿到 35.0% 准确率；而仅 14,340 参数的轻量 CNN 配合 D4 增强训练 40 轮即拿下 100.0% 满分！">
+      <h2 class="slide-title">4-Class Microstructure Benchmark: 14k CNN vs. 148k MLP</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="178" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="36" text-anchor="middle" font-size="14" fill="#1F4E79">4-Class Synthetic Alloy Microstructures (32×32, N_train=260, N_test=100)</text>
+<line x1="28" y1="48" x2="692" y2="48" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="68" width="152" height="100" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="104" y="94" text-anchor="middle" font-size="12" fill="#1F4E79">0: Precipitates</text>
+<text x="104" y="116" text-anchor="middle" font-size="10.5" fill="#666666">Spherical bright dots</text>
+<circle cx="80" cy="144" r="5" fill="#1F4E79" opacity="0.7"/>
+<circle cx="104" cy="138" r="5" fill="#1F4E79" opacity="0.7"/>
+<circle cx="128" cy="148" r="5" fill="#1F4E79" opacity="0.7"/>
+<rect x="196" y="68" width="152" height="100" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="272" y="94" text-anchor="middle" font-size="12" fill="#5B84B1">1: Pearlite</text>
+<text x="272" y="116" text-anchor="middle" font-size="10.5" fill="#666666">Oriented lamellae</text>
+<line x1="226" y1="156" x2="246" y2="130" stroke="#5B84B1" stroke-width="2"/>
+<line x1="236" y1="156" x2="256" y2="130" stroke="#5B84B1" stroke-width="2"/>
+<line x1="246" y1="156" x2="266" y2="130" stroke="#5B84B1" stroke-width="2"/>
+<line x1="256" y1="156" x2="276" y2="130" stroke="#5B84B1" stroke-width="2"/>
+<line x1="266" y1="156" x2="286" y2="130" stroke="#5B84B1" stroke-width="2"/>
+<rect x="364" y="68" width="152" height="100" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="440" y="94" text-anchor="middle" font-size="12" fill="#B84A39">2: Martensite</text>
+<text x="440" y="116" text-anchor="middle" font-size="10.5" fill="#666666">Acicular needles</text>
+<line x1="404" y1="154" x2="476" y2="132" stroke="#B84A39" stroke-width="2"/>
+<line x1="410" y1="132" x2="470" y2="154" stroke="#B84A39" stroke-width="2"/>
+<rect x="532" y="68" width="152" height="100" rx="8" fill="#FFFFFF" stroke="#D9887A" stroke-width="1.2"/>
+<text x="608" y="94" text-anchor="middle" font-size="12" fill="#D9887A">3: Equiaxed</text>
+<text x="608" y="116" text-anchor="middle" font-size="10.5" fill="#666666">Coarse grain network</text>
+<polygon points="584,132 616,128 636,148 606,158 578,148" fill="none" stroke="#D9887A" stroke-width="1.8"/>
+<g filter="url(#sh)"><rect x="12" y="202" width="696" height="254" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="227" text-anchor="middle" font-size="14" fill="#B84A39">40-Epoch Benchmark (Cell 21): 14k CNN + D₄ Crushes 148k MLP</text>
+<text x="360.0" y="245" text-anchor="middle" font-size="11.5" fill="#666666">+65.0% accuracy jump with 10.3× fewer parameters</text>
+<line x1="28" y1="256" x2="692" y2="256" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="258" y="298" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">Flattened MLP (148,180 params)</text>
+<rect x="270" y="278" width="119.0" height="28" rx="5" fill="#B84A39" opacity="0.86"/>
+<text x="401.0" y="298" font-size="13" font-family="Consolas, monospace" fill="#B84A39">35.0%</text>
+<text x="258" y="356" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">CNN + D₄ Aug  ( 14,340 params)</text>
+<rect x="270" y="336" width="340.0" height="28" rx="5" fill="#1F4E79" opacity="0.86"/>
+<text x="622.0" y="356" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">100.0%</text>
+<rect x="34" y="396" width="652" height="42" rx="7" fill="#D6E4F0" fill-opacity="0.38" stroke="#CBD5E1" stroke-width="1"/>
+<text x="360" y="421" text-anchor="middle" font-size="11.5" fill="#1F4E79">Literature link: Azimi et al. (Sci. Rep. 2018) pushed real steel SEM from ~50% → 93.94% via FCNN</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07c · Flattened MLP vs. CNN + D4 (40 Epochs)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 21</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>mlp_cls = nn.Sequential(
+    nn.Flatten(), nn.Linear(<span class="tok-num">32</span>*<span class="tok-num">32</span>, <span class="tok-num">144</span>),
+    nn.ReLU(), nn.Linear(<span class="tok-num">144</span>, <span class="tok-num">4</span>))
+cnn_cls = nn.Sequential(
+    nn.Conv2d(<span class="tok-num">1</span>,<span class="tok-num">16</span>,<span class="tok-num">3</span>,padding=<span class="tok-num">1</span>), nn.BatchNorm2d(<span class="tok-num">16</span>), nn.ReLU(), nn.MaxPool2d(<span class="tok-num">2</span>),
+    nn.Conv2d(<span class="tok-num">16</span>,<span class="tok-num">32</span>,<span class="tok-num">3</span>,padding=<span class="tok-num">1</span>), nn.BatchNorm2d(<span class="tok-num">32</span>), nn.ReLU(), nn.MaxPool2d(<span class="tok-num">2</span>),
+    nn.Conv2d(<span class="tok-num">32</span>,<span class="tok-num">32</span>,<span class="tok-num">3</span>,padding=<span class="tok-num">1</span>), nn.BatchNorm2d(<span class="tok-num">32</span>), nn.ReLU(),
+    nn.AdaptiveAvgPool2d(<span class="tok-num">1</span>), nn.Flatten(), nn.Linear(<span class="tok-num">32</span>, <span class="tok-num">4</span>))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Flattened MLP | params = 148,180 | Test Acc =  35.0%
+CNN + D4      | params =  14,340 | Test Acc = 100.0% (+65%!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">EFFICIENCY &amp; ACCURACY · </span>With 10.3× fewer parameters (14,340 vs 148,180) and 40 epochs of D4 training, CNN hits 100.0% vs Flattened MLP&#x27;s 35.0%.</div>
+      </div>
+      <div class="slide-num">8 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · ResNet Identity Highways &amp; Few-Shot Transfer" data-notes="第三部分攻克超深网络训练退化与极小样本迁移难题：用一行 +x 恒等高速公路拯救 20 层网络，并在每类仅 3 张图的 12-shot 目标域上实现高精微调。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">ResNet Identity Highways &amp; Few-Shot Transfer</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Solving 20-layer gradient decay and fine-tuning on 12 micrographs</p>
+        <p class="div-desc">y = x + 0.3·F(x) · 1×1 stride-2 projection · 12-shot two-stage fine-tuning</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · 2D Conv Bias</div><div class="div-step" >02 · CNN &amp; D4 Group</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · ResNet &amp; Transfer</div><div class="div-step" >04 · U-Net Stereology</div></div>
+      <div class="slide-num">9 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="ResNet Identity Highway: The +x Gradient Shortcut" data-notes="在相同 20 层与 Tanh 激活下，普通直连网络反向传回最浅层 stem 时梯度萎缩至 2.06e-07；仅加上一句 x + 0.3*F(x)，求导出现单位阵 +I 恒等高速路，stem 梯度稳稳保持在 3.47e-02，暴增十六万八千多倍！">
+      <h2 class="slide-title">ResNet Identity Highway: The +x Gradient Shortcut</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">ResNet Identity Highway: y = x + 0.3 · F(x)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Derivative ∂y/∂x = I + 0.3·∂F/∂x guarantees an unblocked gradient path</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="106" width="76" height="44" rx="7" fill="#FFFFFF" stroke="#262626" stroke-width="1.3"/>
+<text x="72" y="133" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">x</text>
+<line x1="112" y1="128" x2="174" y2="128" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="180" y="96" width="236" height="64" rx="8" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="298" y="124" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">0.3 · Conv → Tanh → Conv</text>
+<text x="298" y="144" text-anchor="middle" font-size="11" fill="#666666">residual correction F(x)</text>
+<line x1="418" y1="128" x2="480" y2="128" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<path d="M 140 128 L 140 72 L 504 72 L 504 102" fill="none" stroke="#B84A39" stroke-width="2.2" marker-end="url(#aCoral)"/>
+<text x="322" y="64" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Identity skip (+x) — gradient highway (+I)</text>
+<circle cx="504" cy="128" r="18" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.6"/>
+<text x="504" y="133" text-anchor="middle" font-size="16" fill="#B84A39">+</text>
+<line x1="524" y1="128" x2="574" y2="128" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="580" y="106" width="104" height="44" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="632" y="133" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">y = x+0.3F</text>
+<text x="360" y="206" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">∂L/∂x = ∂L/∂y · (I + 0.3·∂F/∂x)  →  +I term never vanishes!</text>
+<g filter="url(#sh)"><rect x="12" y="248" width="696" height="208" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="273" text-anchor="middle" font-size="14" fill="#B84A39">20-Layer Deep Conv Probe (Cell 27): Stem Layer ‖∇W‖</text>
+<text x="360.0" y="291" text-anchor="middle" font-size="11.5" fill="#666666">Identical depth &amp;amp; Tanh activation — skip connection lifts stem gradient by &amp;gt;168,000×</text>
+<line x1="28" y1="302" x2="692" y2="302" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="230" y="334" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">PlainConv (20 layers):</text>
+<rect x="244" y="316" width="18" height="24" rx="4" fill="#B84A39" opacity="0.88"/>
+<text x="274" y="334" font-size="13" font-family="Consolas, monospace" fill="#B84A39">2.06e-07  (stem dead!)</text>
+<text x="230" y="392" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">ResNet Highway (20L):</text>
+<rect x="244" y="374" width="240" height="24" rx="4" fill="#1F4E79" opacity="0.88"/>
+<text x="496" y="392" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">3.47e-02  (&gt;168,000×!)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07c · 20-Layer Deep Conv Gradient Probe</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 27</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>class ResBlock(nn.Module):
+    <span class="tok-kw">def</span> __init__(self, ch):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv2d(ch, ch, <span class="tok-num">3</span>, padding=<span class="tok-num">1</span>), nn.Tanh(),
+            nn.Conv2d(ch, ch, <span class="tok-num">3</span>, padding=<span class="tok-num">1</span>))
+    <span class="tok-kw">def</span> forward(self, x):
+        <span class="tok-kw">return</span> x + <span class="tok-num">0.3</span> * self.net(x)  <span class="tok-cm"># +I highway!</span>
+
+g_plain = check_deep_grad_profile(PlainBlock, n_blocks=<span class="tok-num">10</span>)
+g_res   = check_deep_grad_profile(ResBlock,   n_blocks=<span class="tok-num">10</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>PlainConv (20 layers) stem ||dW|| = 2.06e-07 (vanished!)
+ResNet    (20 layers) stem ||dW|| = 3.47e-02 (&gt;168,000x!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">IDENTITY HIGHWAY · </span>Adding +x creates an identity +I term in backpropagation, boosting 20-layer stem gradients &gt;168,000× (2.06e-07 → 3.47e-02).</div>
+      </div>
+      <div class="slide-num">10 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="1×1 Projection &amp; 12-Shot Two-Stage Transfer Protocol" data-notes="降采样残差块需用 stride=2 的 1×1 卷积+BN 对齐通道与分辨率 (07c-2)。面对每类仅 3 张的 12-shot 低衬度电镜图，切忌一开始全网解冻冲毁主干滤波器：先冻结主干以 lr=1e-2 训分类头拿到 87.5%（胜过从头训的 78.8%），第 15 轮再以 1e-3/3e-3 低学习率两阶段解冻高层至 91.3%。">
+      <h2 class="slide-title">1×1 Projection &amp; 12-Shot Two-Stage Transfer Protocol</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="178" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Dimension Alignment (07c-2): DownsampleResBlock with 1×1 Projection</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">When H, W shrink &amp;amp; C doubles, skip branch uses 1×1 Conv (stride=2) + BN</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="96" width="136" height="44" rx="7" fill="#FFFFFF" stroke="#262626" stroke-width="1.2"/>
+<text x="100" y="123" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">x (4,16,48,48)</text>
+<line x1="170" y1="118" x2="220" y2="118" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="226" y="96" width="218" height="44" rx="7" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="335" y="123" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">Main: 3×3 Conv (s=2) + 3×3</text>
+<path d="M 192 118 L 192 70 L 478 70 L 478 98" fill="none" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aCoral)"/>
+<rect x="248" y="56" width="176" height="24" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="336" y="72" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Skip: 1×1 Conv (s=2) + BN</text>
+<line x1="446" y1="118" x2="462" y2="118" stroke="#1F4E79" stroke-width="1.4"/>
+<circle cx="478" cy="118" r="15" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.4"/>
+<text x="478" y="123" text-anchor="middle" font-size="14" fill="#B84A39">+</text>
+<line x1="495" y1="118" x2="534" y2="118" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="540" y="96" width="144" height="44" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="612" y="123" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">out (4,32,24,24)</text>
+<g filter="url(#sh)"><rect x="12" y="202" width="696" height="254" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="227" text-anchor="middle" font-size="14" fill="#B84A39">12-Shot Low-Contrast SEM Transfer (Source 200 imgs 99.0% → 80 Target Test)</text>
+<text x="360.0" y="245" text-anchor="middle" font-size="11.5" fill="#666666">Stage 1 freezes backbone (lr=1e-2); Stage 2 at epoch 15 unfreezes proj+b2 (lr=1e-3 / 3e-3)</text>
+<line x1="28" y1="256" x2="692" y2="256" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="292" y="297" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Scratch (all random, lr=3e-3)</text>
+<rect x="304" y="280" width="236.4" height="24" rx="4" fill="#666666" opacity="0.86"/>
+<text x="550.4" y="297" font-size="12.5" font-family="Consolas, monospace" fill="#666666">78.8%</text>
+<text x="292" y="351" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Head-Only (freeze trunk, lr=1e-2)</text>
+<rect x="304" y="334" width="262.5" height="24" rx="4" fill="#5B84B1" opacity="0.86"/>
+<text x="576.5" y="351" font-size="12.5" font-family="Consolas, monospace" fill="#5B84B1">87.5%</text>
+<text x="292" y="405" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Two-Stage (ep 15 unfreeze, 1e-3/3e-3)</text>
+<rect x="304" y="388" width="273.9" height="24" rx="4" fill="#1F4E79" opacity="0.86"/>
+<text x="587.9" y="405" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">91.3%</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07c · 12-Shot Two-Stage Fine-Tuning</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 30 &amp; 07c-2</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Stage 1 (ep 0..14): freeze trunk, train head (lr=1e-2)</span>
+<span class="tok-kw">for</span> p <span class="tok-kw">in</span> m.parameters(): p.requires_grad = <span class="tok-kw">False</span>
+<span class="tok-kw">for</span> p <span class="tok-kw">in</span> m.head.parameters(): p.requires_grad = <span class="tok-kw">True</span>
+opt1 = torch.optim.Adam(m.head.parameters(), lr=<span class="tok-num">1e-2</span>)
+
+<span class="tok-cm"># Stage 2 (ep 15..39): unfreeze proj + b2 at 1e-3 / 3e-3</span>
+<span class="tok-kw">if</span> mode == <span class="tok-st">&quot;Two-Stage&quot;</span> <span class="tok-kw">and</span> ep == <span class="tok-num">15</span>:
+    <span class="tok-kw">for</span> p <span class="tok-kw">in</span> m.proj.parameters(): p.requires_grad = <span class="tok-kw">True</span>
+    <span class="tok-kw">for</span> p <span class="tok-kw">in</span> m.b2.parameters(): p.requires_grad = <span class="tok-kw">True</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>12-shot Target [Scratch  ] -&gt; Test Acc = 78.8%
+12-shot Target [Head-Only] -&gt; Test Acc = 87.5%
+12-shot Target [Two-Stage] -&gt; Test Acc = 91.3%</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">FEW-SHOT TRANSFER · </span>Use 1×1 stride-2 shortcuts when resolution halves; on 12 micrographs, freeze trunk first (87.5%) then unfreeze gently (91.3%).</div>
+      </div>
+      <div class="slide-num">11 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · U-Net Segmentation &amp; Alloy Stereology" data-notes="第四部分从整图分类迈向像素级语义分割与材料体视学定量分析：用 Mini U-Net 在强非均匀光照电镜图上击败传统 Otsu 算法，精确提取体积分数与颗粒等效半径。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">U-Net Segmentation &amp; Alloy Stereology</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Pixel-wise phase segmentation under harsh uneven SEM illumination</p>
+        <p class="div-desc">Encoder-decoder · cat([u1, e1]) skips · BCE + 0.5 Soft Dice · Delesse V_V = A_A</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · 2D Conv Bias</div><div class="div-step" >02 · CNN &amp; D4 Group</div><div class="div-step" >03 · ResNet &amp; Transfer</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · U-Net Stereology</div></div>
+      <div class="slide-num">12 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Mini U-Net: Encoder–Decoder &amp; Skip Concatenation" data-notes="Mini U-Net 先下采样压缩提取大尺度照明背景上下文，再转置卷积上采样恢复原图尺寸，并利用 torch.cat([u1, e1], dim=1) 把浅层高分辨率边缘直接拼接过来。练习 07c-3 消融证实：砍掉跳跃拼接后边缘发糊，IoU 从 0.965 跌至 0.927。">
+      <h2 class="slide-title">Mini U-Net: Encoder–Decoder &amp; Skip Concatenation</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="256" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Mini U-Net (23,073 params): Context Bottleneck + Skip Concatenation</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">cat([u1, e1], dim=1) restores crisp precipitate boundaries lost during pooling</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="84" width="144" height="58" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="106" y="108" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">e1 (16, 32×32)</text>
+<text x="106" y="128" text-anchor="middle" font-size="10.5" fill="#666666">high-res rims</text>
+<line x1="106" y1="144" x2="180" y2="190" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<text x="114" y="178" font-size="10.5" font-family="Consolas, monospace" fill="#666666">MaxPool(2)</text>
+<rect x="184" y="182" width="166" height="58" rx="7" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="267" y="206" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">bot (32, 16×16)</text>
+<text x="267" y="226" text-anchor="middle" font-size="10.5" fill="#666666">global shading context</text>
+<line x1="352" y1="190" x2="416" y2="144" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<text x="412" y="178" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">ConvTranspose2d</text>
+<line x1="180" y1="113" x2="394" y2="113" stroke="#B84A39" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#aCoral)"/>
+<text x="287" y="103" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">cat([u1, e1], dim=1)</text>
+<rect x="400" y="84" width="142" height="58" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="471" y="108" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">cat (32, 32×32)</text>
+<text x="471" y="128" text-anchor="middle" font-size="10.5" fill="#666666">edges + context</text>
+<line x1="544" y1="113" x2="574" y2="113" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="580" y="84" width="106" height="58" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="633" y="108" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">out (1,32×32)</text>
+<text x="633" y="128" text-anchor="middle" font-size="10.5" fill="#666666">mask logits</text>
+<g filter="url(#sh)"><rect x="12" y="280" width="696" height="176" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="308" text-anchor="middle" font-size="14" fill="#B84A39">Ablation Proof (Exercise 07c-3): Why Skip Concatenation Matters</text>
+<line x1="28" y1="320" x2="692" y2="320" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="338" width="314" height="98" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="191" y="366" text-anchor="middle" font-size="12.5" fill="#B84A39">Plain Autoencoder (use_skip=False)</text>
+<text x="191" y="394" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#B84A39">Test IoU = 0.927</text>
+<text x="191" y="420" text-anchor="middle" font-size="11" fill="#666666">Blurry precipitate boundaries</text>
+<rect x="372" y="338" width="314" height="98" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="529" y="366" text-anchor="middle" font-size="12.5" fill="#1F4E79">Mini U-Net (use_skip=True)</text>
+<text x="529" y="394" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#1F4E79">Test IoU = 0.965</text>
+<text x="529" y="420" text-anchor="middle" font-size="11" fill="#666666">Crisp high-resolution boundaries</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07c · MiniUNet Forward &amp; Tensor Trace</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 41 &amp; 07c-3</span>  </div>  <pre class="code-body" style="font-size:12.2px;"><code>class MiniUNet(nn.Module):
+    <span class="tok-kw">def</span> forward(self, x):
+        e1  = self.enc1(x)              <span class="tok-cm"># (B, 16, 32, 32)</span>
+        b   = self.bot(self.pool(e1))   <span class="tok-cm"># (B, 32, 16, 16)</span>
+        u1  = self.up(b)                <span class="tok-cm"># (B, 16, 32, 32)</span>
+        cat = torch.cat([u1, e1], dim=<span class="tok-num">1</span>)<span class="tok-cm"># (B, 32, 32, 32)</span>
+        <span class="tok-kw">return</span> self.dec1(cat)           <span class="tok-cm"># (B,  1, 32, 32)</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>e1=(2,16,32,32) -&gt; bot=(2,32,16,16) -&gt; cat=(2,32,32,32)
+MiniUNet params = 23,073 | Skip ablation: 0.927 -&gt; 0.965 IoU</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SKIP CONCATENATION · </span>U-Net&#x27;s torch.cat([u1, e1], dim=1) fuses global shading context with crisp shallow edges, lifting ablation IoU from 0.927 to 0.965.</div>
+      </div>
+      <div class="slide-num">13 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Beating Uneven Illumination: Otsu Failure vs. U-Net" data-notes="在 ±0.45 强斜坡光照测试集（真实 A_A=15.7%）上，全零哑模型 PixelAcc 虚高达 84.8% 但 IoU=0；Otsu 全局阈值把亮处基体误判为析出相，IoU 仅 0.495、A_A 误差达 20.6%。仅 2.3 万参数的 Mini U-Net 经 60 轮 BCE+Soft Dice 训练后，PixelAcc=98.0%、IoU=0.876、Dice=0.933，A_A 平均误差压低到 1.2%（约 17 倍提升），由 Delesse 定理即得三维体积分数与等效半径 R_eq！">
+      <h2 class="slide-title">Beating Uneven Illumination: Otsu Failure vs. U-Net</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Shaded SEM Benchmark (40 test imgs, ±0.45 ramp, True A_A = 15.7%)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Dummy PixelAcc trap vs. Otsu global failure vs. Mini U-Net (60 ep)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="80" width="664" height="44" rx="7" fill="#FFFFFF" stroke="#666666" stroke-width="1.2"/>
+<text x="42" y="107" font-size="12.5" fill="#666666">Dummy All-Zero</text>
+<text x="278" y="107" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Acc=84.8% (trap!)</text>
+<text x="394" y="107" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#666666">IoU=0.000</text>
+<text x="514" y="107" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">Dice=0.000</text>
+<text x="678" y="107" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#666666">A_A err=15.2%</text>
+<rect x="28" y="138" width="664" height="44" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="42" y="165" font-size="12.5" fill="#B84A39">Otsu Threshold</text>
+<text x="278" y="165" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Acc=79.2%</text>
+<text x="394" y="165" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#B84A39">IoU=0.495</text>
+<text x="514" y="165" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">Dice=0.634</text>
+<text x="678" y="165" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#B84A39">A_A err=20.6%</text>
+<rect x="28" y="196" width="664" height="44" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="42" y="223" font-size="12.5" fill="#1F4E79">Mini U-Net (60ep)</text>
+<text x="278" y="223" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Acc=98.0%</text>
+<text x="394" y="223" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">IoU=0.876</text>
+<text x="514" y="223" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">Dice=0.933</text>
+<text x="678" y="223" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">A_A err=1.2%</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">Quantitative Alloy Stereology: From Masks to 3D Volume Fraction</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="346" width="314" height="92" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="191" y="372" text-anchor="middle" font-size="12" fill="#1F4E79">Overlap Metrics (Minority Phase)</text>
+<text x="191" y="396" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">IoU = |P ∩ G| / |P ∪ G|</text>
+<text x="191" y="420" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Dice = 2|P ∩ G| / (|P| + |G|)</text>
+<rect x="372" y="346" width="314" height="92" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="529" y="372" text-anchor="middle" font-size="12" fill="#B84A39">Delesse Principle &amp; Sizing</text>
+<text x="529" y="396" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">V_V (3D vol) = A_A (2D area)</text>
+<text x="529" y="420" text-anchor="middle" font-size="11" fill="#1F4E79">A_A err 1.2% (~17× Otsu) · R_eq 3.08 vs 3.12</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07c · BCE + Soft Dice Training (60 Epochs)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 39–42</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>DICE_WEIGHT = <span class="tok-num">0.5</span>
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">60</span>):
+    logits = unet(Xtr_s)
+    probs = torch.sigmoid(logits)
+    soft_dice = <span class="tok-num">1.0</span> - (<span class="tok-num">2.0</span>*(probs*Mtr_s).<span class="tok-bi">sum</span>() + <span class="tok-num">1e-5</span>) / (
+        probs.<span class="tok-bi">sum</span>() + Mtr_s.<span class="tok-bi">sum</span>() + <span class="tok-num">1e-5</span>)
+    loss = F.binary_cross_entropy_with_logits(logits, Mtr_s)
+    loss = loss + DICE_WEIGHT * soft_dice</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Dummy All-Zero    | Acc=84.8% (trap!) | IoU=0.000 | A_A=15.2%
+Otsu Global       | Acc=79.2%         | IoU=0.495 | A_A=20.6%
+Mini U-Net (60ep) | Acc=98.0%         | IoU=0.876 | A_A= 1.2%</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">STEREOLOGY LOOP · </span>PixelAcc misleads on sparse phases (Dummy=84.8%, IoU=0); 60-ep Mini U-Net reaches IoU=0.876, Dice=0.933, and 1.2% A_A err (~17× Otsu).</div>
+      </div>
+      <div class="slide-num">14 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 07c" data-notes="总结今天 07c 四大收获：二维卷积平移等变且省参数、D4 群 8 倍无损增强配合 GAP 在四类金相拿 100.0%、ResNet 恒等高速路配合两阶段微调在 12-shot 达到 91.3%、Mini U-Net 在非均匀光照下 IoU=0.876 并把体视学误差压到 1.2%。下一章第 08 讲见！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 07c</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · CONV2D</div>
+          <div class="card-heading" style="color:#1F4E79;">Inductive Bias</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>33.5M → 160 params</li><li>4-px shift: cos=0.434 vs L1=0</li><li>Sobel &amp; conv size formula</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · D4 + GAP</div>
+          <div class="card-heading" style="color:#B84A39;">4-Class Benchmark</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Conv1→Conv2→Conv3→GAP</li><li>8× lossless D4 symmetry</li><li>CNN 100.0% vs MLP 35.0%</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · RESNET</div>
+          <div class="card-heading" style="color:#1F4E79;">Deep &amp; Few-Shot</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>y = x + 0.3F(x) (+168,000×)</li><li>1×1 stride-2 projection</li><li>12-shot: 78.8→87.5→91.3%</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · U-NET</div>
+          <div class="card-heading" style="color:#B84A39;">Alloy Stereology</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Skip cat([u1, e1]) → 0.965</li><li>60-ep IoU 0.876 (vs Otsu 0.495)</li><li>A_A err 1.2% (~17× better)</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT CHAPTER · 08a</span>
+        <span class="next-text">08a_tokenization_embeddings_and_seq_probe.ipynb — SMILES Tokenization, Embeddings &amp; Attention</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete Exercises 07c-1..3 (conv shape, DownsampleResBlock, U-Net skip ablation) and 07d Ex 6–8.</div>
+      </div>
+      <div class="slide-num">15 / 15</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 07c CNNs, ResNet &amp; Microstructure Segmentation</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 15</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

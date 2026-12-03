@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02b · Linear Classification: Perceptron, Logistic &amp; Softmax — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Linear Classification: Perceptron, Logistic &amp; Softmax" data-notes="欢迎来到第二章第二节 02b：线性分类家族！这一讲我们把预测目标从连续数值变成高通量筛选里的是非题与单选题，沿着“痛点驱动算法进化”的故事线，看懂感知机、逻辑回归与 Softmax。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 02B</div>
+        <h1 class="cover-title">Linear Classification: Perceptron, Logistic &amp; Softmax</h1>
+        <p class="cover-sub">Accuracy Trap · Threshold Tuning · Multiclass Probabilities (AqSolDB, N = 8,438)</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 02b_linear_classification.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 02b Roadmap: Evolution of Linear Classifiers" data-notes="本节路线图分四步：先踩一次 70.6% 准确率陷阱并读懂混淆矩阵；再看 1957 年感知机如何震荡；接着用 Sigmoid 逻辑回归输出概率并拧动阈值旋钮；最后推广到 Softmax 三档分类和正则化 C。">
+      <h2 class="slide-title">Lecture 02b Roadmap: Evolution of Linear Classifiers</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Metrics &amp; Trap</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>70.6% Accuracy trap</li><li>stratify=y_bin splitting</li><li>Precision, Recall &amp; F1</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Perceptron</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>1957 single-neuron gate</li><li>Error-driven updates</li><li>Non-separable oscillation</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Logistic &amp; ROC</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Sigmoid probabilities</li><li>Cross-Entropy &amp; Log-Odds</li><li>Thresholds &amp; AUC 0.936</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">Softmax &amp; Reg C</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>3-tier solubility classes</li><li>3×3 Matrix &amp; Macro-F1</li><li>L2 regularization knob C</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CORE GOAL · </span>Trace how each linear classifier cures the previous model&#x27;s flaw on 8,438 clean AqSolDB molecules.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Classification Metrics &amp; The Accuracy Trap" data-notes="进入第一部分：做材料分类绝对不能只盯着准确率看！我们先用一个懒汉基线踩一次“70.6% 准确率陷阱”，建立正确的评估标尺。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Classification Metrics &amp; The Accuracy Trap</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Why 70.6% accuracy can still catch zero insoluble failures</p>
+        <p class="div-desc">stratify=y_bin · DummyClassifier · Confusion Matrix · Precision / Recall / F1</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Metrics &amp; Trap</div><div class="div-step" >02 · Perceptron</div><div class="div-step" >03 · Logistic &amp; ROC</div><div class="div-step" >04 · Softmax &amp; Reg C</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="The 70.6% Accuracy Trap &amp; Stratified Splitting" data-notes="8,438 个纯净分子里 70.5% 可溶、29.5% 难溶。懒汉基线闭眼全猜可溶，准确率竟有 70.6%，但难溶废品检出率为零！划分数据集时也务必加上 stratify=y_bin 保持正负比例一致。">
+      <h2 class="slide-title">The 70.6% Accuracy Trap &amp; Stratified Splitting</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="178" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">AqSolDB Binary Screening Target (y_bin = 1 if logS &lt; -4.0)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">N = 8,438 single-component molecules: 70.5% Soluble (0) vs. 29.5% Insoluble Failures (1)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="38" y="86" width="454.3" height="42" rx="6" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="265.1" y="112" text-anchor="middle" font-size="12.5" fill="#1F4E79">Class 0 · Soluble: 5,952 (70.54%)</text>
+<rect x="496.3" y="86" width="185.7" height="42" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.3"/>
+<text x="589.1" y="111" text-anchor="middle" font-size="11.5" fill="#B84A39">1 · Insoluble: 2,486 (29.5%)</text>
+<text x="360" y="156" text-anchor="middle" font-size="11.5" fill="#262626">Always pass stratify=y_bin in train_test_split() → keeps identical 70.5% / 29.5% ratio in Train (6,750) &amp; Test (1,688)</text>
+<g filter="url(#sh)"><rect x="12" y="202" width="696" height="254" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="227" text-anchor="middle" font-size="14" fill="#B84A39">The 70.6% Accuracy Trap: DummyClassifier(&#x27;most_frequent&#x27;)</text>
+<text x="360.0" y="245" text-anchor="middle" font-size="11.5" fill="#666666">Guessing &#x27;Soluble (0)&#x27; for every test molecule scores 70.6% Accuracy—yet catches 0 / 497 failures!</text>
+<line x1="28" y1="256" x2="692" y2="256" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="276" width="196" height="74" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="132" y="305" text-anchor="middle" font-size="12.5" fill="#1F4E79">Test Set (N = 1,688)</text>
+<text x="132" y="328" text-anchor="middle" font-size="11" fill="#262626">1,191 Soluble + 497 Insoluble</text>
+<line x1="230" y1="313" x2="258" y2="313" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="262" y="276" width="196" height="74" rx="7" fill="#FFFFFF" stroke="#666666" stroke-width="1.3"/>
+<text x="360" y="305" text-anchor="middle" font-size="12.5" fill="#666666">Lazy Dummy Rule</text>
+<text x="360" y="328" text-anchor="middle" font-size="11" fill="#262626">Always predict y_hat = 0</text>
+<line x1="458" y1="313" x2="486" y2="313" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="490" y="276" width="196" height="74" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="588" y="305" text-anchor="middle" font-size="12.5" fill="#B84A39">Lab Consequence</text>
+<text x="588" y="328" text-anchor="middle" font-size="11" fill="#262626">0 / 497 failures flagged!</text>
+<rect x="34" y="370" width="196" height="66" rx="7" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="132" y="398" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#5B84B1">Accuracy = 0.706</text>
+<text x="132" y="420" text-anchor="middle" font-size="11" fill="#666666">Misleadingly high!</text>
+<rect x="262" y="370" width="196" height="66" rx="7" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="398" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">Precision = 0.000</text>
+<text x="360" y="420" text-anchor="middle" font-size="11" fill="#666666">Zero positive calls</text>
+<rect x="490" y="370" width="196" height="66" rx="7" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="588" y="398" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">Recall = 0.000</text>
+<text x="588" y="420" text-anchor="middle" font-size="11" fill="#666666">100% failures missed!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02b · Binary Split &amp; Dummy Trap</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>y_bin = (y_reg &lt; -<span class="tok-num">4.0</span>).astype(<span class="tok-bi">int</span>)  <span class="tok-cm"># 29.5% insoluble</span>
+Xb_tr, Xb_te, yb_tr, yb_te = train_test_split(
+    X, y_bin, test_size=<span class="tok-num">0.2</span>,
+    stratify=y_bin, random_state=<span class="tok-num">42</span>
+)
+sc = StandardScaler()
+Xb_tr_s = sc.fit_transform(Xb_tr)
+Xb_te_s = sc.transform(Xb_te)
+
+dummy = DummyClassifier(strategy=<span class="tok-st">&quot;most_frequent&quot;</span>)
+dummy.fit(Xb_tr_s, yb_tr)
+yp_d = dummy.predict(Xb_te_s)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Acc={accuracy_score(yb_te, yp_d):.3f} | &quot;</span>
+      <span class="tok-st">f&quot;R={recall_score(yb_te, yp_d):.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Acc=0.706 | R=0.000 (0 / 497 failures caught!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">IMBALANCE TRAP · </span>Never evaluate imbalanced materials screening by Accuracy alone; always pass stratify=y_bin when splitting classes.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="2×2 Confusion Matrix: Precision, Recall &amp; F1" data-notes="把预测拆进 2×2 混淆矩阵的四个格子：Precision 查准率问的是“你报警说是废品的里面有几成是真的”；Recall 查全率问的是“所有真废品你抓住了几成”；F1 是两者的调和平均。">
+      <h2 class="slide-title">2×2 Confusion Matrix: Precision, Recall &amp; F1</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="368" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="196.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">2×2 Confusion Matrix (LogReg @ th=0.50)</text>
+<text x="196.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Rows = True label  |  Cols = Predicted label</text>
+<line x1="28" y1="62" x2="364" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="172" y="96" text-anchor="middle" font-size="11.5" fill="#1F4E79">Pred 0 (Soluble)</text>
+<text x="296" y="96" text-anchor="middle" font-size="11.5" fill="#B84A39">Pred 1 (Insol.)</text>
+<text x="56" y="168" text-anchor="middle" font-size="11.5" fill="#1F4E79">True 0</text>
+<text x="56" y="294" text-anchor="middle" font-size="11.5" fill="#B84A39">True 1</text>
+<rect x="114" y="110" width="116" height="114" rx="8" fill="#D6E4F0" fill-opacity="0.7" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="172" y="164" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#1F4E79">TN = 1,119</text>
+<text x="172" y="188" text-anchor="middle" font-size="11" fill="#262626">Correct pass</text>
+<rect x="238" y="110" width="116" height="114" rx="8" fill="#F8F1F0" fill-opacity="0.7" stroke="#B84A39" stroke-width="1.4"/>
+<text x="296" y="164" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#B84A39">FP = 72</text>
+<text x="296" y="188" text-anchor="middle" font-size="11" fill="#262626">False alarm</text>
+<rect x="114" y="236" width="116" height="114" rx="8" fill="#F8F1F0" fill-opacity="0.7" stroke="#B84A39" stroke-width="1.4"/>
+<text x="172" y="290" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#B84A39">FN = 132</text>
+<text x="172" y="314" text-anchor="middle" font-size="11" fill="#262626">Missed failure</text>
+<rect x="238" y="236" width="116" height="114" rx="8" fill="#D6E4F0" fill-opacity="0.7" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="296" y="290" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#1F4E79">TP = 365</text>
+<text x="296" y="314" text-anchor="middle" font-size="11" fill="#262626">Caught failure</text>
+<rect x="32" y="374" width="328" height="60" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="196" y="399" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">F1 = 2·P·R / (P + R) = 0.782</text>
+<text x="196" y="420" text-anchor="middle" font-size="11" fill="#666666">Harmonic mean: collapses if either P or R is 0</text>
+<g filter="url(#sh)"><rect x="396" y="8" width="312" height="216" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="552.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Precision (查准率) = 0.835</text>
+<text x="552.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Of all flagged failures, how many are real?</text>
+<line x1="412" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="416" y="82" width="272" height="44" rx="6" fill="#D6E4F0" fill-opacity="0.5" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="552" y="109" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">TP / (TP + FP) = 365 / 437 = 0.835</text>
+<text x="420" y="154" font-size="12" fill="#262626">• Guard against false alarms (FP)</text>
+<text x="420" y="178" font-size="12" fill="#262626">• Critical when candidate libraries</text>
+<text x="430" y="198" font-size="12" fill="#666666">are scarce &amp; discarding hurts</text>
+<g filter="url(#sh)"><rect x="396" y="238" width="312" height="216" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="552.0" y="263" text-anchor="middle" font-size="14" fill="#B84A39">Recall (查全率) = 0.734</text>
+<text x="552.0" y="281" text-anchor="middle" font-size="11.5" fill="#666666">Of all true failures, how many did we catch?</text>
+<line x1="412" y1="292" x2="692" y2="292" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="416" y="312" width="272" height="44" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.1"/>
+<text x="552" y="339" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">TP / (TP + FN) = 365 / 497 = 0.734</text>
+<text x="420" y="384" font-size="12" fill="#262626">• Guard against missed failures (FN)</text>
+<text x="420" y="408" font-size="12" fill="#262626">• Critical when wet-lab synthesis is</text>
+<text x="430" y="428" font-size="12" fill="#666666">expensive ($1k+ per failed batch)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02b · Confusion Matrix &amp; Metrics</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">METRICS</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> sklearn.metrics <span class="tok-kw">import</span> (
+    confusion_matrix, precision_score,
+    recall_score, f1_score
+)
+cm = confusion_matrix(yb_te, yp_lr_50)
+p  = precision_score(yb_te, yp_lr_50)
+r  = recall_score(yb_te, yp_lr_50)
+f1 = f1_score(yb_te, yp_lr_50)
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;CM:\n&quot;</span>, cm)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;P={p:.3f} | R={r:.3f} | F1={f1:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>CM:
+ [[1119   72]
+  [ 132  365]]
+P=0.835 | R=0.734 | F1=0.782</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LAB TRADE-OFF · </span>Optimize Recall for cheap pre-screening (catch every failure); optimize Precision when candidate synthesis or library loss is costly.</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Algorithm 1: The 1957 Perceptron" data-notes="进入第二部分：认识 1957 年诞生的感知机——今天深度学习神经网络里每一个人工神经元的原型，看看它在真实化学数据上的两大硬伤。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Algorithm 1: The 1957 Perceptron</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">The single-neuron ancestor that updates weights only on mistakes</p>
+        <p class="div-desc">z = w·x + b · Step rule · w += η(y − ŷ)x · Non-separable oscillation</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Metrics &amp; Trap</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Perceptron</div><div class="div-step" >03 · Logistic &amp; ROC</div><div class="div-step" >04 · Softmax &amp; Reg C</div></div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Perceptron: Step Threshold, Updates &amp; Oscillation" data-notes="感知机只做三步：算线性得分、大于等于 0 判 1、猜错才拉一把权重。但在真实分子空间里可溶与难溶交错在一起（线性不可分），硬阶跃边界会来回震荡，Recall 跌到只有 0.155！">
+      <h2 class="slide-title">Perceptron: Step Threshold, Updates &amp; Oscillation</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">1957 Perceptron: Hard Step Gate</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">z = w·x + b → 1 if z ≥ 0 else 0</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="48" y1="168" x2="322" y2="168" stroke="#262626" stroke-width="1.1"/>
+<line x1="185" y1="188" x2="185" y2="82" stroke="#262626" stroke-width="1.1"/>
+<polyline points="62,168 185,168 185,96 308,96" fill="none" stroke="#B84A39" stroke-width="2.5"/>
+<text x="185" y="186" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">z = 0</text>
+<text x="298" y="88" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#B84A39">ŷ = 1 (Insol.)</text>
+<text x="72" y="156" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">ŷ = 0 (Sol.)</text>
+<rect x="30" y="202" width="304" height="56" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="182" y="224" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">w ← w + η (y - ŷ) x</text>
+<text x="182" y="244" text-anchor="middle" font-size="10.5" fill="#666666">Updates ONLY on mistakes (Novikoff theorem)</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Non-Separable Chemical Space</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Overlapping [MolLogP, MolWt] causes jitter</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="404" y1="224" x2="678" y2="224" stroke="#262626" stroke-width="1.1"/>
+<line x1="404" y1="224" x2="404" y2="84" stroke="#262626" stroke-width="1.1"/>
+<circle cx="432" cy="188" r="4.5" fill="#1F4E79"/>
+<circle cx="458" cy="170" r="4.5" fill="#1F4E79"/>
+<circle cx="476" cy="198" r="4.5" fill="#1F4E79"/>
+<circle cx="506" cy="162" r="4.5" fill="#1F4E79"/>
+<circle cx="534" cy="174" r="4.5" fill="#1F4E79"/>
+<circle cx="558" cy="152" r="4.5" fill="#1F4E79"/>
+<circle cx="518" cy="146" r="4.5" fill="#B84A39"/>
+<circle cx="546" cy="168" r="4.5" fill="#B84A39"/>
+<circle cx="582" cy="130" r="4.5" fill="#B84A39"/>
+<circle cx="610" cy="116" r="4.5" fill="#B84A39"/>
+<circle cx="640" cy="142" r="4.5" fill="#B84A39"/>
+<circle cx="654" cy="108" r="4.5" fill="#B84A39"/>
+<line x1="468" y1="216" x2="606" y2="96" stroke="#B84A39" stroke-width="2" stroke-dasharray="5 3"/>
+<line x1="498" y1="220" x2="576" y2="92" stroke="#5B84B1" stroke-width="1.6" stroke-dasharray="3 3"/>
+<text x="541" y="246" text-anchor="middle" font-size="11" fill="#B84A39">Boundary oscillates → Recall = 0.155!</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">Two Fatal Flaws Driving Evolution to Logistic Regression</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="346" width="314" height="90" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="191" y="374" text-anchor="middle" font-size="12.5" fill="#B84A39">1 · No Confidence Probabilities</text>
+<text x="191" y="398" text-anchor="middle" font-size="11" fill="#262626">z = +10 and z = +0.001 both output hard 1</text>
+<text x="191" y="418" text-anchor="middle" font-size="11" fill="#666666">Cannot rank borderline vs. certain hits</text>
+<rect x="372" y="346" width="314" height="90" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="529" y="374" text-anchor="middle" font-size="12.5" fill="#1F4E79">2 · Non-Differentiable &amp; Oscillatory</text>
+<text x="529" y="398" text-anchor="middle" font-size="11" fill="#262626">Step function has 0 derivative almost everywhere</text>
+<text x="529" y="418" text-anchor="middle" font-size="11" fill="#666666">Never converges when classes overlap</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02b · 6-Line 2D Perceptron</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>idx = [feature_cols.index(<span class="tok-st">&quot;MolLogP&quot;</span>),
+       feature_cols.index(<span class="tok-st">&quot;MolWt&quot;</span>)]
+w, b, lr = np.zeros(<span class="tok-num">2</span>), <span class="tok-num">0.0</span>, <span class="tok-num">0.05</span>
+
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">5</span>):
+    <span class="tok-kw">for</span> xi, yi <span class="tok-kw">in</span> <span class="tok-bi">zip</span>(Xb_tr_s[:, idx], yb_tr):
+        err = yi - (<span class="tok-num">1</span> <span class="tok-kw">if</span> (np.dot(w, xi) + b) &gt;= <span class="tok-num">0</span> <span class="tok-kw">else</span> <span class="tok-num">0</span>)
+        <span class="tok-kw">if</span> err != <span class="tok-num">0</span>:
+            w += lr * err * xi
+            b += lr * err
+
+yp = ((Xb_te_s[:, idx] @ w + b) &gt;= <span class="tok-num">0</span>).astype(<span class="tok-bi">int</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Acc={accuracy_score(yb_te, yp):.3f} | &quot;</span>
+      <span class="tok-st">f&quot;Recall={recall_score(yb_te, yp):.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Acc=0.751 | Recall=0.155 (oscillates on overlap!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LIMITATION · </span>Hard 0/1 step boundaries give no confidence probabilities and fail to converge when real chemical classes overlap.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Algorithm 2: Logistic Regression &amp; Sigmoid" data-notes="进入第三部分：逻辑回归只做了一个天才改动——把生硬的阶跃换成光滑 Sigmoid 曲线，一下子治好了感知机的两个致命痛点。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Algorithm 2: Logistic Regression &amp; Sigmoid</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Replacing the hard 0/1 step with a smooth probability switch</p>
+        <p class="div-desc">σ(z) = 1/(1+e⁻ᶻ) · Log-Odds · Binary Cross-Entropy · ROC-AUC = 0.936</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Metrics &amp; Trap</div><div class="div-step" >02 · Perceptron</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Logistic &amp; ROC</div><div class="div-step" >04 · Softmax &amp; Reg C</div></div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Sigmoid, Log-Odds &amp; Binary Cross-Entropy Loss" data-notes="Sigmoid 把任意得分压缩成 0 到 100% 的概率；对数几率说明 MolLogP 每增 1 个标准差，难溶赔率暴涨 25 倍！交叉熵损失则形成光滑凸碗并重罚自信错判，在 Nature 2016 失败实验本论文里大放异彩。">
+      <h2 class="slide-title">Sigmoid, Log-Odds &amp; Binary Cross-Entropy Loss</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="232" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Smooth Sigmoid: σ(z) = 1 / (1 + e⁻ᶻ)</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Maps any score z ∈ (-∞, +∞) into probability (0, 1)</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="48" y1="202" x2="324" y2="202" stroke="#262626" stroke-width="1.1"/>
+<line x1="186" y1="210" x2="186" y2="78" stroke="#CBD5E1" stroke-width="1.1"/>
+<line x1="48" y1="86" x2="324" y2="86" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M 54 198 C 122 197, 152 178, 186 144 C 220 110, 250 91, 318 90" fill="none" stroke="#1F4E79" stroke-width="2.5"/>
+<circle cx="186" cy="144" r="4.5" fill="#B84A39"/>
+<text x="196" y="148" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">z=0 → 0.50</text>
+<circle cx="256" cy="99" r="4.5" fill="#1F4E79"/>
+<text x="256" y="118" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">z=+2 → 0.88</text>
+<text x="186" y="224" text-anchor="middle" font-size="10.5" fill="#666666">Linear score z = w·x + b</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="232" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Log-Odds: ln(p / (1 - p)) = w·x + b</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">+1 SD in feature j multiplies failure odds by exp(w_j)</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="572" y1="78" x2="572" y2="206" stroke="#262626" stroke-width="1.1"/>
+<text x="472" y="103" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">MolLogP</text>
+<rect x="572" y="92" width="75.8" height="15" rx="3" fill="#B84A39" fill-opacity="0.82"/>
+<text x="653.8" y="103" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">+3.24</text>
+<text x="472" y="131" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">BertzCT</text>
+<rect x="572" y="120" width="49.0" height="15" rx="3" fill="#B84A39" fill-opacity="0.82"/>
+<text x="627.0" y="131" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">+2.09</text>
+<text x="472" y="159" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">MolMR</text>
+<rect x="530.7" y="148" width="41.3" height="15" rx="3" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="524.7" y="159" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">-1.76</text>
+<text x="472" y="187" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">ValenceE</text>
+<rect x="539.6" y="176" width="32.4" height="15" rx="3" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="533.6" y="187" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">-1.39</text>
+<text x="538" y="224" text-anchor="middle" font-size="10.5" fill="#B84A39">+1 SD MolLogP → exp(3.24) ≈ 25× higher odds</text>
+<g filter="url(#sh)"><rect x="12" y="256" width="696" height="200" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="281" text-anchor="middle" font-size="14" fill="#1F4E79">Binary Cross-Entropy Loss &amp; Nature 2016 Case Study</text>
+<text x="360.0" y="299" text-anchor="middle" font-size="11.5" fill="#666666">L = -1/n Σ [y ln(p̂) + (1-y) ln(1-p̂)] → smooth convex bowl with gradient (p̂ - y)x</text>
+<line x1="28" y1="310" x2="692" y2="310" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="324" width="316" height="114" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="192" y="350" text-anchor="middle" font-size="12" fill="#1F4E79">Why Cross-Entropy Beats MSE Here</text>
+<text x="192" y="376" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">y=1, p̂=0.99 → -ln(0.99) = 0.01</text>
+<text x="192" y="398" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">y=1, p̂=0.01 → -ln(0.01) = 4.61!</text>
+<text x="192" y="422" text-anchor="middle" font-size="10.5" fill="#666666">Severe penalty for confident wrong predictions</text>
+<rect x="370" y="324" width="316" height="114" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="528" y="350" text-anchor="middle" font-size="12" fill="#B84A39">Raccuglia et al., Nature 533 (2016)</text>
+<text x="528" y="376" text-anchor="middle" font-size="11" fill="#262626">Trained binary classifier on failed</text>
+<text x="528" y="396" text-anchor="middle" font-size="11" fill="#262626">synthesis lab notebooks (dark reactions)</text>
+<text x="528" y="422" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">89% crystallization hit vs. 78% human</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02b · 17D Logistic Regression</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>logreg = LogisticRegression(max_iter=<span class="tok-num">1000</span>)
+logreg.fit(Xb_tr_s, yb_tr)
+
+y_prob_lr = logreg.predict_proba(Xb_te_s)[:, <span class="tok-num">1</span>]
+auc = roc_auc_score(yb_te, y_prob_lr)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;ROC-AUC = {auc:.3f}&quot;</span>)
+
+top_j = np.argmax(np.abs(logreg.coef_[<span class="tok-num">0</span>]))
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Top coef: {feature_cols[top_j]} = &quot;</span>
+      <span class="tok-st">f&quot;{logreg.coef_[0][top_j]:+.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>ROC-AUC = 0.936
+Top coef: MolLogP = +3.236</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CONVEX &amp; PROBABILISTIC · </span>Cross-entropy yields a smooth convex bowl with gradient (p̂ − y)x and calibrated 0–100% probabilities.</div>
+      </div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Tuning the Decision Threshold &amp; ROC-AUC Trade-Off" data-notes="有了精确概率，不用重训模型一秒钟，直接拧动报警阈值旋钮：降到 0.30 让 Recall 飙到 86.5%，升到 0.70 让 Precision 达到 90.1%。在练习 02b-1 里，满足 Recall&gt;=0.90 的最佳阈值正是 0.20！">
+      <h2 class="slide-title">Tuning the Decision Threshold &amp; ROC-AUC Trade-Off</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="360" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="192.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Precision–Recall Trade-Off vs. Threshold</text>
+<text x="192.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Same frozen model—slide threshold th post-hoc!</text>
+<line x1="28" y1="62" x2="356" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="328" x2="344" y2="328" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="96" x2="64" y2="328" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="119.2" x2="344" y2="119.2" stroke="#B84A39" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="344" y="114.2" text-anchor="end" font-size="10" fill="#B84A39">Target Recall = 0.90 (Ex 02b-1)</text>
+<polyline points="84.0,206.4 124.0,178.1 164.0,159.1 244.0,134.3 324.0,119.0" fill="none" stroke="#1F4E79" stroke-width="2.3"/>
+<polyline points="84.0,104.8 124.0,113.6 164.0,127.3 244.0,157.7 324.0,188.3" fill="none" stroke="#B84A39" stroke-width="2.3"/>
+<circle cx="84.0" cy="206.4" r="4" fill="#1F4E79"/>
+<circle cx="84.0" cy="104.8" r="4" fill="#B84A39"/>
+<text x="84.0" y="344" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.10</text>
+<circle cx="124.0" cy="178.1" r="4" fill="#1F4E79"/>
+<circle cx="124.0" cy="113.6" r="4" fill="#B84A39"/>
+<text x="124.0" y="344" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.20</text>
+<circle cx="164.0" cy="159.1" r="4" fill="#1F4E79"/>
+<circle cx="164.0" cy="127.3" r="4" fill="#B84A39"/>
+<text x="164.0" y="344" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.30</text>
+<circle cx="244.0" cy="134.3" r="4" fill="#1F4E79"/>
+<circle cx="244.0" cy="157.7" r="4" fill="#B84A39"/>
+<text x="244.0" y="344" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.50</text>
+<circle cx="324.0" cy="119.0" r="4" fill="#1F4E79"/>
+<circle cx="324.0" cy="188.3" r="4" fill="#B84A39"/>
+<text x="324.0" y="344" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.70</text>
+<line x1="124.0" y1="96" x2="124.0" y2="328" stroke="#5B84B1" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="128.0" y="316" font-size="10" fill="#1F4E79">th=0.20 best</text>
+<text x="192" y="370" text-anchor="middle" font-size="11.5" fill="#1F4E79">Blue: Precision (0.524 → 0.901)</text>
+<text x="192" y="392" text-anchor="middle" font-size="11.5" fill="#B84A39">Coral: Recall (0.962 → 0.602)</text>
+<text x="192" y="422" text-anchor="middle" font-size="11" fill="#666666">Ex 02b-1: th=0.20 maxes Precision at R≥0.90</text>
+<g filter="url(#sh)"><rect x="388" y="8" width="320" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="548.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">ROC Curve &amp; AUC = 0.936</text>
+<text x="548.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Threshold-free ranking quality across all thresholds</text>
+<line x1="404" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="432" y1="336" x2="672" y2="336" stroke="#262626" stroke-width="1.2"/>
+<line x1="432" y1="96" x2="432" y2="336" stroke="#262626" stroke-width="1.2"/>
+<line x1="432" y1="336" x2="672" y2="96" stroke="#666666" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="548" y="264" font-size="10.5" fill="#666666" transform="rotate(-45 548 264)">Random (AUC = 0.50)</text>
+<path d="M 432 336 C 438 140, 476 106, 672 96 L 672 336 Z" fill="url(#gNavy)"/>
+<path d="M 432 336 C 438 140, 476 106, 672 96" fill="none" stroke="#1F4E79" stroke-width="2.6"/>
+<text x="522" y="162" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">AUC = 0.936</text>
+<text x="552.0" y="356" text-anchor="middle" font-size="11" fill="#666666">False Positive Rate (FPR)</text>
+<text x="548" y="394" text-anchor="middle" font-size="11.5" fill="#262626">93.6% chance a random insoluble</text>
+<text x="548" y="414" text-anchor="middle" font-size="11.5" fill="#262626">molecule outranks a soluble one</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02b · Threshold Scan &amp; Ex 02b-1</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 06 &amp; EX</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">for</span> th <span class="tok-kw">in</span> [<span class="tok-num">0.20</span>, <span class="tok-num">0.30</span>, <span class="tok-num">0.50</span>, <span class="tok-num">0.70</span>]:
+    yp = (y_prob_lr &gt;= th).astype(<span class="tok-bi">int</span>)
+    p = precision_score(yb_te, yp)
+    r = recall_score(yb_te, yp)
+    f1 = f1_score(yb_te, yp)
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;th={th:.2f} | P={p:.3f} | &quot;</span>
+          <span class="tok-st">f&quot;R={r:.3f} | F1={f1:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>th=0.20 | P=0.646 | R=0.924 | F1=0.760 (Ex 02b-1!)
+th=0.30 | P=0.728 | R=0.865 | F1=0.790
+th=0.50 | P=0.835 | R=0.734 | F1=0.782
+th=0.70 | P=0.901 | R=0.602 | F1=0.721</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NO RETRAINING NEEDED · </span>Moving the probability threshold trades Precision for Recall post-hoc in milliseconds; AUC = 0.936 measures ranking quality.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Algorithm 3: Softmax Multiclass &amp; Reg C" data-notes="进入第四部分：怎么把“是不是难溶”的是非题升级成“易溶 / 中等 / 难溶”的三档单选题？请出多分类大杀器 Softmax 回归。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Algorithm 3: Softmax Multiclass &amp; Reg C</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Extending yes/no classification to K-class probability distributions</p>
+        <p class="div-desc">exp(z_k)/Σexp(z_m) · 3×3 Confusion Matrix · Macro-F1 · L2 knob C</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Metrics &amp; Trap</div><div class="div-step" >02 · Perceptron</div><div class="div-step" >03 · Logistic &amp; ROC</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · Softmax &amp; Reg C</div></div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Softmax 3-Class Probabilities &amp; Real AqSolDB Molecules" data-notes="Softmax 给三个类别各算一个原始打分，全部取指数再除以总和，保证加起来刚好 100%。看左下角三个真实测试分子的预测概率，从易溶脲类到中等药物再到高度疏水 Perthane，预测非常精准！">
+      <h2 class="slide-title">Softmax 3-Class Probabilities &amp; Real AqSolDB Molecules</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="170" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Softmax Normalization: exp(z_k) / Σ exp(z_m) → 100% Distribution</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Turns K raw class logits into probabilities (used in Module 07 MLPs &amp; Module 08 LLMs!)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="74" width="188" height="58" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="124" y="98" text-anchor="middle" font-size="11.5" fill="#666666">3 Raw Scores z</text>
+<text x="124" y="118" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">[-2.1, +0.4, +2.5]</text>
+<line x1="218" y1="103" x2="256" y2="103" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="262" y="74" width="186" height="58" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="355" y="98" text-anchor="middle" font-size="11.5" fill="#1F4E79">Exponentiate exp(z)</text>
+<text x="355" y="118" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">[0.12, 1.49, 12.18]</text>
+<line x1="448" y1="103" x2="486" y2="103" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="492" y="74" width="196" height="58" rx="7" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.3"/>
+<text x="590" y="98" text-anchor="middle" font-size="11.5" fill="#B84A39">÷ Sum (13.79) → Argmax 2</text>
+<text x="590" y="118" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">[0.9%, 10.8%, 88.3%]</text>
+<text x="360" y="160" text-anchor="middle" font-size="11" fill="#666666">Ward et al., npj Comput. Mater. (2016): Multiclass screening of Metal / Semiconductor / Insulator &amp; metallic glass</text>
+<g filter="url(#sh)"><rect x="12" y="192" width="696" height="264" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="220" text-anchor="middle" font-size="14" fill="#B84A39">Real AqSolDB Test Predictions: Softmax [Soluble, Moderate, Insoluble]</text>
+<line x1="28" y1="232" x2="692" y2="232" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="246" width="212" height="194" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="134" y="268" text-anchor="middle" font-size="11.5" fill="#1F4E79">Test[0] · Soluble (0)</text>
+<g transform="translate(44,274) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 14.4,42.7 L 26.9,54.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 34.1,56.9 L 51.8,51.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 51.8,51.6 L 56.9,30.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 56.7,50.2 L 60.6,33.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 56.9,30.0 L 78.2,23.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 78.2,23.7 L 94.3,39.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 77.0,28.7 L 89.4,40.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 94.3,39.0 L 112.4,33.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 118.6,35.6 L 131.6,47.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 131.6,47.9 L 149.8,42.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-7 atom-9' d='M 129.8,46.1 L 125.3,65.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-7 atom-9' d='M 134.1,47.2 L 129.6,66.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-5 atom-10' d='M 94.3,39.0 L 89.1,60.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 89.1,60.5 L 67.9,66.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 85.4,57.0 L 69.1,61.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-2' d='M 67.9,66.9 L 51.8,51.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 56.7,31.1 L 56.9,30.0 L 58.0,29.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 77.1,24.0 L 78.2,23.7 L 79.0,24.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 131.0,47.3 L 131.6,47.9 L 132.5,47.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 89.4,59.5 L 89.1,60.5 L 88.1,60.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 68.9,66.6 L 67.9,66.9 L 67.1,66.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-1' d='M 27.6 58.0
+Q 27.6 56.4, 28.4 55.6
+Q 29.1 54.8, 30.5 54.8
+Q 31.9 54.8, 32.6 55.6
+Q 33.4 56.4, 33.4 58.0
+Q 33.4 59.5, 32.6 60.4
+Q 31.9 61.2, 30.5 61.2
+Q 29.1 61.2, 28.4 60.4
+Q 27.6 59.5, 27.6 58.0
+M 30.5 60.5
+Q 31.5 60.5, 32.0 59.9
+Q 32.5 59.2, 32.5 58.0
+Q 32.5 56.7, 32.0 56.1
+Q 31.5 55.5, 30.5 55.5
+Q 29.5 55.5, 29.0 56.1
+Q 28.5 56.7, 28.5 58.0
+Q 28.5 59.2, 29.0 59.9
+Q 29.5 60.5, 30.5 60.5
+' fill='#1F4E79'/>
+<path class='atom-6' d='M 114.1 29.5
+L 116.2 32.8
+Q 116.4 33.2, 116.7 33.8
+Q 117.1 34.4, 117.1 34.4
+L 117.1 29.5
+L 117.9 29.5
+L 117.9 35.8
+L 117.1 35.8
+L 114.8 32.2
+Q 114.6 31.7, 114.3 31.2
+Q 114.0 30.8, 114.0 30.6
+L 114.0 35.8
+L 113.2 35.8
+L 113.2 29.5
+L 114.1 29.5
+' fill='#1F4E79'/>
+<path class='atom-6' d='M 113.1 22.6
+L 113.9 22.6
+L 113.9 25.3
+L 117.1 25.3
+L 117.1 22.6
+L 118.0 22.6
+L 118.0 28.9
+L 117.1 28.9
+L 117.1 26.0
+L 113.9 26.0
+L 113.9 28.9
+L 113.1 28.9
+L 113.1 22.6
+' fill='#1F4E79'/>
+<path class='atom-8' d='M 151.5 38.4
+L 153.6 41.8
+Q 153.8 42.1, 154.1 42.7
+Q 154.4 43.3, 154.4 43.3
+L 154.4 38.4
+L 155.3 38.4
+L 155.3 44.7
+L 154.4 44.7
+L 152.2 41.1
+Q 151.9 40.7, 151.7 40.2
+Q 151.4 39.7, 151.3 39.5
+L 151.3 44.7
+L 150.5 44.7
+L 150.5 38.4
+L 151.5 38.4
+' fill='#1F4E79'/>
+<path class='atom-8' d='M 156.5 38.4
+L 157.3 38.4
+L 157.3 41.1
+L 160.5 41.1
+L 160.5 38.4
+L 161.4 38.4
+L 161.4 44.7
+L 160.5 44.7
+L 160.5 41.8
+L 157.3 41.8
+L 157.3 44.7
+L 156.5 44.7
+L 156.5 38.4
+' fill='#1F4E79'/>
+<path class='atom-8' d='M 162.6 44.5
+Q 162.8 44.1, 163.1 43.9
+Q 163.5 43.7, 164.0 43.7
+Q 164.6 43.7, 165.0 44.0
+Q 165.3 44.4, 165.3 45.0
+Q 165.3 45.6, 164.9 46.1
+Q 164.4 46.7, 163.5 47.4
+L 165.4 47.4
+L 165.4 47.9
+L 162.6 47.9
+L 162.6 47.5
+Q 163.4 46.9, 163.8 46.5
+Q 164.3 46.1, 164.5 45.7
+Q 164.7 45.4, 164.7 45.0
+Q 164.7 44.6, 164.5 44.4
+Q 164.3 44.1, 164.0 44.1
+Q 163.7 44.1, 163.4 44.3
+Q 163.2 44.4, 163.1 44.7
+L 162.6 44.5
+' fill='#1F4E79'/>
+<path class='atom-9' d='M 123.6 69.5
+Q 123.6 68.0, 124.3 67.1
+Q 125.1 66.3, 126.5 66.3
+Q 127.9 66.3, 128.6 67.1
+Q 129.4 68.0, 129.4 69.5
+Q 129.4 71.0, 128.6 71.9
+Q 127.9 72.8, 126.5 72.8
+Q 125.1 72.8, 124.3 71.9
+Q 123.6 71.0, 123.6 69.5
+M 126.5 72.0
+Q 127.4 72.0, 128.0 71.4
+Q 128.5 70.8, 128.5 69.5
+Q 128.5 68.3, 128.0 67.6
+Q 127.4 67.0, 126.5 67.0
+Q 125.5 67.0, 125.0 67.6
+Q 124.5 68.3, 124.5 69.5
+Q 124.5 70.8, 125.0 71.4
+Q 125.5 72.0, 126.5 72.0
+' fill='#1F4E79'/>
+</g>
+<text x="134" y="388" text-anchor="middle" font-size="11" fill="#262626">4-methoxyphenylurea</text>
+<text x="134" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">logS = -1.59</text>
+<text x="134" y="426" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">[62.1%, 36.6%, 1.4%]</text>
+<rect x="254" y="246" width="212" height="194" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="360" y="268" text-anchor="middle" font-size="11.5" fill="#5B84B1">Test[1] · Moderate (1)</text>
+<g transform="translate(270,274) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 14.4,75.4 L 26.0,61.1' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 26.0,61.1 L 44.3,62.1' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 28.8,57.6 L 41.8,58.3' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 44.3,62.1 L 50.9,45.0' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 50.9,45.0 L 39.3,35.6' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 46.5,46.2 L 36.9,38.4' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 34.1,35.1 L 24.3,41.5' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-3 atom-6' d='M 50.9,45.0 L 68.6,40.3' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 70.1,41.8 L 74.3,26.4' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 66.6,40.9 L 70.7,25.5' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-6 atom-8' d='M 68.6,40.3 L 79.0,50.7' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 84.1,52.6 L 96.7,49.3' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 101.9,51.2 L 112.2,61.6' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 112.2,61.6 L 129.9,56.9' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 129.9,56.9 L 142.9,69.9' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 134.0,55.8 L 144.0,65.8' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 142.9,69.9 L 160.6,65.2' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 160.6,65.2 L 165.4,47.5' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 157.6,62.2 L 161.3,48.6' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 165.4,47.5 L 152.5,34.5' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 152.5,34.5 L 134.7,39.2' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 151.4,38.6 L 137.7,42.2' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-5 atom-1' d='M 22.2,46.7 L 26.0,61.1' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-16 atom-11' d='M 134.7,39.2 L 129.9,56.9' style='fill:none;fill-rule:evenodd;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 43.4,62.1 L 44.3,62.1 L 44.6,61.3' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 67.7,40.6 L 68.6,40.3 L 69.1,40.9' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 111.7,61.1 L 112.2,61.6 L 113.1,61.4' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 142.2,69.3 L 142.9,69.9 L 143.8,69.7' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 159.7,65.5 L 160.6,65.2 L 160.8,64.3' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 165.2,48.4 L 165.4,47.5 L 164.8,46.9' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 153.1,35.2 L 152.5,34.5 L 151.6,34.8' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 135.6,39.0 L 134.7,39.2 L 134.5,40.1' style='fill:none;stroke:#5B84B1;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-4' d='M 35.5 30.9
+L 37.2 33.6
+Q 37.4 33.9, 37.7 34.4
+Q 37.9 34.9, 38.0 34.9
+L 38.0 30.9
+L 38.6 30.9
+L 38.6 36.1
+L 37.9 36.1
+L 36.1 33.0
+Q 35.9 32.7, 35.7 32.3
+Q 35.4 31.9, 35.4 31.8
+L 35.4 36.1
+L 34.7 36.1
+L 34.7 30.9
+L 35.5 30.9
+' fill='#5B84B1'/>
+<path class='atom-5' d='M 18.9 43.4
+Q 18.9 42.2, 19.5 41.5
+Q 20.1 40.8, 21.3 40.8
+Q 22.4 40.8, 23.0 41.5
+Q 23.7 42.2, 23.7 43.4
+Q 23.7 44.7, 23.0 45.4
+Q 22.4 46.1, 21.3 46.1
+Q 20.1 46.1, 19.5 45.4
+Q 18.9 44.7, 18.9 43.4
+M 21.3 45.5
+Q 22.1 45.5, 22.5 45.0
+Q 22.9 44.5, 22.9 43.4
+Q 22.9 42.4, 22.5 41.9
+Q 22.1 41.4, 21.3 41.4
+Q 20.5 41.4, 20.0 41.9
+Q 19.6 42.4, 19.6 43.4
+Q 19.6 44.5, 20.0 45.0
+Q 20.5 45.5, 21.3 45.5
+' fill='#5B84B1'/>
+<path class='atom-7' d='M 71.0 22.6
+Q 71.0 21.4, 71.6 20.7
+Q 72.3 20.0, 73.4 20.0
+Q 74.6 20.0, 75.2 20.7
+Q 75.8 21.4, 75.8 22.6
+Q 75.8 23.9, 75.2 24.6
+Q 74.6 25.3, 73.4 25.3
+Q 72.3 25.3, 71.6 24.6
+Q 71.0 23.9, 71.0 22.6
+M 73.4 24.7
+Q 74.2 24.7, 74.6 24.2
+Q 75.1 23.7, 75.1 22.6
+Q 75.1 21.6, 74.6 21.1
+Q 74.2 20.6, 73.4 20.6
+Q 72.6 20.6, 72.2 21.1
+Q 71.8 21.6, 71.8 22.6
+Q 71.8 23.7, 72.2 24.2
+Q 72.6 24.7, 73.4 24.7
+' fill='#5B84B1'/>
+<path class='atom-8' d='M 80.4 50.7
+L 82.1 53.5
+Q 82.3 53.8, 82.6 54.2
+Q 82.8 54.7, 82.8 54.8
+L 82.8 50.7
+L 83.5 50.7
+L 83.5 55.9
+L 82.8 55.9
+L 81.0 52.9
+Q 80.8 52.6, 80.6 52.2
+Q 80.3 51.8, 80.3 51.6
+L 80.3 55.9
+L 79.6 55.9
+L 79.6 50.7
+L 80.4 50.7
+' fill='#5B84B1'/>
+<path class='atom-8' d='M 79.5 56.4
+L 80.2 56.4
+L 80.2 58.7
+L 82.9 58.7
+L 82.9 56.4
+L 83.6 56.4
+L 83.6 61.6
+L 82.9 61.6
+L 82.9 59.2
+L 80.2 59.2
+L 80.2 61.6
+L 79.5 61.6
+L 79.5 56.4
+' fill='#5B84B1'/>
+<path class='atom-9' d='M 98.1 46.0
+L 99.8 48.8
+Q 100.0 49.1, 100.3 49.5
+Q 100.6 50.0, 100.6 50.1
+L 100.6 46.0
+L 101.3 46.0
+L 101.3 51.2
+L 100.5 51.2
+L 98.7 48.2
+Q 98.5 47.9, 98.3 47.5
+Q 98.1 47.1, 98.0 46.9
+L 98.0 51.2
+L 97.3 51.2
+L 97.3 46.0
+L 98.1 46.0
+' fill='#5B84B1'/>
+<path class='atom-9' d='M 97.3 40.3
+L 98.0 40.3
+L 98.0 42.5
+L 100.6 42.5
+L 100.6 40.3
+L 101.3 40.3
+L 101.3 45.5
+L 100.6 45.5
+L 100.6 43.1
+L 98.0 43.1
+L 98.0 45.5
+L 97.3 45.5
+L 97.3 40.3
+' fill='#5B84B1'/>
+</g>
+<text x="360" y="388" text-anchor="middle" font-size="11" fill="#262626">isocarboxazid</text>
+<text x="360" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">logS = -2.46</text>
+<text x="360" y="426" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#5B84B1">[32.1%, 61.3%, 6.6%]</text>
+<rect x="480" y="246" width="212" height="194" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="586" y="268" text-anchor="middle" font-size="11.5" fill="#B84A39">Test[2] · Insoluble (2)</text>
+<g transform="translate(496,274) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 19.4,70.1 L 35.5,78.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 35.5,78.0 L 50.3,68.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 50.3,68.1 L 49.2,50.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 53.8,65.8 L 52.9,52.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 49.2,50.2 L 64.0,40.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 64.0,40.3 L 80.1,48.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 64.3,44.4 L 76.7,50.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 80.1,48.2 L 95.0,38.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 95.0,38.2 L 111.0,46.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 111.0,46.1 L 112.2,64.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 114.7,47.9 L 115.6,61.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 112.2,64.0 L 128.3,71.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 128.3,71.9 L 143.1,61.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 128.0,67.8 L 139.4,60.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 143.1,61.9 L 159.2,69.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 159.2,69.8 L 160.4,87.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-10 atom-13' d='M 143.1,61.9 L 142.0,44.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 142.0,44.1 L 125.9,36.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 138.5,46.4 L 126.2,40.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-6 atom-15' d='M 95.0,38.2 L 93.8,20.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 93.8,20.4 L 106.1,12.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-15 atom-17' d='M 93.8,20.4 L 78.6,12.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-5 atom-18' d='M 80.1,48.2 L 81.3,66.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 81.3,66.0 L 66.4,76.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 77.6,64.2 L 66.1,71.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-19 atom-2' d='M 66.4,76.0 L 50.3,68.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-14 atom-7' d='M 125.9,36.2 L 111.0,46.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 34.7,77.6 L 35.5,78.0 L 36.2,77.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 49.2,51.1 L 49.2,50.2 L 49.9,49.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 63.3,40.8 L 64.0,40.3 L 64.8,40.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 112.2,63.1 L 112.2,64.0 L 113.0,64.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 127.5,71.5 L 128.3,71.9 L 129.0,71.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 158.4,69.4 L 159.2,69.8 L 159.3,70.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 142.0,45.0 L 142.0,44.1 L 141.2,43.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 126.7,36.6 L 125.9,36.2 L 125.2,36.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 81.2,65.1 L 81.3,66.0 L 80.5,66.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 67.1,75.5 L 66.4,76.0 L 65.6,75.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-16' d='M 106.7 10.6
+Q 106.7 9.3, 107.3 8.7
+Q 107.9 8.0, 109.0 8.0
+Q 110.0 8.0, 110.6 8.7
+L 110.1 9.1
+Q 109.7 8.6, 109.0 8.6
+Q 108.2 8.6, 107.8 9.1
+Q 107.4 9.6, 107.4 10.6
+Q 107.4 11.6, 107.8 12.1
+Q 108.3 12.6, 109.1 12.6
+Q 109.6 12.6, 110.3 12.3
+L 110.5 12.8
+Q 110.2 13.0, 109.8 13.1
+Q 109.4 13.2, 109.0 13.2
+Q 107.9 13.2, 107.3 12.5
+Q 106.7 11.8, 106.7 10.6
+' fill='#B84A39'/>
+<path class='atom-16' d='M 111.1 7.7
+L 111.8 7.7
+L 111.8 13.1
+L 111.1 13.1
+L 111.1 7.7
+' fill='#B84A39'/>
+<path class='atom-17' d='M 73.0 12.6
+Q 73.0 11.4, 73.5 10.7
+Q 74.1 10.0, 75.3 10.0
+Q 76.3 10.0, 76.9 10.8
+L 76.4 11.2
+Q 76.0 10.6, 75.3 10.6
+Q 74.5 10.6, 74.1 11.1
+Q 73.7 11.7, 73.7 12.6
+Q 73.7 13.6, 74.1 14.1
+Q 74.5 14.7, 75.3 14.7
+Q 75.9 14.7, 76.6 14.3
+L 76.8 14.9
+Q 76.5 15.0, 76.1 15.1
+Q 75.7 15.2, 75.2 15.2
+Q 74.1 15.2, 73.5 14.6
+Q 73.0 13.9, 73.0 12.6
+' fill='#B84A39'/>
+<path class='atom-17' d='M 77.4 9.7
+L 78.0 9.7
+L 78.0 15.2
+L 77.4 15.2
+L 77.4 9.7
+' fill='#B84A39'/>
+</g>
+<text x="586" y="388" text-anchor="middle" font-size="11" fill="#262626">Perthane</text>
+<text x="586" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">logS = -7.04</text>
+<text x="586" y="426" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">[0.1%, 11.3%, 88.6%]</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02b · Softmax 3-Tier Solubility</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 08</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>y_m = np.where(y_reg &gt; -<span class="tok-num">2.0</span>, <span class="tok-num">0</span>,
+      np.where(y_reg &gt;= -<span class="tok-num">4.0</span>, <span class="tok-num">1</span>, <span class="tok-num">2</span>))
+Xm_tr, Xm_te, ym_tr, ym_te = train_test_split(
+    X, y_m, test_size=<span class="tok-num">0.2</span>, stratify=y_m, random_state=<span class="tok-num">42</span>
+)
+sc_m = StandardScaler()
+Xm_tr_s = sc_m.fit_transform(Xm_tr)
+Xm_te_s = sc_m.transform(Xm_te)
+
+softmax = LogisticRegression(max_iter=<span class="tok-num">1000</span>)
+softmax.fit(Xm_tr_s, ym_tr)
+<span class="tok-bi">print</span>(np.<span class="tok-bi">round</span>(softmax.predict_proba(Xm_te_s[:<span class="tok-num">3</span>]), <span class="tok-num">3</span>))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>[[0.621 0.366 0.014]
+ [0.321 0.613 0.066]
+ [0.001 0.113 0.886]]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SOFTMAX NORMALIZATION · </span>Exponentiating class logits and dividing by their sum yields a 100% probability vector—the exact final layer of neural nets &amp; LLMs.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="3×3 Confusion Matrix, Macro-F1 &amp; Regularization C" data-notes="看 3×3 混淆矩阵：易溶和难溶之间的极端错判只有 27 例，错误几乎都在相邻边界！练习 02b-2 里调节正则化旋钮 C（等价于 1/alpha），C=0.1 时既压住了权重又把 Macro-F1 推到最高 0.730。">
+      <h2 class="slide-title">3×3 Confusion Matrix, Macro-F1 &amp; Regularization C</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="360" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="192.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">3×3 Confusion Matrix (Acc=0.722 | Macro-F1=0.725)</text>
+<text x="192.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Errors stay near adjacent Moderate (1) boundary!</text>
+<line x1="28" y1="62" x2="356" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="133" y="102" text-anchor="middle" font-size="11.5" fill="#262626">Pred 0</text>
+<text x="215" y="102" text-anchor="middle" font-size="11.5" fill="#262626">Pred 1</text>
+<text x="297" y="102" text-anchor="middle" font-size="11.5" fill="#262626">Pred 2</text>
+<text x="82" y="159" text-anchor="end" font-size="11.5" fill="#262626">True 0</text>
+<rect x="95" y="117" width="76" height="76" rx="6" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="133" y="160" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#1F4E79">479</text>
+<rect x="177" y="117" width="76" height="76" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="215" y="160" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#666666">121</text>
+<rect x="259" y="117" width="76" height="76" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="297" y="160" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#B84A39">11</text>
+<text x="82" y="241" text-anchor="end" font-size="11.5" fill="#262626">True 1</text>
+<rect x="95" y="199" width="76" height="76" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="133" y="242" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#666666">142</text>
+<rect x="177" y="199" width="76" height="76" rx="6" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="215" y="242" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#1F4E79">367</text>
+<rect x="259" y="199" width="76" height="76" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="297" y="242" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#666666">71</text>
+<text x="82" y="323" text-anchor="end" font-size="11.5" fill="#262626">True 2</text>
+<rect x="95" y="281" width="76" height="76" rx="6" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="133" y="324" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#B84A39">16</text>
+<rect x="177" y="281" width="76" height="76" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="215" y="324" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#666666">108</text>
+<rect x="259" y="281" width="76" height="76" rx="6" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="297" y="324" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#1F4E79">373</text>
+<text x="192" y="392" text-anchor="middle" font-size="11.5" fill="#B84A39">Extreme flips (0 ↔ 2): only 11 + 16 = 27 / 1,688!</text>
+<text x="192" y="418" text-anchor="middle" font-size="11" fill="#666666">Macro-F1 averages class F1 equally across all 3 tiers</text>
+<g filter="url(#sh)"><rect x="388" y="8" width="320" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="548.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Ex 02b-2: L2 Regularization Knob C</text>
+<text x="548.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Smaller C = stronger L2 penalty (C ∝ 1/α)</text>
+<line x1="404" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="434" y1="308" x2="684" y2="308" stroke="#262626" stroke-width="1.2"/>
+<line x1="434" y1="98" x2="434" y2="308" stroke="#262626" stroke-width="1.2"/>
+<polyline points="456.0,259.0 508.0,191.3 560.0,144.7 612.0,156.3 664.0,165.7" fill="none" stroke="#1F4E79" stroke-width="2.4"/>
+<circle cx="456.0" cy="259.0" r="4" fill="#1F4E79"/>
+<text x="456.0" y="249.0" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">0.681</text>
+<text x="456.0" y="324" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">1e-3</text>
+<circle cx="508.0" cy="191.3" r="4" fill="#1F4E79"/>
+<text x="508.0" y="181.3" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">0.710</text>
+<text x="508.0" y="324" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.01</text>
+<circle cx="560.0" cy="144.7" r="5.5" fill="#B84A39"/>
+<text x="560.0" y="134.7" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#B84A39">0.730</text>
+<text x="560.0" y="324" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">0.1</text>
+<circle cx="612.0" cy="156.3" r="4" fill="#1F4E79"/>
+<text x="612.0" y="146.3" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">0.725</text>
+<text x="612.0" y="324" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">1.0</text>
+<circle cx="664.0" cy="165.7" r="4" fill="#1F4E79"/>
+<text x="664.0" y="155.7" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">0.721</text>
+<text x="664.0" y="324" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">10</text>
+<text x="548" y="354" text-anchor="middle" font-size="11.5" fill="#B84A39">Peak Macro-F1 = 0.730 at C = 0.1</text>
+<text x="548" y="382" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">max|w| grows: 0.45 → 2.26 → 4.37</text>
+<text x="548" y="408" text-anchor="middle" font-size="11" fill="#666666">Too small C underfits; huge C relaxes L2</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02b · 3×3 Matrix &amp; Ex 02b-2 C Sweep</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 08 &amp; EX</span>  </div>  <pre class="code-body" style="font-size:11.5px;"><code>ym_pred = softmax.predict(Xm_te_s)
+mf = f1_score(ym_te, ym_pred, average=<span class="tok-st">&quot;macro&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Acc={accuracy_score(ym_te, ym_pred):.3f} | &quot;</span>
+      <span class="tok-st">f&quot;Macro-F1={mf:.3f}&quot;</span>)
+
+<span class="tok-cm"># Exercise 02b-2: L2 regularization sweep C</span>
+<span class="tok-kw">for</span> C <span class="tok-kw">in</span> [<span class="tok-num">0.001</span>, <span class="tok-num">0.01</span>, <span class="tok-num">0.1</span>, <span class="tok-num">1.0</span>, <span class="tok-num">10.0</span>]:
+    m = LogisticRegression(C=C, max_iter=<span class="tok-num">1000</span>)
+    m.fit(Xm_tr_s, ym_tr)
+    mf1 = f1_score(ym_te, m.predict(Xm_te_s), average=<span class="tok-st">&quot;macro&quot;</span>)
+    mw = np.<span class="tok-bi">max</span>(np.abs(m.coef_))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;C={C:5.3f} | Macro-F1={mf1:.3f} | max|w|={mw:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Acc=0.722 | Macro-F1=0.725
+C=0.001 | Macro-F1=0.681 | max|w|=0.445
+C=0.010 | Macro-F1=0.710 | max|w|=1.218
+C=0.100 | Macro-F1=0.730 | max|w|=2.256
+C=1.000 | Macro-F1=0.725 | max|w|=2.693
+C=10.00 | Macro-F1=0.721 | max|w|=4.366</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DIAGNOSIS &amp; REGULARIZATION · </span>Macro-F1 weights every class equally; smaller C tightens L2 regularization (C ∝ 1/α), peaking at C = 0.1 (0.730).</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Linear Classification Family" data-notes="总结线性分类三兄弟：感知机奠基但会震荡、逻辑回归用 Sigmoid 给出概率和阈值自由度、Softmax 解决多分类。但它们共同的局限是边界依然是平直超平面——下一节 02c 我们正式迈入非线性世界！">
+      <h2 class="slide-title">Summary: Linear Classification Family</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · METRICS</div>
+          <div class="card-heading" style="color:#1F4E79;">Evaluate Right</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Beat 70.6% Dummy Acc trap</li><li>Use stratify=y_bin on split</li><li>Precision vs. Recall &amp; F1</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · PERCEPTRON</div>
+          <div class="card-heading" style="color:#B84A39;">1957 Ancestor</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Hard 0/1 step threshold</li><li>Updates only on mistakes</li><li>Oscillates on overlap (R=0.155)</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · LOGISTIC</div>
+          <div class="card-heading" style="color:#1F4E79;">Smooth Switch</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Sigmoid probability &amp; Log-Odds</li><li>Convex Cross-Entropy bowl</li><li>Tune threshold (AUC 0.936)</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · SOFTMAX</div>
+          <div class="card-heading" style="color:#B84A39;">Multiclass &amp; C</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>K-class exp normalization</li><li>3×3 Matrix &amp; Macro-F1=0.725</li><li>Smaller C = tighter L2</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 02C</span>
+        <span class="next-text">02c_knn_and_svm.ipynb — Breaking the Linear Ceiling with kNN &amp; RBF-Kernel SVM/SVR</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LIMITATION · </span>Linear classifiers still draw flat hyperplanes—next in 02c we bend decision boundaries using distances &amp; kernels!</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 02b Linear Classification</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

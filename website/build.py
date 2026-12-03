@@ -44,7 +44,9 @@ def check_dependencies() -> None:
 GENERATED = (
     "index.html",
     "syllabus.html",
+    "math.html",
     "guide.html",
+    "guides.html",
     "slides.html",
     "exercises.html",
     "robots.txt",
@@ -52,6 +54,8 @@ GENERATED = (
     "modules",
     "notebooks",
     "solutions",
+    "guides",
+    "cheatsheets",
     "assets",
 )
 
@@ -86,16 +90,20 @@ def build(clean: bool = False, base_url: str = "") -> None:
         ),
     )
 
-    # 拷贝课程绘图样式模块供浏览器端 Pyodide 挂载，避免 import ai4m_style 报 ModuleNotFoundError
+    # 拷贝课程绘图样式模块供浏览器端 Pyodide 挂载，避免 import ai4m_style / math4ai_style 报 ModuleNotFoundError
     py_assets_dir = dist_dir / "assets" / "py"
     py_assets_dir.mkdir(parents=True, exist_ok=True)
     for fname in ("ai4m_style.py", "ai4m.mplstyle"):
         src_file = config.COURSE_DIR / fname
         if src_file.exists():
             shutil.copy2(src_file, py_assets_dir / fname)
+    for fname in ("math4ai_style.py", "math4ai.mplstyle"):
+        src_file = config.MATH_COURSE_DIR / fname
+        if src_file.exists():
+            shutil.copy2(src_file, py_assets_dir / fname)
 
-    modules = collect.collect_modules(dist_dir)
-    pages.write_site(modules, dist_dir)
+    modules, math_modules = collect.collect_all_modules(dist_dir)
+    pages.write_site(modules, dist_dir, math_modules=math_modules)
 
     # GitHub Pages 在「从分支部署」模式下会跑 Jekyll，而 Jekyll 默认跳过
     # 以下划线开头的路径 —— 那正是数据集去重目录 files/_shared/ 的名字。
@@ -106,10 +114,22 @@ def build(clean: bool = False, base_url: str = "") -> None:
     total_sols = sum(len(m.solutions) for m in modules)
     total_slides = sum(len(m.slides) for m in modules)
     total_exercises = sum(len(m.exercises) for m in modules)
+    math_nbs = sum(len(m.notebooks) for m in math_modules)
+    math_sols = sum(len(m.solutions) for m in math_modules)
     print(
-        "Build complete: %d modules, %d notebooks (%d exercise), %d solutions, "
-        "%d slide decks -> %s"
-        % (len(modules), total_nbs, total_exercises, total_sols, total_slides, dist_dir)
+        "Build complete: %d modules (%d notebooks, %d exercise, %d solutions, %d slide decks)"
+        " + %d math modules (%d notebooks, %d solutions) -> %s"
+        % (
+            len(modules),
+            total_nbs,
+            total_exercises,
+            total_sols,
+            total_slides,
+            len(math_modules),
+            math_nbs,
+            math_sols,
+            dist_dir,
+        )
     )
     if not config.SITE_BASE_URL:
         print(

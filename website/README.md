@@ -1,6 +1,6 @@
 # AI for Materials Science 课程网站使用与更新指南
 
-本目录是课程仓库的子目录（仓库根目录即课程内容）。它把仓库根下的所有教学大纲、`README.md`、`.ipynb` 互动课件、`solutions/` 参考答案、`data/` 数据集与 `slides/` 讲课幻灯片自动构建为学术风格的公开静态网站。
+本目录是课程仓库的子目录（仓库根目录即课程内容）。它把仓库根下的所有教学大纲、`README.md`、`.ipynb` 互动课件、HTML 交互讲义、SVG 速查表、`solutions/` 参考答案、`data/` 数据集与 `slides/` 讲课幻灯片自动构建为学术风格的公开静态网站。
 
 ## 1. 安装构建依赖（只需一次）
 
@@ -16,7 +16,7 @@ pip install -r website/requirements.txt
 python website/build.py
 ```
 
-脚本会扫描全部模块并重新生成 `website/dist/` 中的所有页面。`dist/files/`（数据集与课件下载）和 `dist/slides/` 按内容哈希存储，内容没变就原样保留、不重复拷贝，构建日志会显示复用了多少体积；源文件删除后对应的残留文件会被自动清理。需要从零重建时加 `--clean`：
+脚本会扫描全部模块并重新生成 `website/dist/` 中的所有页面，包括 Notebook 测验、交互讲义目录和 SVG 速查表。`dist/files/`（数据集与课件下载）按内容哈希存储，内容没变就原样保留、不重复拷贝；讲义、速查表和幻灯片则从源文件复制。需要从零重建时加 `--clean`：
 
 ```bash
 python website/build.py --clean
@@ -56,6 +56,12 @@ python website/build.py --clean
 
 新增习题时**不需要改任何代码**，按命名规则放进模块目录并重新构建即可。
 
+### 交互讲义、速查表与 Notebook 自测
+
+- 模块目录中名为 `*_guide.html` 的交互讲义会自动复制到 `dist/guides/`，并列在顶栏的「交互式讲义」页面与首页资源区。
+- `course/cheatsheets/chNN_cheatsheet.svg` 会复制到 `dist/cheatsheets/` 并列入相同资源目录。
+- 每份讲解 Notebook 页面都会在正文后显示三道知识检查题；答案反馈与作答记录保存在浏览器中。完成本讲自测后会写入 `ai4m-progress`，登录时沿用 `/api/progress` 同步接口。
+
 ### 开启 Colab 一键打开
 
 已配置为课程仓库 `Zeshengliu213/ai-for-materials`（`website/builder/config.py`）：
@@ -94,7 +100,7 @@ AI4M_BASE_URL=https://你的域名 python website/build.py   # 环境变量
   - 直接把 `website/dist` 拖拽上传到 Netlify Drop / Cloudflare Pages 即可获得公开网址。
   - 绑定 GitHub 仓库时，构建命令设为 `pip install -r website/requirements.txt && python website/build.py`，发布目录设为 `website/dist`。
 - **GitHub Pages（本仓库当前方案）**：`.github/workflows/pages.yml` 已配置好——
-  推送到 `main` 即自动安装依赖、构建并发布 `website/dist`，站点网址由工作流
+  推送到 `main` 即自动安装依赖、构建、运行 `tools/ci_smoke_test.py` 并发布 `website/dist`，站点网址由工作流
   按 `https://<owner>.github.io/<repo>` 自动推导后传给 `--base-url`，无需手工改配置。
 
   > **首次使用需手动开一次开关**：仓库 Settings → Pages → Build and deployment →
@@ -113,6 +119,7 @@ website/
 │   ├── collect.py        # 扫描 course/、数据集哈希去重、幻灯片识别、阅读顺序
 │   ├── rendering.py      # 构建时 Markdown + 数学公式 + Pygments 高亮（含暗色）
 │   ├── notebooks.py      # .ipynb → HTML（含目录抽取与输出渲染）
+│   ├── quizzes.py        # 每份讲解 Notebook 的三题自测与反馈
 │   ├── templating.py     # Jinja2 环境与各模板共用的上下文
 │   └── pages.py          # 首页、模块页、课件页、答案页、搜索索引、sitemap
 ├── templates/            # 所有 HTML 模板（Jinja2）
@@ -123,6 +130,7 @@ website/
 │   ├── index.html        # 首页总览：大标题、课程元素周期表、知识脉络、分区入口
 │   ├── syllabus.html     # 课程大纲分页：学习进度 + 上下半学期模块卡片
 │   ├── guide.html        # 学习指南分页：互动标记与学习节奏、运行环境
+│   ├── guides.html       # 交互讲义与 SVG 速查表目录
 │   ├── slides.html       # 讲课幻灯片分页
 │   ├── module.html       # 模块详情页：元素格页头 + 正文 + 右侧目录与模块切换
 │   ├── notebook.html / solution.html   # 均继承 reader_base.html
@@ -168,12 +176,12 @@ website/
 
 路线图的分段写在 `config.py` 的 `ROADMAP_STAGES` 里（只写模块号），构建时与
 `MODULE_META` 合并，因此标题、状态颜色永远和大纲一致，不会写死后失同步。
-桌面端是一条 6 节点的横向时间线（每段带 `thumbs/stage-N.svg` 图标与模块元素标签），
+桌面端是一条 7 节点的横向时间线（每段带 `thumbs/stage-N.svg` 图标与模块元素标签），
 1100px 以下变为 3 列，手机上变为竖向时间线。
 
 ### 阶段配色与“课程元素周期表”
 
-每个路线图阶段是一个“元素族”，对应 `style.css` 里的 `--s1 … --s6` 一种颜色
+每个路线图阶段是一个“元素族”，对应 `style.css` 里的 `--s1 … --s7` 一种颜色
 （暗色主题在 `components.css` 里有提亮版本）。模块属于哪个阶段由 `ROADMAP_STAGES`
 决定，构建时算成 `stage_of`，因此同一模块在周期表格子、时间线节点、大纲卡片、
 幻灯片列表里始终同一颜色。
@@ -185,7 +193,7 @@ website/
 ## 7. 主题与字体
 
 - **暗色模式**：顶栏右侧的 ☀/☾ 按钮可切换，选择保存在 `localStorage`；未手动选择时跟随系统 `prefers-color-scheme`。主题在首屏绘制前由 `base.html` 中的内联脚本确定，不会闪白。代码高亮有独立的暗色配色；Notebook 中的 matplotlib 图像在暗色下会加白色衬底，保证坐标轴可读。
-- **中文衬线字体**：标题使用 Noto Serif SC。完整 CJK 字体有 22 MB，因此 `tools/build_fonts.py` 会扫描 `course/` 下所有 README 与 Notebook 的 Markdown，只保留实际用到的字符（当前约 1600 个），生成约 520 KB 的可变字重 woff2。产物已提交，**日常构建不需要联网，也不需要 fontTools**。只有当新增内容引入了全新汉字时才需要重新生成：
+- **中文衬线字体**：标题使用 Noto Serif SC。完整 CJK 字体有 22 MB，因此 `tools/build_fonts.py` 会扫描 `course/` 下 README、Notebook Markdown 与交互讲义，只保留实际用到的字符（当前约 2,000 个），生成约 660 KB 的可变字重 woff2。产物已提交，**日常构建不需要联网，也不需要 fontTools**。只有当新增内容引入了全新汉字时才需要重新生成：
 
   ```bash
   pip install fonttools brotli
@@ -198,10 +206,7 @@ website/
 - **数据集去重**：相同内容的文件（如被 7 个模块共用的 2.2 MB `solubility.csv`）按 SHA-256 只存一份于 `dist/files/_shared/`，下载链接通过 `download` 属性保留原始文件名。构建日志会打印节省的体积。
 - **全站搜索**：构建时生成 `dist/assets/search-index.js`（以 JS 而非 JSON 输出，这样 `file://` 下也能用），顶栏搜索框支持标题与正文匹配，按 `/` 聚焦。
 - **答案遮挡**：答案页默认折叠，点击确认后展开，并在当前标签页内记住选择（关闭标签页后重新折叠）。
-- **学习进度**：课件页顶部与底部有「标记为已学完」按钮，模块页与习题汇总页每行有勾选框，
-  首页有总进度条与「重置进度」。记录存在浏览器 `localStorage` 的 `ai4m-progress`
-  （`{页面href: 1}`），不上传服务器；同一浏览器的多个标签页通过 `storage` 事件实时同步。
-  所有进度界面都由 `data-progress-keys` / `data-progress-key` 属性驱动，加新页面不用改 JS。
+- **学习进度与测验**：课件页顶部与底部有「标记为已学完」按钮，模块页与习题汇总页每行有勾选框；自测逐题显示解析，完成后自动标记该讲。课程进度与答案存在浏览器 `localStorage` 的 `ai4m-progress` / `ai4m-quiz-state`，登录时通过 `/api/progress` 同步；未登录时仅保存在本机。
 - **顺序阅读**：每个模块页与课件页底部提供「上一讲 / 下一讲」，顺序为模块 → 该模块的各个 Notebook。
 - **模板与逻辑分离**：HTML 全部在 `templates/`，`builder/pages.py` 只负责准备上下文。改版式不必碰 Python；模板开启了 `autoescape` 与 `StrictUndefined`，拼错变量名会在构建时直接报错而不是静默输出空白。
 - **SEO**：每页带 `description`、独立 `canonical` 与 Open Graph 标签，首页额外输出 Schema.org `Course` 结构化数据；填好站点网址后会生成 `sitemap.xml` 与分享大图卡片。

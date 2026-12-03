@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 · 贝叶斯优化与自动驾驶实验室：GPR 不确定性与主动寻优</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F5F9;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --accent: #B45309;
+      --accent-light: #FFFBEB;
+      --accent-border: #FDE68A;
+      --danger: #B91C1C;
+      --danger-light: #FEF2F2;
+      --danger-border: #FECACA;
+      --teal: #0F766E;
+      --teal-light: #F0FDFA;
+      --teal-border: #99F6E4;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 56px 0; border-top: 1px solid var(--border); }
+    section:first-of-type { border-top: none; }
+
+    h1, h2, h3 { color: var(--text); letter-spacing: -0.02em; line-height: 1.3; }
+    h1 { font-size: 2.125rem; font-weight: 700; margin-bottom: 16px; }
+    h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+    h3 { font-size: 1.0625rem; font-weight: 600; margin-bottom: 8px; }
+    p { color: var(--text-secondary); margin-bottom: 14px; }
+    p:last-child { margin-bottom: 0; }
+
+    .section-lead { font-size: 1.0625rem; color: var(--text-secondary); max-width: 780px; margin-bottom: 24px; }
+    .caption { font-size: 0.8125rem; color: var(--text-muted); }
+
+    code {
+      font-family: var(--font-mono); font-size: 0.875em;
+      background: var(--surface-subtle); color: var(--text);
+      padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border);
+    }
+
+    pre {
+      font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6;
+      background: #0F172A; color: #E2E8F0; padding: 18px 20px;
+      border-radius: var(--radius-md); overflow-x: auto; margin: 12px 0;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+
+    .icon {
+      width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.75;
+      stroke-linecap: round; stroke-linejoin: round; fill: none; flex-shrink: 0;
+    }
+    .icon-sm { width: 16px; height: 16px; }
+
+    /* Navbar */
+    .navbar {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(248, 250, 252, 0.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .navbar-inner {
+      max-width: 1040px; margin: 0 auto; padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; font-weight: 600;
+      font-size: 0.9375rem; color: var(--text); text-decoration: none; white-space: nowrap;
+    }
+    .brand-badge {
+      background: var(--teal); color: #FFFFFF; font-size: 0.75rem;
+      font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm);
+    }
+    .nav-links { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-link {
+      font-size: 0.8125rem; color: var(--text-secondary); text-decoration: none;
+      padding: 5px 10px; border-radius: var(--radius-sm); white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+    .nav-link:hover, .nav-link.active { background: var(--surface); color: var(--primary); }
+
+    .search-box { position: relative; display: flex; align-items: center; }
+    .search-box .icon { position: absolute; left: 10px; color: var(--text-muted); pointer-events: none; }
+    .search-input {
+      width: 180px; padding: 6px 10px 6px 32px; font-size: 0.8125rem; font-family: var(--font-sans);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface); color: var(--text); outline: none;
+      transition: border-color 0.15s, width 0.2s;
+    }
+    .search-input:focus { border-color: var(--primary); width: 220px; }
+
+    /* Hero */
+    .hero { padding: 64px 0 48px; }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.8125rem; font-weight: 600; color: var(--teal);
+      background: var(--teal-light); border: 1px solid var(--teal-border);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 20px;
+    }
+    .hero-desc { font-size: 1.0625rem; color: var(--text-secondary); max-width: 720px; margin-bottom: 28px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;
+      font-size: 0.875rem; font-weight: 600; font-family: var(--font-sans);
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer;
+      text-decoration: none; transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--surface-subtle); }
+    .btn-primary { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
+    .btn-primary:hover { background: #1E40AF; border-color: #1E40AF; }
+    .btn-teal { background: var(--teal); color: #FFFFFF; border-color: var(--teal); }
+    .btn-teal:hover { background: #115E59; border-color: #115E59; }
+    .btn-sm { padding: 6px 12px; font-size: 0.8125rem; }
+
+    /* KPI Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 18px 20px; box-shadow: var(--shadow-sm);
+    }
+    .kpi-label { font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-2 > *, .grid-3 > *, .metric-row > * { min-width: 0; }
+    .card, .lab-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 24px; box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.15s ease; min-width: 0;
+    }
+    .card:hover { box-shadow: var(--shadow-md); }
+    .card-subtle {
+      background: var(--surface-subtle); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px 18px;
+    }
+
+    /* Callouts */
+    .callout {
+      display: flex; gap: 12px; padding: 16px 20px; border-radius: var(--radius-md);
+      border: 1px solid var(--border); background: var(--surface); margin-top: 18px;
+    }
+    .callout-info { background: var(--primary-light); border-color: var(--primary-border); color: #1E3A8A; }
+    .callout-warn { background: var(--accent-light); border-color: var(--accent-border); color: #78350F; }
+    .callout-danger { background: var(--danger-light); border-color: var(--danger-border); color: #7F1D1D; }
+    .callout-teal { background: var(--teal-light); border-color: var(--teal-border); color: #134E4A; }
+    .callout p { color: inherit; font-size: 0.9375rem; }
+
+    /* Tags */
+    .tag {
+      display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--surface-subtle); color: var(--text-secondary);
+    }
+    .tag-primary { background: var(--primary-light); color: var(--primary); border-color: var(--primary-border); }
+    .tag-warn { background: var(--accent-light); color: var(--accent); border-color: var(--accent-border); }
+    .tag-danger { background: var(--danger-light); color: var(--danger); border-color: var(--danger-border); }
+    .tag-teal { background: var(--teal-light); color: var(--teal); border-color: var(--teal-border); }
+
+    /* 4-Step Pipeline Stepper */
+    .stepper-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .step-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+      cursor: pointer; text-align: left; font-family: var(--font-sans); transition: all 0.15s;
+    }
+    .step-btn:hover { border-color: var(--primary-border); }
+    .step-btn.active { background: var(--teal-light); border-color: var(--teal); }
+    .step-num { font-size: 0.75rem; font-weight: 700; color: var(--teal); }
+    .step-title { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex; background: var(--surface-subtle); padding: 4px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      margin-bottom: 14px; flex-wrap: wrap; gap: 4px;
+    }
+    .tab-btn {
+      padding: 6px 12px; font-size: 0.8125rem; font-weight: 500; font-family: var(--font-sans);
+      border: none; background: transparent; color: var(--text-secondary);
+      border-radius: 4px; cursor: pointer; transition: all 0.15s;
+    }
+    .tab-btn.active { background: var(--surface); color: var(--primary); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+    /* Sliders & Inputs */
+    .slider-wrap { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
+    .slider-label { font-weight: 600; font-size: 0.84rem; min-width: 132px; color: var(--text); }
+    .slider-val { font-family: var(--font-mono); font-weight: 700; font-size: 0.9rem; color: var(--primary); min-width: 56px; text-align: right; }
+    input[type="range"] { flex: 1 1 120px; min-width: 0; accent-color: var(--primary); cursor: pointer; }
+    input[type="number"] {
+      padding: 6px 10px; font-size: 0.875rem; font-family: var(--font-mono);
+      border: 1px solid var(--border); border-radius: var(--radius-sm); width: 100px;
+      background: var(--surface); color: var(--text);
+    }
+
+    /* Bar Chart (CSS) */
+    .bar-row {
+      display: grid; grid-template-columns: 150px 1fr 68px;
+      align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border);
+    }
+    .bar-row:last-child { border-bottom: none; }
+    .bar-label { font-size: 0.8125rem; font-weight: 500; color: var(--text); font-family: var(--font-mono); }
+    .bar-track { height: 18px; background: var(--surface-subtle); border-radius: 4px; position: relative; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.25s ease; }
+    .bar-fill.teal { background: var(--teal); }
+    .bar-fill.accent { background: var(--accent); }
+    .bar-val { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; text-align: right; color: var(--text); }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px;
+    }
+    svg.chart-svg { width: 100%; height: auto; display: block; }
+    svg.interactive-svg { cursor: crosshair; user-select: none; }
+
+    .metric-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    .metric-box {
+      background: var(--surface-subtle); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 12px;
+    }
+    .metric-box .caption { display: block; margin-bottom: 2px; }
+    .metric-num { font-family: var(--font-mono); font-size: 1.02rem; font-weight: 700; color: var(--text); }
+
+    .legend-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8125rem; color: var(--text-secondary); margin-top: 8px; }
+    .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+
+    .trace-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .trace-pill {
+      font-family: var(--font-mono); font-size: 0.75rem; padding: 3px 8px;
+      background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+
+    /* Collapsible */
+    details {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 14px 18px; margin-top: 16px;
+    }
+    summary {
+      font-weight: 600; font-size: 0.9375rem; color: var(--text); cursor: pointer;
+      list-style: none; display: flex; align-items: center; justify-content: space-between;
+    }
+    summary::-webkit-details-marker { display: none; }
+    details[open] summary { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+    .section-hidden { display: none; }
+
+    .back-to-top {
+      position: fixed; right: 24px; bottom: 24px; width: 40px; height: 40px;
+      border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
+      box-shadow: var(--shadow-md); color: var(--text); display: flex;
+      align-items: center; justify-content: center; cursor: pointer;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+    }
+    .back-to-top.visible { opacity: 1; pointer-events: auto; }
+    .back-to-top:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-2px); }
+
+    footer {
+      padding: 36px 0; border-top: 1px solid var(--border);
+      color: var(--text-muted); font-size: 0.875rem; text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .container { padding: 0 16px; }
+      .navbar-inner { padding: 10px 16px; gap: 10px; flex-wrap: wrap; }
+      .search-box { flex: 1 1 120px; min-width: 0; }
+      .search-input, .search-input:focus { width: 100%; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3, .metric-row { grid-template-columns: 1fr; }
+      .stepper-4 { grid-template-columns: repeat(2, 1fr); }
+      .slider-label { min-width: 0; }
+      .slider-val { min-width: auto; }
+      .bar-row { grid-template-columns: 118px 1fr 56px; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">04</span>
+        <span>贝叶斯优化 · GPR 与主动寻优</span>
+      </a>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-bayes-seq" class="nav-link">贝叶斯序贯更新</a>
+        <a href="#sec-gpr" class="nav-link">GPR 后验与核函数</a>
+        <a href="#sec-bo-acq" class="nav-link">EI / UCB 采集闭环</a>
+        <a href="#sec-pareto-sdl" class="nav-link">帕累托与 4 孔 SDL</a>
+      </nav>
+      <div class="search-box">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="筛选章节或关键词..." aria-label="筛选章节" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 12c3-7 6 7 9 0s6 7 9 0"/><circle cx="12" cy="12" r="2"/></svg>
+        AI for Materials · 第 4 讲 (04a–04b)
+      </div>
+      <h1>贝叶斯优化与自动驾驶实验室：从不确定性量化到高效寻优</h1>
+      <p class="hero-desc">
+        湿实验与高精 DFT 每跑一次都要烧掉数小时甚至数天预算。本交互工作台内置精确 <strong>Cholesky 高斯过程回归（GPR）</strong> 与 <strong>EI / UCB / PI 采集引擎</strong>：直接在画布点击加点或删点，实时观测后验均值 <code>μ(x*)</code>、<code>±2σ</code> 置信带坍缩、对数边际似然与多峰寻优全过程。
+      </p>
+      <div class="hero-actions">
+        <a href="#sec-gpr" class="btn btn-primary">
+          <span>进入交互式 GPR + BO 工作台</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </a>
+        <a href="#sec-pareto-sdl" class="btn btn-teal">
+          <span>体验 Kriging Believer 4 孔 SDL</span>
+        </a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">序贯贝叶斯信念收敛</div>
+          <div class="kpi-value" style="color: var(--teal);">2% → 96.7%</div>
+          <div class="kpi-sub">仅需 3 次独立阳性复测打破基率忽略</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">1D 双峰工艺寻优步数</div>
+          <div class="kpi-value" style="color: var(--primary);">6 轮</div>
+          <div class="kpi-sub">GP-EI 跳出 2.1 局部陷阱直达全局峰 1.72</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Buchwald–Hartwig 预算</div>
+          <div class="kpi-value">0.63%</div>
+          <div class="kpi-sub">仅测 25 / 3,955 反应即获 91.4% 产率</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">自动驾驶并行实验</div>
+          <div class="kpi-value" style="color: var(--accent);">4 孔并行</div>
+          <div class="kpi-sub">Kriging Believer 分散多峰避免扎堆</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 4-Step BO Loop & Sequential Bayesian Updater -->
+    <section id="sec-bayes-seq" data-keywords="贝叶斯定理 先验 后验 基率忽略 序贯更新 GaussianNB BO闭环">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/><polyline points="21 3 21 9 15 9"/></svg>
+        1. 贝叶斯闭环与序贯实验信念更新（04a）
+      </h2>
+      <p class="section-lead">
+        贝叶斯思维把“先验知识”与“新实验证据”通过似然严格融合。哪怕初筛命中率只有 2%，连续独立复测也会迅速推动后验概率跨越决策门槛。
+      </p>
+
+      <div class="stepper-4" id="boStepper">
+        <button class="step-btn active" data-step="0">
+          <span class="step-num">STEP 01</span>
+          <span class="step-title">代理模型 GPR</span>
+        </button>
+        <button class="step-btn" data-step="1">
+          <span class="step-num">STEP 02</span>
+          <span class="step-title">不确定性 σ(x)</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">STEP 03</span>
+          <span class="step-title">采集权衡 EI/UCB</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">STEP 04</span>
+          <span class="step-title">湿实验反馈批量</span>
+        </button>
+      </div>
+      <div class="card" id="boStepCard" style="margin-bottom: 22px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <h3 id="boStepTitle" style="margin:0;">Step 01 · 构建概率代理模型（Gaussian Process Regressor）</h3>
+          <span id="boStepBadge" class="tag tag-teal">函数分布上的推理</span>
+        </div>
+        <p id="boStepDesc">不同于普通回归只给单个点预测值，GPR 假设任意有限点集的函数值服从联合多元高斯分布，由核函数 k(x, x') 编码“相邻配方性质相近”的物理光滑先验。</p>
+      </div>
+
+      <div class="lab-panel">
+        <h3 style="margin-bottom:4px;">交互沙盒 1 · 序贯贝叶斯更新器：破解“基率忽略（Base-Rate Neglect）”</h3>
+        <p class="caption">假设高通量筛库中真阳极/超导材料先验仅 2%，仪器灵敏度 90%、假阳性率 8%。拖动滑块实时观察 1~5 次独立阳性复测后的精确后验概率 P(H | +, ..., +)：</p>
+
+        <div class="grid-2" style="margin-top:12px;">
+          <div>
+            <div class="slider-wrap">
+              <label for="priorSlider" class="slider-label">先验概率 P(H)：</label>
+              <input id="priorSlider" type="range" min="0.005" max="0.250" step="0.005" value="0.020" />
+              <span id="priorVal" class="slider-val">2.0%</span>
+            </div>
+            <div class="slider-wrap">
+              <label for="sensSlider" class="slider-label">灵敏度 P(+|H)：</label>
+              <input id="sensSlider" type="range" min="0.50" max="0.99" step="0.01" value="0.90" />
+              <span id="sensVal" class="slider-val">90.0%</span>
+            </div>
+            <div class="slider-wrap">
+              <label for="fprSlider" class="slider-label">假阳性率 P(+|¬H)：</label>
+              <input id="fprSlider" type="range" min="0.01" max="0.30" step="0.01" value="0.08" />
+              <span id="fprVal" class="slider-val">8.0%</span>
+            </div>
+            <div class="slider-wrap">
+              <label for="repSlider" class="slider-label">独立复测次数：</label>
+              <input id="repSlider" type="range" min="1" max="5" step="1" value="3" />
+              <span id="repVal" class="slider-val">3 次</span>
+            </div>
+
+            <div class="callout callout-info" style="margin-top:14px;">
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              <p id="bayesCalloutText" style="font-size:0.875rem;">单次阳性后验仅 18.7%（远低于直觉以为的 90%！）；但连续 3 次独立阳性后跃升至 <strong>96.7%</strong>。另：<code>GaussianNB</code> 在 AqSolDB 分类上即凭贝叶斯公式达到 <code>ROC-AUC = 0.881</code>。</p>
+            </div>
+          </div>
+
+          <div class="chart-box" style="padding:14px;">
+            <div class="caption" style="margin-bottom:6px;">后验信念 P(H | 连续 k 次阳性) 序贯收敛曲线</div>
+            <svg id="bayesSeqSvg" class="chart-svg" viewBox="0 0 420 230" aria-label="贝叶斯序贯更新曲线"></svg>
+            <div id="bayesStepReadout" class="trace-pills"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Exact Cholesky GPR -->
+    <section id="sec-gpr" data-keywords="GPR 高斯过程回归 Cholesky 核函数 RBF Matern 5/2 lengthscale 噪声 置信带 对数边际似然 适用域">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M6 16c3-8 6 4 9-5s4-3 6-4"/></svg>
+        2. 精确 Cholesky GPR 后验均值、±2σ 置信带与核函数物理意义
+      </h2>
+      <p class="section-lead">
+        实时在浏览器执行精确矩阵 Cholesky 分解 <code>L L<sup>T</sup> = K + (σ<sub>n</sub><sup>2</sup> + 10<sup>-8</sup>)I</code>（201 个网格点）。<strong>直接在下方画布点击即可加点，点击已有数据点（12px 内）可直接删除</strong>，立即观察空白区间不确定性如何坍缩！
+      </p>
+
+      <div class="lab-panel">
+        <!-- Landscape & Kernel Controls -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div class="tabs" style="margin-bottom:0;">
+            <button class="tab-btn active" data-preset="bimodal">退火温度双峰工艺 (04b 课例)</button>
+            <button class="tab-btn" data-preset="volcano">催化剂火山曲线</button>
+            <button class="tab-btn" data-preset="gap04a">空白窗口外推报警 (04a)</button>
+          </div>
+          <div class="tabs" style="margin-bottom:0;">
+            <button class="tab-btn active" data-kernel="rbf">RBF 核 (无限光滑)</button>
+            <button class="tab-btn" data-kernel="matern52">Matérn-5/2 (二阶可微·材料推荐)</button>
+            <button class="tab-btn" data-kernel="matern32">Matérn-3/2 (一阶可微)</button>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="slider-wrap" style="margin:0;">
+            <label for="ellSlider" class="slider-label" style="min-width:96px;">特征长度 ℓ：</label>
+            <input id="ellSlider" type="range" min="0.25" max="3.50" step="0.05" value="0.90" />
+            <span id="ellVal" class="slider-val">0.90</span>
+          </div>
+          <div class="slider-wrap" style="margin:0;">
+            <label for="snSlider" class="slider-label" style="min-width:105px;">观测噪声 σ<sub>n</sub>：</label>
+            <input id="snSlider" type="range" min="0.02" max="0.50" step="0.01" value="0.08" />
+            <span id="snVal" class="slider-val">0.08</span>
+          </div>
+          <div class="slider-wrap" style="margin:0;">
+            <label for="sfSlider" class="slider-label" style="min-width:96px;">信号幅值 σ<sub>f</sub>：</label>
+            <input id="sfSlider" type="range" min="0.50" max="2.00" step="0.05" value="1.00" />
+            <span id="sfVal" class="slider-val">1.00</span>
+          </div>
+        </div>
+
+        <!-- Click mode toggle -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div class="tabs" style="margin-bottom:0;">
+            <button class="tab-btn active" data-clickmode="query">点击查询真实曲线 f(x)</button>
+            <button class="tab-btn" data-clickmode="free">自由坐标 (x, y) 加点</button>
+            <button class="tab-btn" data-clickmode="remove">点击已有样本删除</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btnToggleTruth">显示/隐藏真实曲线</button>
+            <button class="btn btn-sm" id="btnResetPreset">重置预设</button>
+          </div>
+        </div>
+
+        <!-- Synchronized Top GPR SVG -->
+        <div class="chart-box" style="padding:12px 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+            <span class="caption">GPR 后验分布 μ(x*) ± 2σ(x*)（点击画布添加实验点，或直接点击圆点删除）</span>
+            <span id="gprKernelBadge" class="tag tag-primary">Cholesky 精确求解 · N_grid = 201</span>
+          </div>
+          <svg id="gprSvg" class="chart-svg interactive-svg" viewBox="0 0 760 320" aria-label="交互式 GPR 后验均值与置信带"></svg>
+          <div class="legend-row">
+            <span><i class="legend-dot" style="background:#1D4ED8;"></i>后验均值 μ(x*)</span>
+            <span><i class="legend-dot" style="background:#BFDBFE;"></i>±2σ(x*) 95% 置信带</span>
+            <span><i class="legend-dot" style="background:#0F172A;"></i>● 已有实验样本 (xᵢ, yᵢ)</span>
+            <span><i class="legend-dot" style="background:#B45309;"></i>--- 隐藏的真实目标函数 f<sub>true</sub>(x)</span>
+            <span><i class="legend-dot" style="background:#B91C1C;"></i>│ 下一推荐点 x<sub>next</sub> = argmax Acq</span>
+          </div>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-box">
+            <span class="caption">已测样本数 n</span>
+            <span id="gprObsCount" class="metric-num">3</span>
+          </div>
+          <div class="metric-box">
+            <span class="caption">当前最优实验 f*</span>
+            <span id="gprBestY" class="metric-num" style="color:var(--teal);">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="caption">最大后验不确定性 max σ</span>
+            <span id="gprMaxSigma" class="metric-num" style="color:var(--accent);">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="caption">对数边际似然 log p(y|X)</span>
+            <span id="gprLml" class="metric-num" style="color:var(--primary);">-</span>
+          </div>
+        </div>
+
+        <div class="callout callout-teal" id="gprProbeCallout">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <p id="gprProbeText" style="font-size:0.875rem;">实时适用域探针：正在计算...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Synchronized Acquisition Function & BO Loop -->
+    <section id="sec-bo-acq" data-keywords="采集函数 Acquisition EI Expected Improvement UCB PI 探索 利用 argmax Buchwald-Hartwig">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        3. EI / UCB / PI 采集函数与主动寻优闭环（04b）
+      </h2>
+      <p class="section-lead">
+        采集函数把代理模型的“高预测均值 μ(x)（利用 Exploitation）”与“高未知不确定性 σ(x)（探索 Exploration）”合成为可最大化的一维标量准则，精准指出下一轮最值得合成的配方 <code>x<sub>next</sub></code>。
+      </p>
+
+      <div class="lab-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div class="tabs" style="margin-bottom:0;">
+            <button class="tab-btn active" data-acq="ei">EI 期望改进 (Expected Improvement)</button>
+            <button class="tab-btn" data-acq="ucb">UCB 置信上界 (μ + κσ)</button>
+            <button class="tab-btn" data-acq="pi">PI 改进概率 Φ(Z)</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" id="btnStepBo">执行 1 步 BO 选点</button>
+            <button class="btn btn-sm btn-teal" id="btnRun5Bo">自动连跑 5 步</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="slider-wrap" style="margin:0;">
+            <label for="xiSlider" class="slider-label">探索松弛项 ξ (EI/PI)：</label>
+            <input id="xiSlider" type="range" min="0.00" max="0.30" step="0.01" value="0.02" />
+            <span id="xiVal" class="slider-val">0.02</span>
+          </div>
+          <div class="slider-wrap" style="margin:0;">
+            <label for="kappaSlider" class="slider-label">探索系数 κ (UCB)：</label>
+            <input id="kappaSlider" type="range" min="0.10" max="4.00" step="0.05" value="2.00" />
+            <span id="kappaVal" class="slider-val">2.00</span>
+          </div>
+        </div>
+
+        <div class="chart-box" style="padding:12px 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+            <span class="caption" id="acqSubtitle">采集函数曲线（横轴 x ∈ [0, 10] 与上方 GPR 完全像素对齐）</span>
+            <span id="acqPeakTag" class="tag tag-danger">x_next = -</span>
+          </div>
+          <svg id="acqSvg" class="chart-svg" viewBox="0 0 760 210" aria-label="EI / UCB / PI 采集函数对齐图"></svg>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-box">
+            <span class="caption">下轮推荐配方 x<sub>next</sub></span>
+            <span id="acqXNext" class="metric-num" style="color:var(--danger);">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="caption">该点后验均值 μ(x<sub>next</sub>)</span>
+            <span id="acqMuNext" class="metric-num">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="caption">该点不确定性 σ(x<sub>next</sub>)</span>
+            <span id="acqSigNext" class="metric-num" style="color:var(--primary);">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="caption">采集函数峰值 Acq<sub>max</sub></span>
+            <span id="acqMaxVal" class="metric-num" style="color:var(--teal);">-</span>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div class="caption" style="font-weight:600;">BO 寻优轨迹记录（点击“执行 1 步 BO 选点”或“自动连跑 5 步”累积）：</div>
+          <div id="boTracePills" class="trace-pills"></div>
+        </div>
+
+        <div class="callout callout-info" style="margin-top:16px;">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <p style="font-size:0.875rem;"><strong>离散组合空间实战（04b Buchwald–Hartwig 3,955 反应）：</strong>在配体 × 添加剂 × 碱 × 芳基卤化物 4 维组合空间中，GP-EI 仅需 <strong>25 轮实验（总预算 0.63%）</strong>即可把产率推至 <strong>91.4%</strong>（随机采样仅 86.4%，Shields et al. <em>Nature</em> 2021 EDBO）。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Multi-Objective Pareto Front & Kriging Believer 4-Well SDL -->
+    <section id="sec-pareto-sdl" data-keywords="多目标优化 Pareto 帕累托前沿 超体积 Hypervolume Kriging Believer 自动驾驶实验室 SDL 透明导电膜">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        4. 多目标帕累托前沿与 Kriging Believer 4 孔并行 SDL
+      </h2>
+      <p class="section-lead">
+        真实材料研发往往同时面临互相冲突的多目标权衡（如电导率 σ vs 光学带隙 E<sub>g</sub>），且机器人工作站一次同步制备多组配方（如 4 孔/板），需要用 <strong>Kriging Believer</strong> 避免所有孔扎堆在同一个峰值。
+      </p>
+
+      <div class="grid-2">
+        <!-- Left: Pareto Front Explorer -->
+        <div class="lab-panel" style="padding:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+            <h3 style="margin:0;">透明导电膜多目标帕累托前沿</h3>
+            <span id="hvBadge" class="tag tag-teal">Hypervolume = -</span>
+          </div>
+          <p class="caption">目标：同时最大化电导率 σ (S/cm) 与光学带隙 E<sub>g</sub> (eV)。点击画布或下方输入添加候选薄膜，实时重算非支配前沿：</p>
+
+          <svg id="paretoSvg" class="chart-svg interactive-svg" viewBox="0 0 440 290" aria-label="透明导电膜帕累托前沿"></svg>
+
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+            <label class="caption">σ:</label>
+            <input id="inpSigma" type="number" min="500" max="10000" step="100" value="7200" style="width:82px;" />
+            <label class="caption">E<sub>g</sub>:</label>
+            <input id="inpEg" type="number" min="3.00" max="4.05" step="0.02" value="3.80" style="width:76px;" />
+            <button class="btn btn-sm btn-primary" id="btnAddPareto">添加候选膜</button>
+            <button class="btn btn-sm" id="btnResetPareto">重置 6 基准膜</button>
+          </div>
+          <div id="paretoList" class="caption" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- Right: Kriging Believer 4-Well Batch -->
+        <div class="lab-panel" style="padding:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+            <h3 style="margin:0;">Kriging Believer 4 孔并行机器人批次</h3>
+            <span class="tag tag-primary">联动第 2–3 节实时 GPR</span>
+          </div>
+          <p class="caption">直接复用上方 Cholesky GPR 状态：Naive Top-4 会全部挤在同一个主峰附近；Kriging Believer 每选一孔便暂以 μ(x<sub>well</sub>) 坍缩局部方差，将 4 个反应孔分散到不同高价值区。</p>
+
+          <svg id="kbSvg" class="chart-svg" viewBox="0 0 440 250" aria-label="Kriging Believer 4 孔并行对比图"></svg>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="btn btn-sm btn-teal" id="btnRunKbBatch">执行整板 4 孔实验 (同步写入 GPR)</button>
+          </div>
+
+          <div class="grid-2" style="gap:10px; margin-top:12px;">
+            <div class="card-subtle" style="padding:10px 12px;">
+              <div class="caption" style="color:var(--danger); font-weight:700;">Naive Top-4（扎堆浪费）</div>
+              <div id="kbNaiveReadout" style="font-family:var(--font-mono); font-size:0.8125rem; margin-top:4px;">-</div>
+            </div>
+            <div class="card-subtle" style="padding:10px 12px; border-color:var(--teal-border); background:var(--teal-light);">
+              <div class="caption" style="color:var(--teal); font-weight:700;">Kriging Believer 4-Well</div>
+              <div id="kbBatchReadout" style="font-family:var(--font-mono); font-size:0.8125rem; margin-top:4px;">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看完整 Python 骨架代码（04a–04b 核心流程）</span>
+          <span class="caption">展开 / 折叠</span>
+        </summary>
+        <pre><code># 04a: Matérn-5/2 + WhiteKernel 高斯过程回归
+kernel = C(1.0) * Matern(length_scale=1.0, nu=2.5) + WhiteKernel(noise_level=0.05)
+gpr = GaussianProcessRegressor(kernel=kernel, n_restarts_optimizer=5, random_state=42)
+gpr.fit(X_obs, y_obs)
+mu, sigma = gpr.predict(X_grid, return_std=True)
+
+# 04b: 期望改进 EI(x) 与 Kriging Believer 4 孔批处理
+Z = (mu - np.max(y_obs) - xi) / np.maximum(sigma, 1e-9)
+ei = (mu - np.max(y_obs) - xi) * norm.cdf(Z) + sigma * norm.pdf(Z)
+
+batch_x = []
+X_tmp, y_tmp = X_obs.copy(), y_obs.copy()
+for _ in range(4):
+    gpr.fit(X_tmp, y_tmp)
+    mu_t, sig_t = gpr.predict(X_grid, return_std=True)
+    x_well = X_grid[np.argmax(expected_improvement(mu_t, sig_t, np.max(y_tmp)))]
+    y_believed, _ = gpr.predict([x_well], return_std=True)
+    batch_x.append(x_well)
+    X_tmp = np.vstack([X_tmp, x_well])
+    y_tmp = np.append(y_tmp, y_believed)</code></pre>
+      </details>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      AI for Materials · 第 4 讲 贝叶斯优化（04a–04b） · 下一讲 <code>05</code>：分子表示、特征工程与可解释材料模型
+    </div>
+  </footer>
+
+  <button id="backToTop" class="back-to-top" aria-label="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    // ------------------------------------------------------------
+    // 0. Stepper
+    // ------------------------------------------------------------
+    const boSteps = [
+      {
+        badge: "函数分布上的推理",
+        title: "Step 01 · 构建概率代理模型（Gaussian Process Regressor）",
+        desc: "不同于普通回归只给单个点预测值，GPR 假设任意有限点集的函数值服从联合多元高斯分布，由核函数 k(x, x') 编码“相邻配方性质相近”的物理光滑先验。"
+      },
+      {
+        badge: "自带适用域警报",
+        title: "Step 02 · 不确定性量化：在空白与外推区自动扩大 ±2σ",
+        desc: "在已测点附近方差收缩到观测噪声 σₙ；一旦进入未探索空白或训练域外（如 x=5.2 空白带或 x>10），后验标准差 σ(x*) 立即回弹至先验幅值 σ_f。"
+      },
+      {
+        badge: "探索与利用平衡",
+        title: "Step 03 · 采集函数 EI / UCB / PI 寻找下一实验点",
+        desc: "EI 衡量超过当前最优 f* 的期望增量，UCB 直接把 μ + κσ 作为乐观上界，PI 计算超越概率；调节 ξ 或 κ 即可显式控制“稳妥挖矿”与“冒险探险”的比重。"
+      },
+      {
+        badge: "自动驾驶实验室闭环",
+        title: "Step 04 · 湿实验反馈、多目标帕累托与 Kriging Believer 并行批选",
+        desc: "测得新实验结果后立即更新 Cholesky 矩阵；面对 4 孔/96 孔高通量机器人，用 Kriging Believer 虚拟补全 μ(x) 坍缩局部方差，让各孔分散占领不同峰位。"
+      }
+    ];
+
+    document.querySelectorAll("#boStepper .step-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#boStepper .step-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const d = boSteps[Number(btn.dataset.step)];
+        document.getElementById("boStepBadge").textContent = d.badge;
+        document.getElementById("boStepTitle").textContent = d.title;
+        document.getElementById("boStepCard").querySelector("p").textContent = d.desc;
+      });
+    });
+
+    // ------------------------------------------------------------
+    // 1. Sequential Bayesian Updater
+    // ------------------------------------------------------------
+    function renderBayesSeq() {
+      const prior = Number(document.getElementById("priorSlider").value);
+      const sens = Number(document.getElementById("sensSlider").value);
+      const fpr = Number(document.getElementById("fprSlider").value);
+      const nRep = Number(document.getElementById("repSlider").value);
+
+      document.getElementById("priorVal").textContent = `${(prior * 100).toFixed(1)}%`;
+      document.getElementById("sensVal").textContent = `${(sens * 100).toFixed(1)}%`;
+      document.getElementById("fprVal").textContent = `${(fpr * 100).toFixed(1)}%`;
+      document.getElementById("repVal").textContent = `${nRep} 次`;
+
+      const probs = [prior];
+      let p = prior;
+      for (let t = 0; t < nRep; t++) {
+        p = (p * sens) / (p * sens + (1 - p) * fpr);
+        probs.push(p);
+      }
+
+      const svg = document.getElementById("bayesSeqSvg");
+      const w = 420, h = 230, padL = 46, padR = 20, padT = 18, padB = 34;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const sx = t => padL + (t / Math.max(1, nRep)) * plotW;
+      const sy = v => h - padB - v * plotH;
+
+      let html = `
+        <line x1="${padL}" y1="${h-padB}" x2="${w-padR}" y2="${h-padB}" stroke="#CBD5E1"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h-padB}" stroke="#CBD5E1"/>
+      `;
+      [0, 0.25, 0.5, 0.75, 1.0].forEach(tick => {
+        const y = sy(tick);
+        html += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w-padR}" y2="${y.toFixed(1)}" stroke="#F1F5F9"/>`;
+        html += `<text x="${padL-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${Math.round(tick*100)}%</text>`;
+      });
+      const ptsStr = probs.map((v, t) => `${sx(t).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+      html += `<polyline points="${ptsStr}" fill="none" stroke="#0F766E" stroke-width="2.5"/>`;
+
+      probs.forEach((v, t) => {
+        const cx = sx(t), cy = sy(v);
+        html += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${t===nRep?"#1D4ED8":"#0F766E"}" stroke="#FFFFFF" stroke-width="1.5"/>`;
+        html += `<text x="${cx.toFixed(1)}" y="${Math.max(padT+12, cy-9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A">${(v*100).toFixed(1)}%</text>`;
+        html += `<text x="${cx.toFixed(1)}" y="${h-12}" text-anchor="middle" font-size="10.5" fill="#475569">${t===0?"先验":"第"+t+"次"}</text>`;
+      });
+      svg.innerHTML = html;
+
+      document.getElementById("bayesStepReadout").innerHTML = probs.map((v, t) =>
+        `<span class="trace-pill">${t===0?"Prior":"Step "+t}: <strong>${(v*100).toFixed(1)}%</strong></span>`
+      ).join("");
+
+      const p1 = (probs[1] * 100).toFixed(1);
+      const pFinal = (probs[nRep] * 100).toFixed(1);
+      document.getElementById("bayesCalloutText").innerHTML = `第 1 次阳性后验仅 <strong>${p1}%</strong>（远低于直觉以为的 ${(sens*100).toFixed(0)}%，即“基率忽略”）；连续 <strong>${nRep}</strong> 次独立阳性后验跃升至 <strong>${pFinal}%</strong>。另：<code>GaussianNB</code> 在 AqSolDB 分类上即凭贝叶斯规则达到 <code>ROC-AUC = 0.881</code>。`;
+    }
+
+    ["priorSlider", "sensSlider", "fprSlider", "repSlider"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderBayesSeq);
+    });
+    renderBayesSeq();
+
+    // ------------------------------------------------------------
+    // 2. Exact Cholesky GPR & EI / UCB / PI Engine
+    // ------------------------------------------------------------
+    const PRESETS = {
+      bimodal: {
+        name: "退火温度双峰工艺 (04b)",
+        yMin: -0.6, yMax: 2.3,
+        fn: x => 1.18 * Math.exp(-0.5 * ((x - 2.1) / 0.8) ** 2) + 1.72 * Math.exp(-0.5 * ((x - 8.2) / 1.1) ** 2),
+        initX: [1.8, 2.4, 5.0],
+        ell: 0.90, sn: 0.08, sf: 1.00
+      },
+      volcano: {
+        name: "催化剂火山曲线",
+        yMin: -0.6, yMax: 2.2,
+        fn: x => 1.55 * Math.exp(-0.5 * ((x - 6.4) / 1.2) ** 2) + 0.55 * Math.sin(1.1 * x) * Math.exp(-0.12 * x),
+        initX: [1.5, 3.0, 9.2],
+        ell: 1.05, sn: 0.08, sf: 1.00
+      },
+      gap04a: {
+        name: "空白窗口外推报警 (04a)",
+        yMin: -1.6, yMax: 1.6,
+        fn: x => Math.sin(x),
+        initX: [1.0, 2.0, 3.0, 7.5, 8.5],
+        ell: 1.20, sn: 0.14, sf: 1.00
+      }
+    };
+
+    const N_GRID = 201;
+    const X_GRID = Array.from({ length: N_GRID }, (_, i) => i * 0.05); // 0.00 .. 10.00
+
+    function kernelVal(x1, x2, kind, ell, sf) {
+      const d = Math.abs(x1 - x2);
+      const r = d / ell;
+      const sf2 = sf * sf;
+      if (kind === "rbf") {
+        return sf2 * Math.exp(-0.5 * r * r);
+      } else if (kind === "matern52") {
+        const s5r = Math.sqrt(5) * r;
+        return sf2 * (1 + s5r + (5 / 3) * r * r) * Math.exp(-s5r);
+      } else { // matern32
+        const s3r = Math.sqrt(3) * r;
+        return sf2 * (1 + s3r) * Math.exp(-s3r);
+      }
+    }
+
+    // Standard Normal PDF & Abramowitz-Stegun CDF
+    function normPdf(z) {
+      return Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+    }
+    function erfApprox(x) {
+      const sign = x >= 0 ? 1 : -1;
+      const ax = Math.abs(x);
+      const t = 1 / (1 + 0.3275911 * ax);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+      return sign * y;
+    }
+    function normCdf(z) {
+      return 0.5 * (1 + erfApprox(z / Math.SQRT2));
+    }
+
+    // Exact Cholesky Decomposition + GPR Posterior
+    function fitCholeskyGpr(obs, kind, ell, sn, sf) {
+      const n = obs.length;
+      if (n === 0) {
+        return {
+          n: 0, lml: 0,
+          predict: x => ({ mu: 0, sigma: sf })
+        };
+      }
+      const K = Array.from({ length: n }, () => new Float64Array(n));
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j <= i; j++) {
+          let val = kernelVal(obs[i].x, obs[j].x, kind, ell, sf);
+          if (i === j) val += sn * sn + 1e-8;
+          K[i][j] = val;
+          K[j][i] = val;
+        }
+      }
+      // Cholesky L L^T = K
+      const L = Array.from({ length: n }, () => new Float64Array(n));
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j <= i; j++) {
+          let sum = K[i][j];
+          for (let k = 0; k < j; k++) sum -= L[i][k] * L[j][k];
+          if (i === j) L[i][j] = Math.sqrt(Math.max(1e-12, sum));
+          else L[i][j] = sum / L[j][j];
+        }
+      }
+      // Forward L u = y
+      const u = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        let sum = obs[i].y;
+        for (let k = 0; k < i; k++) sum -= L[i][k] * u[k];
+        u[i] = sum / L[i][i];
+      }
+      // Backward L^T alpha = u
+      const alpha = new Float64Array(n);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = u[i];
+        for (let k = i + 1; k < n; k++) sum -= L[k][i] * alpha[k];
+        alpha[i] = sum / L[i][i];
+      }
+      // Log Marginal Likelihood: -0.5 y^T alpha - sum ln(L_ii) - (n/2) ln(2pi)
+      let quad = 0, logDetHalf = 0;
+      for (let i = 0; i < n; i++) {
+        quad += obs[i].y * alpha[i];
+        logDetHalf += Math.log(L[i][i]);
+      }
+      const lml = -0.5 * quad - logDetHalf - 0.5 * n * Math.log(2 * Math.PI);
+
+      function predict(xStar) {
+        const kStar = new Float64Array(n);
+        for (let i = 0; i < n; i++) kStar[i] = kernelVal(obs[i].x, xStar, kind, ell, sf);
+        let mu = 0;
+        for (let i = 0; i < n; i++) mu += kStar[i] * alpha[i];
+        // Forward L v = kStar
+        const v = new Float64Array(n);
+        let vNorm2 = 0;
+        for (let i = 0; i < n; i++) {
+          let sum = kStar[i];
+          for (let k = 0; k < i; k++) sum -= L[i][k] * v[k];
+          v[i] = sum / L[i][i];
+          vNorm2 += v[i] * v[i];
+        }
+        const varStar = Math.max(1e-10, sf * sf - vNorm2);
+        return { mu, sigma: Math.sqrt(varStar) };
+      }
+
+      return { n, lml, predict };
+    }
+
+    function computeAcqValue(mu, sigma, fBest, acqType, xi, kappa) {
+      if (acqType === "ucb") {
+        return mu + kappa * sigma;
+      }
+      if (sigma <= 1e-9) return 0;
+      const z = (mu - fBest - xi) / sigma;
+      if (acqType === "pi") return normCdf(z);
+      // EI
+      return (mu - fBest - xi) * normCdf(z) + sigma * normPdf(z);
+    }
+
+    let boState = {
+      preset: "bimodal",
+      kernel: "rbf",
+      ell: 0.90,
+      sn: 0.08,
+      sf: 1.00,
+      acqType: "ei",
+      xi: 0.02,
+      kappa: 2.00,
+      clickMode: "query",
+      showTruth: true,
+      obs: [],
+      boHistory: []
+    };
+
+    function loadPreset(key) {
+      const p = PRESETS[key];
+      boState.preset = key;
+      boState.ell = p.ell;
+      boState.sn = p.sn;
+      boState.sf = p.sf;
+      boState.obs = p.initX.map(x => ({ x, y: p.fn(x), src: "init" }));
+      boState.boHistory = [];
+      document.getElementById("ellSlider").value = p.ell;
+      document.getElementById("snSlider").value = p.sn;
+      document.getElementById("sfSlider").value = p.sf;
+    }
+
+    // Shared SVG geometry for pixel-aligned GPR + Acquisition charts
+    const GPR_SVG_W = 760, GPR_SVG_H = 320;
+    const ACQ_SVG_W = 760, ACQ_SVG_H = 210;
+    const PLOT_PAD_L = 56, PLOT_PAD_R = 24, GPR_PAD_T = 20, GPR_PAD_B = 34;
+    const ACQ_PAD_T = 18, ACQ_PAD_B = 32;
+    const xMap = x => PLOT_PAD_L + (x / 10) * (GPR_SVG_W - PLOT_PAD_L - PLOT_PAD_R);
+    const xInv = px => Math.max(0, Math.min(10, ((px - PLOT_PAD_L) / (GPR_SVG_W - PLOT_PAD_L - PLOT_PAD_R)) * 10));
+
+    function getCurrentYBounds() {
+      const p = PRESETS[boState.preset];
+      let lo = p.yMin, hi = p.yMax;
+      boState.obs.forEach(o => {
+        if (o.y < lo + 0.2) lo = o.y - 0.35;
+        if (o.y > hi - 0.2) hi = o.y + 0.35;
+      });
+      return { lo, hi };
+    }
+
+    function renderGprAndAcq() {
+      document.getElementById("ellVal").textContent = boState.ell.toFixed(2);
+      document.getElementById("snVal").textContent = boState.sn.toFixed(2);
+      document.getElementById("sfVal").textContent = boState.sf.toFixed(2);
+      document.getElementById("xiVal").textContent = boState.xi.toFixed(2);
+      document.getElementById("kappaVal").textContent = boState.kappa.toFixed(2);
+
+      const p = PRESETS[boState.preset];
+      const model = fitCholeskyGpr(boState.obs, boState.kernel, boState.ell, boState.sn, boState.sf);
+      const fBest = boState.obs.length > 0 ? Math.max(...boState.obs.map(o => o.y)) : 0;
+
+      const gridPreds = X_GRID.map(x => {
+        const pr = model.predict(x);
+        const acq = computeAcqValue(pr.mu, pr.sigma, fBest, boState.acqType, boState.xi, boState.kappa);
+        return { x, mu: pr.mu, sigma: pr.sigma, acq };
+      });
+
+      // Find argmax Acq
+      let bestIdx = 0;
+      for (let i = 1; i < gridPreds.length; i++) {
+        if (gridPreds[i].acq > gridPreds[bestIdx].acq) bestIdx = i;
+      }
+      const nextPt = gridPreds[bestIdx];
+
+      // --- Render Top GPR SVG ---
+      const { lo, hi } = getCurrentYBounds();
+      const yMap = y => GPR_SVG_H - GPR_PAD_B - ((y - lo) / (hi - lo)) * (GPR_SVG_H - GPR_PAD_T - GPR_PAD_B);
+      const clampY = py => Math.max(GPR_PAD_T, Math.min(GPR_SVG_H - GPR_PAD_B, py));
+
+      let gHtml = `
+        <rect x="${PLOT_PAD_L}" y="${GPR_PAD_T}" width="${GPR_SVG_W - PLOT_PAD_L - PLOT_PAD_R}" height="${GPR_SVG_H - GPR_PAD_T - GPR_PAD_B}" fill="#F8FAFC" stroke="#E2E8F0"/>
+      `;
+      // Grid ticks
+      for (let xt = 0; xt <= 10; xt += 2) {
+        const px = xMap(xt);
+        gHtml += `<line x1="${px.toFixed(1)}" y1="${GPR_PAD_T}" x2="${px.toFixed(1)}" y2="${GPR_SVG_H - GPR_PAD_B}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        gHtml += `<text x="${px.toFixed(1)}" y="${GPR_SVG_H - 12}" text-anchor="middle" font-size="11" fill="#64748B">x=${xt}</text>`;
+      }
+      const yStep = (hi - lo) > 3.5 ? 1.0 : 0.5;
+      for (let yt = Math.ceil(lo / yStep) * yStep; yt <= hi + 1e-6; yt += yStep) {
+        const py = yMap(yt);
+        gHtml += `<line x1="${PLOT_PAD_L}" y1="${py.toFixed(1)}" x2="${GPR_SVG_W - PLOT_PAD_R}" y2="${py.toFixed(1)}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        gHtml += `<text x="${PLOT_PAD_L - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#64748B">${yt.toFixed(1)}</text>`;
+      }
+
+      // +-2 sigma confidence band polygon
+      const upperPts = gridPreds.map(g => `${xMap(g.x).toFixed(1)},${clampY(yMap(g.mu + 2 * g.sigma)).toFixed(1)}`);
+      const lowerPts = gridPreds.slice().reverse().map(g => `${xMap(g.x).toFixed(1)},${clampY(yMap(g.mu - 2 * g.sigma)).toFixed(1)}`);
+      gHtml += `<polygon points="${upperPts.concat(lowerPts).join(" ")}" fill="#3B82F6" fill-opacity="0.16"/>`;
+
+      // +-1 sigma inner band
+      const upper1 = gridPreds.map(g => `${xMap(g.x).toFixed(1)},${clampY(yMap(g.mu + g.sigma)).toFixed(1)}`);
+      const lower1 = gridPreds.slice().reverse().map(g => `${xMap(g.x).toFixed(1)},${clampY(yMap(g.mu - g.sigma)).toFixed(1)}`);
+      gHtml += `<polygon points="${upper1.concat(lower1).join(" ")}" fill="#1D4ED8" fill-opacity="0.12"/>`;
+
+      // Current best f* horizontal guide
+      if (boState.obs.length > 0) {
+        const pyBest = clampY(yMap(fBest));
+        gHtml += `<line x1="${PLOT_PAD_L}" y1="${pyBest.toFixed(1)}" x2="${GPR_SVG_W - PLOT_PAD_R}" y2="${pyBest.toFixed(1)}" stroke="#0F766E" stroke-width="1.2" stroke-dasharray="3,4"/>`;
+      }
+
+      // Optional true landscape curve
+      if (boState.showTruth) {
+        const truthStr = X_GRID.map(x => `${xMap(x).toFixed(1)},${clampY(yMap(p.fn(x))).toFixed(1)}`).join(" ");
+        gHtml += `<polyline points="${truthStr}" fill="none" stroke="#B45309" stroke-width="1.9" stroke-dasharray="5,4"/>`;
+      }
+
+      // Posterior mean line
+      const muStr = gridPreds.map(g => `${xMap(g.x).toFixed(1)},${clampY(yMap(g.mu)).toFixed(1)}`).join(" ");
+      gHtml += `<polyline points="${muStr}" fill="none" stroke="#1D4ED8" stroke-width="2.6"/>`;
+
+      // Synchronized x_next vertical line
+      const pxNext = xMap(nextPt.x);
+      gHtml += `<line x1="${pxNext.toFixed(1)}" y1="${GPR_PAD_T}" x2="${pxNext.toFixed(1)}" y2="${GPR_SVG_H - GPR_PAD_B}" stroke="#B91C1C" stroke-width="1.6" stroke-dasharray="4,3"/>`;
+      gHtml += `<text x="${Math.min(GPR_SVG_W - 110, pxNext + 6).toFixed(1)}" y="${GPR_PAD_T + 14}" font-size="10.5" fill="#B91C1C" font-weight="700">推荐 x_next=${nextPt.x.toFixed(2)}</text>`;
+
+      // Observed sample points
+      boState.obs.forEach((o, idx) => {
+        const cx = xMap(o.x), cy = clampY(yMap(o.y));
+        const fill = o.src === "bo" ? "#0F766E" : (o.src === "kb" ? "#7C3AED" : "#0F172A");
+        gHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${fill}" stroke="#FFFFFF" stroke-width="1.8" data-obsidx="${idx}" style="cursor:pointer;"/>`;
+      });
+
+      document.getElementById("gprSvg").innerHTML = gHtml;
+
+      // --- Render Bottom Synchronized Acquisition SVG ---
+      const acqVals = gridPreds.map(g => g.acq);
+      let aMin = Math.min(...acqVals), aMax = Math.max(...acqVals);
+      if (boState.acqType !== "ucb") aMin = 0;
+      if (Math.abs(aMax - aMin) < 1e-6) aMax = aMin + 0.1;
+      const aPadSpan = (aMax - aMin) * 0.12;
+      const aLo = aMin - (boState.acqType === "ucb" ? aPadSpan : 0);
+      const aHi = aMax + aPadSpan;
+      const ayMap = v => ACQ_SVG_H - ACQ_PAD_B - ((v - aLo) / (aHi - aLo)) * (ACQ_SVG_H - ACQ_PAD_T - ACQ_PAD_B);
+
+      let aHtml = `
+        <rect x="${PLOT_PAD_L}" y="${ACQ_PAD_T}" width="${ACQ_SVG_W - PLOT_PAD_L - PLOT_PAD_R}" height="${ACQ_SVG_H - ACQ_PAD_T - ACQ_PAD_B}" fill="#F8FAFC" stroke="#E2E8F0"/>
+      `;
+      for (let xt = 0; xt <= 10; xt += 2) {
+        const px = xMap(xt);
+        aHtml += `<line x1="${px.toFixed(1)}" y1="${ACQ_PAD_T}" x2="${px.toFixed(1)}" y2="${ACQ_SVG_H - ACQ_PAD_B}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        aHtml += `<text x="${px.toFixed(1)}" y="${ACQ_SVG_H - 10}" text-anchor="middle" font-size="11" fill="#64748B">x=${xt}</text>`;
+      }
+      const acqBaseY = ayMap(aLo);
+      const acqLinePts = gridPreds.map(g => `${xMap(g.x).toFixed(1)},${ayMap(g.acq).toFixed(1)}`);
+      const acqAreaPts = [`${xMap(0).toFixed(1)},${acqBaseY.toFixed(1)}`].concat(acqLinePts).concat([`${xMap(10).toFixed(1)},${acqBaseY.toFixed(1)}`]);
+      const acqColor = boState.acqType === "ei" ? "#0F766E" : (boState.acqType === "ucb" ? "#1D4ED8" : "#B45309");
+
+      aHtml += `<polygon points="${acqAreaPts.join(" ")}" fill="${acqColor}" fill-opacity="0.18"/>`;
+      aHtml += `<polyline points="${acqLinePts.join(" ")}" fill="none" stroke="${acqColor}" stroke-width="2.4"/>`;
+      const pyPeak = ayMap(nextPt.acq);
+      aHtml += `<line x1="${pxNext.toFixed(1)}" y1="${ACQ_PAD_T}" x2="${pxNext.toFixed(1)}" y2="${ACQ_SVG_H - ACQ_PAD_B}" stroke="#B91C1C" stroke-width="1.6" stroke-dasharray="4,3"/>`;
+      aHtml += `<circle cx="${pxNext.toFixed(1)}" cy="${pyPeak.toFixed(1)}" r="6" fill="#B91C1C" stroke="#FFFFFF" stroke-width="1.8"/>`;
+      aHtml += `<text x="${PLOT_PAD_L - 8}" y="${ACQ_PAD_T + 10}" text-anchor="end" font-size="10" fill="#64748B">${aHi.toFixed(2)}</text>`;
+      aHtml += `<text x="${PLOT_PAD_L - 8}" y="${ACQ_SVG_H - ACQ_PAD_B}" text-anchor="end" font-size="10" fill="#64748B">${aLo.toFixed(2)}</text>`;
+
+      document.getElementById("acqSvg").innerHTML = aHtml;
+
+      // Update numeric diagnostics
+      const maxSig = Math.max(...gridPreds.map(g => g.sigma));
+      document.getElementById("gprObsCount").textContent = boState.obs.length;
+      document.getElementById("gprBestY").textContent = boState.obs.length > 0 ? fBest.toFixed(3) : "-";
+      document.getElementById("gprMaxSigma").textContent = maxSig.toFixed(3);
+      document.getElementById("gprLml").textContent = model.lml.toFixed(2);
+
+      // Probe readout (04a AD showcase at x=2.0, x=5.2, x=12.0)
+      const p2 = model.predict(2.0), p5 = model.predict(5.2), p12 = model.predict(12.0);
+      document.getElementById("gprProbeText").innerHTML = `<strong>适用域不确定性探针：</strong>近样本区 <code>x=2.0</code> (μ=${p2.mu.toFixed(2)}, σ=${p2.sigma.toFixed(3)}) ｜ 空白区间 <code>x=5.2</code> (μ=${p5.mu.toFixed(2)}, σ=${p5.sigma.toFixed(3)}) ｜ 域外外推 <code>x=12.0</code> (μ=${p12.mu.toFixed(2)}, σ=<strong>${p12.sigma.toFixed(3)}</strong> ≈ σ<sub>f</sub>)。`;
+
+      // Acquisition diagnostics
+      document.getElementById("acqPeakTag").textContent = `x_next = ${nextPt.x.toFixed(2)} (${boState.acqType.toUpperCase()})`;
+      document.getElementById("acqXNext").textContent = nextPt.x.toFixed(2);
+      document.getElementById("acqMuNext").textContent = nextPt.mu.toFixed(3);
+      document.getElementById("acqSigNext").textContent = nextPt.sigma.toFixed(3);
+      document.getElementById("acqMaxVal").textContent = nextPt.acq.toFixed(4);
+
+      const traceBox = document.getElementById("boTracePills");
+      traceBox.innerHTML = boState.boHistory.length === 0
+        ? `<span class="caption">尚未执行自动选点；当前已有 ${boState.obs.length} 个初始实验点。</span>`
+        : boState.boHistory.map((h, i) => `<span class="trace-pill">Step ${i+1}: x=${h.x.toFixed(2)} → y=<strong>${h.y.toFixed(3)}</strong></span>`).join("");
+
+      // Synchronize Section 4 Kriging Believer 4-Well Batch!
+      renderKrigingBeliever();
+    }
+
+    // SVG click handler: remove if within 12px of existing point, else add per clickMode
+    document.getElementById("gprSvg").addEventListener("click", e => {
+      const svg = document.getElementById("gprSvg");
+      const rect = svg.getBoundingClientRect();
+      const svgX = ((e.clientX - rect.left) / rect.width) * GPR_SVG_W;
+      const svgY = ((e.clientY - rect.top) / rect.height) * GPR_SVG_H;
+
+      const { lo, hi } = getCurrentYBounds();
+      const yMap = y => GPR_SVG_H - GPR_PAD_B - ((y - lo) / (hi - lo)) * (GPR_SVG_H - GPR_PAD_T - GPR_PAD_B);
+      const yInv = py => lo + ((GPR_SVG_H - GPR_PAD_B - py) / (GPR_SVG_H - GPR_PAD_T - GPR_PAD_B)) * (hi - lo);
+
+      // Direct hit-test for existing observation point removal
+      let nearIdx = -1, nearDist = 13;
+      boState.obs.forEach((o, idx) => {
+        const px = xMap(o.x), py = Math.max(GPR_PAD_T, Math.min(GPR_SVG_H - GPR_PAD_B, yMap(o.y)));
+        const d = Math.hypot(svgX - px, svgY - py);
+        if (d < nearDist) { nearDist = d; nearIdx = idx; }
+      });
+
+      if (nearIdx >= 0) {
+        boState.obs.splice(nearIdx, 1);
+        renderGprAndAcq();
+        return;
+      }
+
+      if (boState.clickMode === "remove") return;
+      if (svgX < PLOT_PAD_L || svgX > GPR_SVG_W - PLOT_PAD_R) return;
+
+      const xCoord = Math.round(xInv(svgX) * 100) / 100;
+      const yCoord = boState.clickMode === "query"
+        ? PRESETS[boState.preset].fn(xCoord)
+        : Math.round(yInv(svgY) * 1000) / 1000;
+
+      boState.obs.push({ x: xCoord, y: yCoord, src: "user" });
+      renderGprAndAcq();
+    });
+
+    function runBoStep(count) {
+      const p = PRESETS[boState.preset];
+      for (let s = 0; s < count; s++) {
+        const model = fitCholeskyGpr(boState.obs, boState.kernel, boState.ell, boState.sn, boState.sf);
+        const fBest = boState.obs.length > 0 ? Math.max(...boState.obs.map(o => o.y)) : 0;
+        let bestX = 0, bestAcq = -Infinity;
+        X_GRID.forEach(x => {
+          const pr = model.predict(x);
+          const acq = computeAcqValue(pr.mu, pr.sigma, fBest, boState.acqType, boState.xi, boState.kappa);
+          if (acq > bestAcq) { bestAcq = acq; bestX = x; }
+        });
+        const yNew = p.fn(bestX);
+        boState.obs.push({ x: bestX, y: yNew, src: "bo" });
+        boState.boHistory.push({ x: bestX, y: yNew });
+      }
+      renderGprAndAcq();
+    }
+
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-preset]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadPreset(btn.dataset.preset);
+        renderGprAndAcq();
+      });
+    });
+    document.querySelectorAll("[data-kernel]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-kernel]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        boState.kernel = btn.dataset.kernel;
+        renderGprAndAcq();
+      });
+    });
+    document.querySelectorAll("[data-clickmode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-clickmode]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        boState.clickMode = btn.dataset.clickmode;
+      });
+    });
+    document.querySelectorAll("[data-acq]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-acq]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        boState.acqType = btn.dataset.acq;
+        renderGprAndAcq();
+      });
+    });
+
+    document.getElementById("ellSlider").addEventListener("input", e => { boState.ell = Number(e.target.value); renderGprAndAcq(); });
+    document.getElementById("snSlider").addEventListener("input", e => { boState.sn = Number(e.target.value); renderGprAndAcq(); });
+    document.getElementById("sfSlider").addEventListener("input", e => { boState.sf = Number(e.target.value); renderGprAndAcq(); });
+    document.getElementById("xiSlider").addEventListener("input", e => { boState.xi = Number(e.target.value); renderGprAndAcq(); });
+    document.getElementById("kappaSlider").addEventListener("input", e => { boState.kappa = Number(e.target.value); renderGprAndAcq(); });
+
+    document.getElementById("btnToggleTruth").addEventListener("click", () => { boState.showTruth = !boState.showTruth; renderGprAndAcq(); });
+    document.getElementById("btnResetPreset").addEventListener("click", () => { loadPreset(boState.preset); renderGprAndAcq(); });
+    document.getElementById("btnStepBo").addEventListener("click", () => runBoStep(1));
+    document.getElementById("btnRun5Bo").addEventListener("click", () => runBoStep(5));
+
+    // ------------------------------------------------------------
+    // 3. Multi-Objective Pareto Front & Kriging Believer 4-Well SDL
+    // ------------------------------------------------------------
+    const BASE_TCF = [
+      { name: "ITO",     sigma: 8500, eg: 3.60 },
+      { name: "AZO",     sigma: 3200, eg: 3.35 },
+      { name: "FTO",     sigma: 4800, eg: 3.85 },
+      { name: "SnO2-A",  sigma: 1500, eg: 3.40 },
+      { name: "ZnO-B",   sigma: 2900, eg: 3.20 },
+      { name: "In2O3-C", sigma: 6200, eg: 3.72 }
+    ];
+    let tcfPoints = BASE_TCF.map(d => ({ ...d }));
+
+    function computeParetoAndHV(pts) {
+      const n = pts.length;
+      const isPareto = pts.map((a, i) => {
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const b = pts[j];
+          if (b.sigma >= a.sigma && b.eg >= a.eg && (b.sigma > a.sigma || b.eg > a.eg)) return false;
+        }
+        return true;
+      });
+      const front = pts.filter((_, i) => isPareto[i]).sort((a, b) => a.sigma - b.sigma);
+      // 2D Hypervolume with ref (0, 3.00), normalized by (10000 * 1.00)
+      const refSig = 0, refEg = 3.00;
+      let hv = 0, prevSig = refSig;
+      front.forEach(pt => {
+        if (pt.sigma > prevSig && pt.eg > refEg) {
+          hv += ((pt.sigma - prevSig) / 10000) * (pt.eg - refEg);
+          prevSig = pt.sigma;
+        }
+      });
+      return { isPareto, front, hv };
+    }
+
+    function renderPareto() {
+      const { isPareto, front, hv } = computeParetoAndHV(tcfPoints);
+      document.getElementById("hvBadge").textContent = `2D Hypervolume = ${hv.toFixed(4)}`;
+
+      const svg = document.getElementById("paretoSvg");
+      const w = 440, h = 290, padL = 52, padR = 20, padT = 18, padB = 36;
+      const minSig = 500, maxSig = 10000, minEg = 3.00, maxEg = 4.05;
+      const sx = s => padL + ((s - minSig) / (maxSig - minSig)) * (w - padL - padR);
+      const sy = e => h - padB - ((e - minEg) / (maxEg - minEg)) * (h - padT - padB);
+
+      let html = `<rect x="${padL}" y="${padT}" width="${w-padL-padR}" height="${h-padT-padB}" fill="#F8FAFC" stroke="#E2E8F0"/>`;
+      [2000, 4000, 6000, 8000, 10000].forEach(s => {
+        const px = sx(s);
+        html += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${h-padB}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        html += `<text x="${px.toFixed(1)}" y="${h-16}" text-anchor="middle" font-size="10" fill="#64748B">${s}</text>`;
+      });
+      [3.2, 3.4, 3.6, 3.8, 4.0].forEach(e => {
+        const py = sy(e);
+        html += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${w-padR}" y2="${py.toFixed(1)}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        html += `<text x="${padL-6}" y="${(py+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${e.toFixed(1)}</text>`;
+      });
+
+      // Pareto staircase path
+      if (front.length > 0) {
+        let pathD = `M ${sx(minSig).toFixed(1)},${sy(front[0].eg).toFixed(1)}`;
+        front.forEach((pt, idx) => {
+          pathD += ` L ${sx(pt.sigma).toFixed(1)},${sy(pt.eg).toFixed(1)}`;
+          if (idx + 1 < front.length) {
+            pathD += ` L ${sx(pt.sigma).toFixed(1)},${sy(front[idx + 1].eg).toFixed(1)}`;
+          } else {
+            pathD += ` L ${sx(pt.sigma).toFixed(1)},${sy(minEg).toFixed(1)}`;
+          }
+        });
+        html += `<path d="${pathD}" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-dasharray="5,3"/>`;
+      }
+
+      tcfPoints.forEach((pt, i) => {
+        const cx = sx(pt.sigma), cy = sy(pt.eg);
+        const par = isPareto[i];
+        html += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${par?6:4.5}" fill="${par?"#0F766E":"#94A3B8"}" stroke="#FFFFFF" stroke-width="1.5"/>`;
+        html += `<text x="${(cx+7).toFixed(1)}" y="${(cy-4).toFixed(1)}" font-size="10" font-weight="${par?700:500}" fill="${par?"#0F766E":"#64748B"}">${pt.name}</text>`;
+      });
+      html += `<text x="${w/2}" y="${h-3}" text-anchor="middle" font-size="10.5" fill="#64748B">电导率 σ (S/cm) → 越大越好</text>`;
+      svg.innerHTML = html;
+
+      document.getElementById("paretoList").innerHTML = `当前非支配帕累托最优膜（${front.length} 个）：<strong>${front.map(f => f.name).join(" / ")}</strong>`;
+    }
+
+    document.getElementById("paretoSvg").addEventListener("click", e => {
+      const svg = document.getElementById("paretoSvg");
+      const rect = svg.getBoundingClientRect();
+      const svgX = ((e.clientX - rect.left) / rect.width) * 440;
+      const svgY = ((e.clientY - rect.top) / rect.height) * 290;
+      const padL = 52, padR = 20, padT = 18, padB = 36;
+      if (svgX < padL || svgX > 440 - padR || svgY < padT || svgY > 290 - padB) return;
+      const sigma = Math.round(500 + ((svgX - padL) / (440 - padL - padR)) * 9500);
+      const eg = Math.round((3.00 + ((290 - padB - svgY) / (290 - padT - padB)) * 1.05) * 100) / 100;
+      tcfPoints.push({ name: `Cand-${tcfPoints.length - 5}`, sigma, eg });
+      renderPareto();
+    });
+
+    document.getElementById("btnAddPareto").addEventListener("click", () => {
+      const sigma = Math.max(500, Math.min(10000, Number(document.getElementById("inpSigma").value) || 7000));
+      const eg = Math.max(3.00, Math.min(4.05, Number(document.getElementById("inpEg").value) || 3.70));
+      tcfPoints.push({ name: `Cand-${tcfPoints.length - 5}`, sigma, eg });
+      renderPareto();
+    });
+    document.getElementById("btnResetPareto").addEventListener("click", () => {
+      tcfPoints = BASE_TCF.map(d => ({ ...d }));
+      renderPareto();
+    });
+    renderPareto();
+
+    // Kriging Believer 4-Well Batch Simulator (driven by live boState)
+    let currentKbWells = [];
+    function computeBatchComparisons() {
+      const baseModel = fitCholeskyGpr(boState.obs, boState.kernel, boState.ell, boState.sn, boState.sf);
+      const fBest0 = boState.obs.length > 0 ? Math.max(...boState.obs.map(o => o.y)) : 0;
+
+      // Naive Top-4: highest 4 grid points by acquisition
+      const scored = X_GRID.map(x => {
+        const pr = baseModel.predict(x);
+        return { x, mu: pr.mu, sigma: pr.sigma, acq: computeAcqValue(pr.mu, pr.sigma, fBest0, boState.acqType, boState.xi, boState.kappa) };
+      });
+      const naiveSorted = scored.slice().sort((a, b) => b.acq - a.acq);
+      const naive4 = naiveSorted.slice(0, 4).map(d => d.x);
+
+      // Kriging Believer 4-Well: sequentially hallucinate (x_well, mu(x_well))
+      const obsTmp = boState.obs.map(o => ({ ...o }));
+      const kb4 = [];
+      for (let w = 0; w < 4; w++) {
+        const mTmp = fitCholeskyGpr(obsTmp, boState.kernel, boState.ell, boState.sn, boState.sf);
+        const fB = obsTmp.length > 0 ? Math.max(...obsTmp.map(o => o.y)) : 0;
+        let bestX = 0, bestAcq = -Infinity, bestMu = 0;
+        X_GRID.forEach(x => {
+          if (kb4.some(kx => Math.abs(kx - x) < 1e-4)) return;
+          const pr = mTmp.predict(x);
+          const acq = computeAcqValue(pr.mu, pr.sigma, fB, boState.acqType, boState.xi, boState.kappa);
+          if (acq > bestAcq) { bestAcq = acq; bestX = x; bestMu = pr.mu; }
+        });
+        kb4.push(bestX);
+        obsTmp.push({ x: bestX, y: bestMu, src: "kb" });
+      }
+      return { scored, naive4, kb4 };
+    }
+
+    function renderKrigingBeliever() {
+      const { scored, naive4, kb4 } = computeBatchComparisons();
+      currentKbWells = kb4;
+
+      const svg = document.getElementById("kbSvg");
+      const w = 440, h = 250, padL = 42, padR = 16, padT = 18, padB = 30;
+      const { lo, hi } = getCurrentYBounds();
+      const sx = x => padL + (x / 10) * (w - padL - padR);
+      const sy = y => Math.max(padT, Math.min(h - padB, h - padB - ((y - lo) / (hi - lo)) * (h - padT - padB)));
+
+      let html = `<rect x="${padL}" y="${padT}" width="${w-padL-padR}" height="${h-padT-padB}" fill="#F8FAFC" stroke="#E2E8F0"/>`;
+      const up = scored.map(g => `${sx(g.x).toFixed(1)},${sy(g.mu + 2 * g.sigma).toFixed(1)}`);
+      const dn = scored.slice().reverse().map(g => `${sx(g.x).toFixed(1)},${sy(g.mu - 2 * g.sigma).toFixed(1)}`);
+      html += `<polygon points="${up.concat(dn).join(" ")}" fill="#3B82F6" fill-opacity="0.16"/>`;
+      const muLine = scored.map(g => `${sx(g.x).toFixed(1)},${sy(g.mu).toFixed(1)}`).join(" ");
+      html += `<polyline points="${muLine}" fill="none" stroke="#1D4ED8" stroke-width="2"/>`;
+
+      // Naive Top-4 vertical markers (red diamonds at bottom)
+      naive4.forEach(x => {
+        const px = sx(x), py = h - padB - 10;
+        html += `<polygon points="${px},${py-6} ${px+5},${py} ${px},${py+6} ${px-5},${py}" fill="#B91C1C" fill-opacity="0.85"/>`;
+      });
+      // Kriging Believer 4-Well markers (teal lines + circles)
+      kb4.forEach((x, idx) => {
+        const px = sx(x);
+        const g = scored.find(it => Math.abs(it.x - x) < 0.03) || scored[0];
+        const py = sy(g.mu);
+        html += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${h-padB}" stroke="#0F766E" stroke-dasharray="3,3" stroke-width="1.3"/>`;
+        html += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5.5" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.5"/>`;
+        html += `<text x="${(px+5).toFixed(1)}" y="${padT+12+idx*12}" font-size="9.5" fill="#0F766E" font-weight="700">W${idx+1}:${x.toFixed(2)}</text>`;
+      });
+      html += `<text x="${w/2}" y="${h-8}" text-anchor="middle" font-size="10" fill="#64748B">◆ 红菱形: Naive Top-4 ｜ ● 青圆点: Kriging Believer 4-Well</text>`;
+      svg.innerHTML = html;
+
+      document.getElementById("kbNaiveReadout").textContent = `[${naive4.map(v => v.toFixed(2)).join(", ")}]`;
+      document.getElementById("kbBatchReadout").textContent = `[${kb4.map(v => v.toFixed(2)).join(", ")}]`;
+    }
+
+    document.getElementById("btnRunKbBatch").addEventListener("click", () => {
+      const p = PRESETS[boState.preset];
+      currentKbWells.forEach(x => {
+        const y = p.fn(x);
+        boState.obs.push({ x, y, src: "kb" });
+        boState.boHistory.push({ x, y });
+      });
+      renderGprAndAcq();
+    });
+
+    // Initial GPR & BO render
+    loadPreset("bimodal");
+    renderGprAndAcq();
+
+    // ------------------------------------------------------------
+    // 4. Search Filter & Back to Top
+    // ------------------------------------------------------------
+    document.getElementById("searchInput").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("section[data-keywords]").forEach(sec => {
+        const hay = (sec.dataset.keywords + " " + sec.textContent).toLowerCase();
+        sec.classList.toggle("section-hidden", q !== "" && !hay.includes(q));
+      });
+    });
+
+    const backBtn = document.getElementById("backToTop");
+    window.addEventListener("scroll", () => {
+      backBtn.classList.toggle("visible", window.scrollY > 400);
+    });
+    backBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+</html>

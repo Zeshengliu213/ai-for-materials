@@ -13,6 +13,7 @@
 
   var SOLUTION_STORAGE_KEY = "ai4m-solution-revealed";
   var PROGRESS_STORAGE_KEY = "ai4m-progress";
+  var QUIZ_STORAGE_KEY = "ai4m-quiz-state";
   var THEME_STORAGE_KEY = "ai4m-theme";
 
   /* ------------------------------------------------------- screen readers */
@@ -147,7 +148,7 @@
 
   function mountAi4mStyle(pyodide) {
     var base = getAssetsBaseUrl() + "py/";
-    var files = ["ai4m_style.py", "ai4m.mplstyle"];
+    var files = ["ai4m_style.py", "ai4m.mplstyle", "math4ai_style.py", "math4ai.mplstyle"];
     try { pyodide.FS.mkdirTree("/home/pyodide"); } catch (e) { /* exists */ }
     return Promise.all(files.map(function (name) {
       return fetch(base + name)
@@ -676,7 +677,10 @@
     if (reset) {
       reset.addEventListener("click", function () {
         if (!window.confirm("确定清空记录的全部学习进度吗？此操作不可撤销。")) return;
-        try { localStorage.removeItem(PROGRESS_STORAGE_KEY); } catch (e) { /* ignore */ }
+        try {
+          localStorage.removeItem(PROGRESS_STORAGE_KEY);
+          localStorage.removeItem(QUIZ_STORAGE_KEY);
+        } catch (e) { /* ignore */ }
         paintProgress();
         if (canUseApi && currentUser) {
           apiFetch("/api/progress", {
@@ -695,6 +699,85 @@
       if (!event.key || event.key === PROGRESS_STORAGE_KEY) paintProgress();
     });
   }
+
+    /* ------------------------------------------------------ lesson quizzes */
+
+    function readQuizState() {
+      try {
+        var raw = localStorage.getItem(QUIZ_STORAGE_KEY);
+        var parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeQuizState(state) {
+      try {
+        localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) { /* quiz feedback remains usable when storage is unavailable */ }
+    }
+
+    function initQuizzes() {
+      document.querySelectorAll(".quiz-section[data-quiz-key]").forEach(function (quiz) {
+        var key = quiz.getAttribute("data-quiz-key");
+        var questions = Array.prototype.slice.call(quiz.querySelectorAll("[data-quiz-question]"));
+        if (!key || !questions.length) return;
+
+        var state = readQuizState();
+        var saved = state[key] && typeof state[key] === "object" ? state[key] : {};
+        var answered = 0;
+
+        questions.forEach(function (question, questionIndex) {
+          var options = Array.prototype.slice.call(question.querySelectorAll("[data-quiz-option]"));
+          var explanation = question.querySelector("[data-quiz-explanation]");
+          var previous = saved[String(questionIndex)];
+
+          function choose(optionIndex, persist) {
+            var selected = options[optionIndex];
+            if (!selected) return;
+            options.forEach(function (option, index) {
+              option.disabled = true;
+              option.classList.toggle("is-selected", index === optionIndex);
+              option.classList.toggle("is-correct", option.getAttribute("data-correct") === "true");
+            });
+            if (explanation) explanation.hidden = false;
+            question.setAttribute("data-answered", "true");
+            answered += 1;
+            if (persist) {
+              var nextState = readQuizState();
+              if (!nextState[key] || typeof nextState[key] !== "object") nextState[key] = {};
+              nextState[key][String(questionIndex)] = {
+                selected: optionIndex,
+                correct: selected.getAttribute("data-correct") === "true",
+              };
+              writeQuizState(nextState);
+            }
+          }
+
+          if (previous && Number.isInteger(previous.selected)) {
+            choose(previous.selected, false);
+          } else {
+            options.forEach(function (option, optionIndex) {
+              option.addEventListener("click", function () {
+                if (question.getAttribute("data-answered") === "true") return;
+                choose(optionIndex, true);
+                if (answered === questions.length) {
+                  var complete = quiz.querySelector("[data-quiz-complete]");
+                  if (complete) complete.hidden = false;
+                  setDone(key, true);
+                }
+              });
+            });
+          }
+        });
+
+        if (answered === questions.length) {
+          var complete = quiz.querySelector("[data-quiz-complete]");
+          if (complete) complete.hidden = false;
+        }
+      });
+    }
 
   /* ------------------------------------------------------------------ toc */
 
@@ -923,6 +1006,7 @@
     initSiteSearch();
     initToc();
     initProgress();
+    initQuizzes();
     initAuth();
     initSolutionGate();
     initResponsiveDisclosures();

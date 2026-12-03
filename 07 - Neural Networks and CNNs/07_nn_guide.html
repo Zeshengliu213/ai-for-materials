@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07 · 神经网络与卷积网络：深层训练动力学、不确定性与显微视觉（互动演示讲义）</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F5F9;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --accent: #B45309;
+      --accent-light: #FFFBEB;
+      --accent-border: #FDE68A;
+      --danger: #B91C1C;
+      --danger-light: #FEF2F2;
+      --danger-border: #FECACA;
+      --teal: #0F766E;
+      --teal-light: #F0FDFA;
+      --teal-border: #99F6E4;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    section:first-of-type {
+      border-top: none;
+    }
+
+    /* Typography */
+    h1, h2, h3 {
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    h1 {
+      font-size: 2.125rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    p {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-lead {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 760px;
+      margin-bottom: 28px;
+    }
+
+    .caption {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    /* Linear Icons */
+    .icon {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 250, 252, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-link {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background: var(--surface);
+      color: var(--primary);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 170px;
+      padding: 6px 10px 6px 32px;
+      font-size: 0.8125rem;
+      font-family: var(--font-sans);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, width 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      width: 210px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 48px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-desc {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 720px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: #1E40AF;
+      border-color: #1E40AF;
+    }
+
+    .btn-teal {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+    }
+
+    .btn-teal:hover {
+      background: #115E59;
+      border-color: #115E59;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      font-family: var(--font-mono);
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .grid-2 > *, .grid-3 > *, .kpi-grid > *, .stepper-4 > *, .metric-strip > * {
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-subtle {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+    }
+
+    /* Callouts */
+    .callout {
+      display: flex;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: 20px;
+    }
+
+    .callout-info {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: #1E3A8A;
+    }
+
+    .callout-warn {
+      background: var(--accent-light);
+      border-color: var(--accent-border);
+      color: #78350F;
+    }
+
+    .callout-danger {
+      background: var(--danger-light);
+      border-color: var(--danger-border);
+      color: #7F1D1D;
+    }
+
+    .callout-teal {
+      background: var(--teal-light);
+      border-color: var(--teal-border);
+      color: #134E4A;
+    }
+
+    .callout p {
+      color: inherit;
+      font-size: 0.9375rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8rem;
+      letter-spacing: 0.02em;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tag-primary {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .tag-warn {
+      background: var(--accent-light);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .tag-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .tag-teal {
+      background: var(--teal-light);
+      color: var(--teal);
+      border-color: var(--teal-border);
+    }
+
+    /* Interactive Stepper */
+    .stepper-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: all 0.15s;
+    }
+
+    .step-btn:hover {
+      border-color: var(--primary-border);
+    }
+
+    .step-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .step-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .step-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Slider */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 12px 0;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Collapsible / Details */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-top: 16px;
+    }
+
+    summary {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details[open] summary {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Bar Chart (CSS) */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 195px 1fr 78px;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-row:last-child {
+      border-bottom: none;
+    }
+
+    .bar-label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 22px;
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 4px;
+      transition: width 0.35s ease;
+    }
+
+    .bar-fill.baseline { background: #94A3B8; }
+    .bar-fill.teal { background: var(--teal); }
+    .bar-fill.warn { background: var(--accent); }
+    .bar-fill.danger { background: var(--danger); }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    svg.chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Control Strip & Metric Pills */
+    .ctrl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .ctrl-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text);
+      min-width: 82px;
+    }
+
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .metric-cell {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+    }
+
+    .metric-cell .m-k {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .metric-cell .m-v {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .kernel-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      gap: 4px;
+      margin-top: 8px;
+    }
+
+    .kernel-cell {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    /* Search Highlight / Filter */
+    .section-hidden {
+      display: none;
+    }
+
+    /* Back to Top */
+    .back-to-top {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .back-to-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .back-to-top:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    footer {
+      padding: 36px 0;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .stepper-4 { grid-template-columns: repeat(2, 1fr); }
+      .metric-strip { grid-template-columns: repeat(2, 1fr); }
+      .bar-row { grid-template-columns: 135px 1fr 62px; }
+      .nav-links { display: none; }
+      .navbar-inner { gap: 10px; padding: 10px 16px; }
+      .brand span:last-child { font-size: 0.85rem; }
+      .search-box { flex: 1; min-width: 0; max-width: 150px; }
+      .search-input, .search-input:focus { width: 100%; min-width: 0; }
+      .slider-wrap { flex-wrap: wrap; }
+      .table-wrap { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">07</span>
+        <span>神经网络与 CNN</span>
+      </a>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-roadmap" class="nav-link">学习路线</a>
+        <a href="#sec-mlp-sandbox" class="nav-link">激活与折叠</a>
+        <a href="#sec-autograd" class="nav-link">清零与多任务</a>
+        <a href="#sec-vanishing" class="nav-link">梯度与初始化</a>
+        <a href="#sec-dynamics-sandbox" class="nav-link">动力学与MC-Dropout</a>
+        <a href="#sec-cnn-sandbox" class="nav-link">卷积与感受野</a>
+        <a href="#sec-resnet-unet" class="nav-link">ResNet与U-Net</a>
+      </nav>
+      <div class="search-box">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="筛选章节或关键词..." aria-label="筛选章节" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="7" r="2.5"/><circle cx="19" cy="17" r="2.5"/><path d="M7.3 7.2 10 10.6M7.3 16.8 10 13.4M14.2 10.9 16.8 8.3M14.2 13.1 16.8 15.7"/></svg>
+        AI for Materials · 第 7 讲（07a–07c）
+      </div>
+      <h1>神经网络、深层训练动力学与显微视觉语义分割</h1>
+      <p class="hero-desc">
+        在浏览器中免装 Python 动手实验：亲手训练非线性 MLP 折叠 <code>XOR</code> 空间，观测 <code>Adam</code> 与 <code>SGD</code> 在病态峡谷中的收敛轨迹、<code>MC Dropout</code> 如何触发分布外（OOD）大分子预警，以及 <code>3×3</code> 卷积核与 <code>Mini U-Net</code> 如何完成金相析出相体视学定量分割。
+      </p>
+      <div class="hero-actions">
+        <a href="#sec-mlp-sandbox" class="btn btn-primary">
+          <span>进入激活与折叠沙盒</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </a>
+        <a href="#sec-dynamics-sandbox" class="btn">
+          <span>训练动力学与 MC Dropout</span>
+        </a>
+        <a href="#sec-cnn-sandbox" class="btn btn-teal">
+          <span>CNN 卷积核与感受野</span>
+        </a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">8 层深网第 1 层梯度</div>
+          <div class="kpi-value" style="color: var(--primary);">1.05</div>
+          <div class="kpi-sub">ReLU vs Sigmoid (4.91e-5)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">OOD 超大分子预警</div>
+          <div class="kpi-value" style="color: var(--danger);">σ̂ = 1.473</div>
+          <div class="kpi-sub">AqSolDB ID σ̂ = 0.298 的 4.9×</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">四类金相组织分类</div>
+          <div class="kpi-value" style="color: var(--teal);">100.0%</div>
+          <div class="kpi-sub">14,340 参数 CNN vs MLP 34.0%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Mini U-Net 体视学分割</div>
+          <div class="kpi-value">IoU 0.928</div>
+          <div class="kpi-sub">面积分数 A<sub>A</sub> 误差 15.3% → 0.6%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 4-Step Chapter Roadmap -->
+    <section id="sec-roadmap" data-keywords="路线图 感知机 空间折叠 梯度优化 MC Dropout CNN ResNet U-Net 体视学">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        1. 第七讲四阶学习路线图（07a → 07c）
+      </h2>
+      <p class="section-lead">
+        点击下方四个阶段卡片，贯通从“单层感知机线性局限”到“显微镜像素级定量表征”的知识脉络：
+      </p>
+
+      <div class="stepper-4" id="roadmapStepper">
+        <button class="step-btn active" data-step="0">
+          <span class="step-num">STEP 01 · 07a</span>
+          <span class="step-title">非线性激活与空间折叠</span>
+        </button>
+        <button class="step-btn" data-step="1">
+          <span class="step-num">STEP 02 · 07b</span>
+          <span class="step-title">梯度传播与优化器</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">STEP 03 · 07b</span>
+          <span class="step-title">MC Dropout 认知不确定性</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">STEP 04 · 07c</span>
+          <span class="step-title">CNN 卷积与 ResNet/U-Net</span>
+        </button>
+      </div>
+
+      <div class="card" id="roadmapDetailCard">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+          <h3 id="roadmapTitle" style="margin: 0;">Step 01 · 非线性激活与空间折叠（07a）</h3>
+          <span id="roadmapTag" class="tag tag-primary">XOR · 万能逼近 · autograd</span>
+        </div>
+        <p id="roadmapDesc">
+          纯线性网络无论叠多少层都会坍缩为等效单层变换 W<sup>(2)</sup>(W<sup>(1)</sup>x + b<sup>(1)</sup>) + b<sup>(2)</sup> = W<sub>eff</sub>x + b<sub>eff</sub>。加入非线性激活 σ（ReLU / Tanh / GELU）后，隐藏层可将线性不可分的 XOR 对角点折叠重合，并利用 ReLU 折线铰链实现任意连续势能面（如 Morse 势）的万能逼近；配合 PyTorch 动态计算图 <code>autograd</code> 与硬参数共享实现 TCO 带隙/形成能多任务联合预测。
+        </p>
+      </div>
+    </section>
+
+    <!-- Section 2: Sandbox 1 - MLP Activation & Hidden-Layer Decision Boundary -->
+    <section id="sec-mlp-sandbox" data-keywords="MLP 激活函数 ReLU Tanh GELU Linear XOR 空间折叠 决策边界 同心环 旋节线">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15c5-6 13-6 18 0"/></svg>
+        2. 交互沙盒一：MLP 非线性激活与隐藏层空间折叠
+      </h2>
+      <p class="section-lead">
+        在真实 JS 前向与反向传播引擎中对比 <code>Linear</code>、<code>ReLU</code>、<code>Tanh</code> 与 <code>GELU</code>。切换数据集与隐藏层宽度 <code>H</code>，点击 <strong>Train 200 Steps</strong> 实时运行梯度下降，或加载最优权重直接观察 <code>H=2</code> 隐藏空间的几何折叠！
+      </p>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="ctrl-row">
+          <span class="ctrl-label">数据集</span>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-mlp-ds="xor">XOR 异或</button>
+            <button class="tab-btn" data-mlp-ds="rings">Concentric Rings 同心环</button>
+            <button class="tab-btn" data-mlp-ds="spinodal">Spinodal 相边界</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label">激活函数 σ</span>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn" data-mlp-act="linear">Linear (无非线性)</button>
+            <button class="tab-btn active" data-mlp-act="relu">ReLU</button>
+            <button class="tab-btn" data-mlp-act="tanh">Tanh</button>
+            <button class="tab-btn" data-mlp-act="gelu">GELU</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row" style="justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <span class="ctrl-label">隐藏宽度 H</span>
+            <div class="tabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-mlp-h="2">H = 2</button>
+              <button class="tab-btn" data-mlp-h="4">H = 4</button>
+              <button class="tab-btn" data-mlp-h="8">H = 8</button>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="mlpTrainBtn" class="btn btn-primary btn-sm">Train 200 Steps</button>
+            <button id="mlpPresetBtn" class="btn btn-teal btn-sm">Load Optimal Preset</button>
+            <button id="mlpResetBtn" class="btn btn-sm">Reset</button>
+          </div>
+        </div>
+
+        <div class="metric-strip">
+          <div class="metric-cell">
+            <div class="m-k">已训练步数 (Epoch)</div>
+            <div id="mlpEpochVal" class="m-v">0</div>
+          </div>
+          <div class="metric-cell">
+            <div class="m-k">交叉熵损失 (BCE)</div>
+            <div id="mlpLossVal" class="m-v">0.693</div>
+          </div>
+          <div class="metric-cell">
+            <div class="m-k">分类准确率 (Acc)</div>
+            <div id="mlpAccVal" class="m-v" style="color: var(--primary);">100.0%</div>
+          </div>
+          <div class="metric-cell">
+            <div class="m-k">网络参数量 (2→H→1)</div>
+            <div id="mlpParamVal" class="m-v">9</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <h3 style="margin-bottom: 6px;">输入空间 (x<sub>1</sub>, x<sub>2</sub>) 概率热图与 p = 0.5 决策边界</h3>
+          <svg id="mlpBoundarySvg" class="chart-svg" viewBox="0 0 420 330" aria-label="MLP输入空间决策边界图"></svg>
+          <div class="legend-row">
+            <span><strong style="color: #1D4ED8;">●</strong> 类别 0 (α 相)</span>
+            <span><strong style="color: #B91C1C;">■</strong> 类别 1 (β 相)</span>
+            <span><strong style="color: #0F172A;">━</strong> p = 0.5 等高线</span>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <h3 id="mlpHiddenTitle" style="margin-bottom: 6px;">隐藏空间 (h<sub>1</sub>, h<sub>2</sub>) 几何折叠与线性可分超平面</h3>
+          <svg id="mlpHiddenSvg" class="chart-svg" viewBox="0 0 420 330" aria-label="隐藏空间折叠或超平面划分图"></svg>
+          <p id="mlpHiddenNote" class="caption" style="margin-top: 8px;">
+            当 H = 2 时，输出层只能在 (h<sub>1</sub>, h<sub>2</sub>) 平面内画一条直线；ReLU 将 XOR 的 (1,0) 与 (0,1) 折叠到同一点 (0.5, 0.0)，从而一刀分开。
+          </p>
+        </div>
+      </div>
+
+      <div id="mlpInsightBox" class="callout callout-info">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <p id="mlpInsightText">
+          <strong>几何本质：</strong>线性激活函数 <code>Linear</code> 无论堆叠多少隐藏层或多少神经元（H = 2, 4, 8），其复合映射依然只是输入空间中的<strong>一条直线超平面</strong>，无法切分 XOR 或 Concentric Rings。
+        </p>
+      </div>
+    </section>
+
+    <!-- Section 3: zero_grad() Trap, Universal Approximation & Multi-Task Learning -->
+    <section id="sec-autograd" data-keywords="zero_grad 梯度累加 万能逼近 Morse势能 多任务学习 硬参数共享 AqSolDB NOMAD">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+        3. Autograd 梯度清零陷阱、万能逼近与多任务共享表征
+      </h2>
+      <p class="section-lead">
+        掌握 PyTorch 动态计算图最致命的新手 Bug（忘记 <code>optimizer.zero_grad()</code>），理解“宽而浅 vs. 窄而深”与多任务硬参数共享的物理正则化收益。
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <div class="card" style="border-color: var(--danger-border);">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <span class="tag tag-danger">经典致命陷阱</span>
+            <h3 style="margin: 0;">忘记 <code>optimizer.zero_grad()</code> 导致梯度累加</h3>
+          </div>
+          <p style="font-size: 0.9375rem;">
+            PyTorch 默认将每次 <code>loss.backward()</code> 算出的新梯度<strong>累加（+=）</strong>到 <code>param.grad</code> 中。若不手动清零，第 t 步更新的其实是前 t 步历史梯度的总和，在 Yalkowsky <code>log S – log P</code> 拟合中会导致参数剧烈过冲发散。
+          </p>
+          <pre><code>for epoch in range(200):
+    optimizer.zero_grad()   # 1. 必先清零历史梯度！
+    loss = mse(model(x), y) # 2. 前向计算与构图
+    loss.backward()         # 3. 反向传播计算 ∂L/∂θ
+    optimizer.step()        # 4. 按优化器规则更新参数</code></pre>
+        </div>
+
+        <div class="card" style="border-color: var(--teal-border);">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <span class="tag tag-teal">硬参数共享多任务 (07a)</span>
+            <h3 style="margin: 0;">TCO 氧化物的带隙 E<sub>g</sub> 与形成能 ΔH<sub>f</sub> 联合学习</h3>
+          </div>
+          <p style="font-size: 0.9375rem;">
+            在小样本 NOMAD TCO 数据集（<code>n<sub>train</sub> = 240</code>）上，共享主干网络 Φ(x) 同时输出双任务头，通过联合损失 <code>L<sub>total</sub> = L<sub>Eg</sub> + λ L<sub>ΔHf</sub></code> 迫使主干学习对晶体电子与热力学均普适的底层表征。
+          </p>
+          <div class="card-subtle" style="margin-top: 10px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span>带隙 E<sub>g</sub>（单任务 → 多任务）</span>
+              <strong style="color: var(--teal); font-family: var(--font-mono);">R²: 0.910 → 0.912</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>形成能 ΔH<sub>f</sub>（共享隐式正则）</span>
+              <strong style="color: var(--primary); font-family: var(--font-mono);">R² = 0.693 (联合收敛)</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>万能逼近定理：ReLU 折线铰链合成 Morse 势能面</h3>
+          <p style="font-size: 0.9375rem;">
+            用单隐藏层 ReLU 神经元拟合一维双原子 Morse 势 <code>E(r) = D<sub>e</sub>(1 - exp(-a(r - r<sub>e</sub>)))² - D<sub>e</sub></code>（D<sub>e</sub>=1.0 eV, r<sub>e</sub>=1.35 Å, a=1.8），每个 ReLU 提供一段斜率转折：
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>隐藏神经元 M</th><th>参数量</th><th>MAE (eV)</th><th>最大误差 (eV)</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>M = 2</td><td>7</td><td>0.3980</td><td>3.1095</td></tr>
+                <tr><td>M = 6</td><td>19</td><td>0.4094</td><td>3.0673</td></tr>
+                <tr><td>M = 16</td><td>49</td><td>0.0640</td><td>0.5252</td></tr>
+                <tr><td><strong>M = 48</strong></td><td><strong>145</strong></td><td><strong style="color: var(--primary);">0.0146</strong></td><td><strong style="color: var(--primary);">0.0970</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>宽度 vs. 深度：AqSolDB 基准与树模型的理性对比</h3>
+          <p style="font-size: 0.9375rem;">
+            在 9,482 个分子的 17 维纯表格描述符上，三层深窄 MLP 比单层浅宽 MLP 泛化更优，但表格数据中随机森林仍占上风——深度学习真正的统治战场在图像与图谱：
+          </p>
+          <div class="bar-row">
+            <div class="bar-label">浅宽 MLP [17→256→1]</div>
+            <div class="bar-track"><div class="bar-fill warn" style="width: 91.7%;"></div></div>
+            <div class="bar-val">1.375</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">深窄 MLP [17→96→64→32→1]</div>
+            <div class="bar-track"><div class="bar-fill" style="width: 88.6%;"></div></div>
+            <div class="bar-val">1.329</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">随机森林 (100 棵树)</div>
+            <div class="bar-track"><div class="bar-fill teal" style="width: 79.0%;"></div></div>
+            <div class="bar-val">1.185</div>
+          </div>
+          <p class="caption" style="margin-top: 8px;">注：指标为测试集 RMSE（越低越好）；深窄 MLP (10,049 参数, R²=0.683) 优于浅宽 MLP (4,865 参数, R²=0.661)。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Vanishing Gradients, Init & BatchNorm Trap -->
+    <section id="sec-vanishing" data-keywords="梯度消失 Sigmoid ReLU Kaiming Xavier 初始化 BatchNorm train eval">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 17V9M12 17V5M17 17v-6"/></svg>
+        4. 深层梯度消失、方差保持初始化与 BatchNorm 陷阱
+      </h2>
+      <p class="section-lead">
+        双层 MLP 手写反向传播与 PyTorch <code>autograd</code> 对拍误差可达 <code>1.11e-16</code>。一旦网络加深到 8 层，错误的激活函数或权重尺度会让第一层几乎彻底收不到梯度信号。
+      </p>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <h3 style="margin: 0;">8 层深网定量探针（07b 实测数据对比）</h3>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-probe="act">不同激活函数第 1 层梯度范数</button>
+            <button class="tab-btn" data-probe="init">不同初始化 vs BatchNorm 激活尺度</button>
+          </div>
+        </div>
+        <div id="probeBars"></div>
+        <p id="probeNote" class="caption" style="margin-top: 10px;">
+          Sigmoid 最大导数仅 0.25，连乘 7 次后 0.25<sup>7</sup> ≈ 6.1e-5，第 1 层梯度范数暴跌至 4.91e-5（把 lr 放大 10 倍只会炸毁最后一层，救不了浅层）。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>方差保持初始化公式</h3>
+          <p style="font-size: 0.9375rem;">
+            为保证前向激活方差与反向梯度方差跨层不衰减、不爆炸：
+          </p>
+          <div class="card-subtle" style="margin-bottom: 10px;">
+            <div style="font-weight: 600; color: var(--primary);">Kaiming (He) 初始化 · 适配 ReLU / SiLU / GELU</div>
+            <div style="font-family: var(--font-mono); font-size: 0.9rem; margin-top: 4px;">Var(W) = 2 / n<sub>in</sub></div>
+            <p class="caption" style="margin-top: 4px;">分子中的 2 恰好补偿 ReLU 砍掉负半轴造成的 50% 方差损失（8 层激活 std = 0.752）。</p>
+          </div>
+          <div class="card-subtle">
+            <div style="font-weight: 600; color: var(--teal);">Xavier (Glorot) 初始化 · 适配 Tanh / Sigmoid</div>
+            <div style="font-family: var(--font-mono); font-size: 0.9rem; margin-top: 4px;">Var(W) = 2 / (n<sub>in</sub> + n<sub>out</sub>)</div>
+            <p class="caption" style="margin-top: 4px;">兼顾前向输入维度 n<sub>in</sub> 与反向输出维度 n<sub>out</sub> 的方差平衡。</p>
+          </div>
+        </div>
+
+        <div class="card" style="border-color: var(--accent-border);">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <span class="tag tag-warn">推理期高频 Bug</span>
+            <h3 style="margin: 0;">BatchNorm 的 <code>train()</code> vs <code>eval()</code> 陷阱</h3>
+          </div>
+          <p style="font-size: 0.9375rem;">
+            <code>nn.BatchNorm1d</code> 在 <code>train()</code> 模式下使用<strong>当前小批量的均值与方差</strong>（若 <code>batch_size=1</code> 直接报错崩溃！）；在 <code>eval()</code> 模式下才冻结并使用训练期滑动统计量 <code>running_mean / running_var</code>。
+          </p>
+          <div class="callout callout-warn" style="margin-top: 10px;">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            <p><strong>安全单样本 MC Dropout 规范（07d 习题 5）：</strong>当模型同时含 <code>BatchNorm</code> 与 <code>Dropout</code> 时，必须先 <code>model.eval()</code> 锁住 BN，再仅把 <code>isinstance(m, nn.Dropout)</code> 的层设为 <code>m.train()</code>！</p>
+          </div>
+        </div>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看参考代码：含 BatchNorm 的安全单样本 MC Dropout 推理模板</span>
+          <span class="caption">展开 / 折叠</span>
+        </summary>
+        <pre><code>def safe_mc_dropout_predict(model, x_single, T=40):
+    model.eval()  # 先锁住 BatchNorm 使用全局 running_mean / running_var
+    for m in model.modules():
+        if isinstance(m, (nn.Dropout, nn.Dropout2d)):
+            m.train()  # 仅对 Dropout 层恢复随机失活！
+    with torch.no_grad():
+        preds = torch.stack([model(x_single) for _ in range(T)], dim=0)
+    return preds.mean(dim=0), preds.std(dim=0)</code></pre>
+      </details>
+    </section>
+
+    <!-- Section 5: Sandbox 2 - Training Dynamics & MC-Dropout OOD Uncertainty -->
+    <section id="sec-dynamics-sandbox" data-keywords="学习率 Learning Rate Batch Size Weight Decay Adam SGD Momentum 病态峡谷 MC Dropout OOD 不确定性">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        5. 交互沙盒二：训练动力学超参数诊断与 MC-Dropout OOD 预警
+      </h2>
+      <p class="section-lead">
+        本节提供两组互补交互实验：<strong>5A</strong> 在真实迭代优化器上调节超参数诊断收敛慢、梯度爆炸与病态峡谷振荡；<strong>5B</strong> 在 1D 随机前向网络上观测分布内、空白区与分布外（OOD）认知不确定性膨胀。
+      </p>
+
+      <!-- Panel A: Training Dynamics -->
+      <div id="dynPanelOptim" style="margin-bottom: 36px;">
+        <h3 style="margin-bottom: 12px; color: var(--primary);">5A. 训练动力学：Learning Rate / Batch Size / Weight Decay / 优化器</h3>
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="slider-wrap" style="margin-top: 0;">
+            <label for="lrSlider" style="font-weight: 600; font-size: 0.875rem; min-width: 120px;">Learning Rate (η):</label>
+            <input id="lrSlider" type="range" min="0" max="8" step="1" value="5" />
+            <span id="lrReadout" style="font-family: var(--font-mono); font-weight: 700; color: var(--primary); min-width: 72px;">0.0300</span>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">优化器</span>
+            <div class="tabs" style="margin-bottom: 0;">
+              <button class="tab-btn active" data-opt="sgd">SGD</button>
+              <button class="tab-btn" data-opt="momentum">Momentum (β=0.9)</button>
+              <button class="tab-btn" data-opt="adam">Adam (自适应)</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">Batch Size</span>
+            <div class="tabs" style="margin-bottom: 0;">
+              <button class="tab-btn" data-bs="8">8 (高随机抖动)</button>
+              <button class="tab-btn active" data-bs="32">32</button>
+              <button class="tab-btn" data-bs="128">128</button>
+              <button class="tab-btn" data-bs="full">Full Batch</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row" style="margin-bottom: 0;">
+            <span class="ctrl-label">Weight Decay λ</span>
+            <div class="tabs" style="margin-bottom: 0;">
+              <button class="tab-btn" data-wd="0">0 (易过拟合)</button>
+              <button class="tab-btn" data-wd="0.0001">1e-4</button>
+              <button class="tab-btn active" data-wd="0.01">1e-2 (平滑正则)</button>
+              <button class="tab-btn" data-wd="0.1">1e-1 (强衰减)</button>
+            </div>
+          </div>
+
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="m-k">Epoch 80 Train Loss</div>
+              <div id="dynTrainLoss" class="m-v">0.038</div>
+            </div>
+            <div class="metric-cell">
+              <div class="m-k">Epoch 80 Val Loss</div>
+              <div id="dynValLoss" class="m-v" style="color: var(--primary);">0.049</div>
+            </div>
+            <div class="metric-cell">
+              <div class="m-k">κ=50 峡谷终点 Loss</div>
+              <div id="dynRavineLoss" class="m-v">0.120</div>
+            </div>
+            <div class="metric-cell">
+              <div class="m-k">动力学诊断状态</div>
+              <div id="dynStatusText" class="m-v" style="font-size: 0.9rem; color: var(--teal);">稳定收敛</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-box">
+            <h3 style="margin-bottom: 6px;">Epoch 1–80 训练 vs. 验证损失曲线</h3>
+            <svg id="dynLossSvg" class="chart-svg" viewBox="0 0 420 290" aria-label="训练与验证损失曲线"></svg>
+            <div class="legend-row">
+              <span><strong style="color: #1D4ED8;">━</strong> Train Loss</span>
+              <span><strong style="color: #B45309;">┄</strong> Validation Loss</span>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <h3 style="margin-bottom: 6px;">病态峡谷 L(w<sub>1</sub>, w<sub>2</sub>) = 0.5w<sub>1</sub><sup>2</sup> + 25w<sub>2</sub><sup>2</sup> (κ=50)</h3>
+            <svg id="dynRavineSvg" class="chart-svg" viewBox="0 0 420 290" aria-label="病态峡谷优化轨迹图"></svg>
+            <p id="dynRavineNote" class="caption" style="margin-top: 8px;">
+              陡壁方向曲率 L<sub>max</sub>=50，SGD 稳定性极限为 η &lt; 2/50 = 0.04；超过阈值即在峡谷两侧剧烈发散，而 Adam 借助二阶矩 √v̂<sub>t</sub> 自动平衡两轴步长。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel B: MC Dropout -->
+      <div id="dynPanelMc">
+        <h3 style="margin-bottom: 12px; color: var(--teal);">5B. MC-Dropout 认知不确定性与分布外（OOD）预警</h3>
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="slider-wrap" style="margin-top: 0;">
+            <label for="mcPSlider" style="font-weight: 600; font-size: 0.875rem; min-width: 130px;">Dropout Rate p:</label>
+            <input id="mcPSlider" type="range" min="0.05" max="0.50" step="0.05" value="0.20" />
+            <span id="mcPReadout" style="font-family: var(--font-mono); font-weight: 700; color: var(--primary); min-width: 56px;">0.20</span>
+          </div>
+
+          <div class="ctrl-row" style="justify-content: space-between; margin-bottom: 0;">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <span class="ctrl-label">MC 采样次数 T</span>
+              <div class="tabs" style="margin-bottom: 0;">
+                <button class="tab-btn" data-mc-t="5">T = 5</button>
+                <button class="tab-btn" data-mc-t="15">T = 15</button>
+                <button class="tab-btn active" data-mc-t="30">T = 30</button>
+                <button class="tab-btn" data-mc-t="60">T = 60</button>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <label style="font-size: 0.85rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input id="mcShowCurves" type="checkbox" checked />
+                显示 T 条随机子网络曲线
+              </label>
+              <button id="mcResampleBtn" class="btn btn-sm">Resample</button>
+            </div>
+          </div>
+
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="m-k">分布内平均 σ̂<sub>epi</sub></div>
+              <div id="mcIdStd" class="m-v" style="color: var(--teal);">0.13</div>
+            </div>
+            <div class="metric-cell">
+              <div class="m-k">内插空白区 [-0.5, 0.5] σ̂</div>
+              <div id="mcGapStd" class="m-v" style="color: var(--accent);">0.26</div>
+            </div>
+            <div class="metric-cell">
+              <div class="m-k">分布外尾区 (|x| &gt; 2.2) σ̂</div>
+              <div id="mcOodStd" class="m-v" style="color: var(--danger);">0.68</div>
+            </div>
+            <div class="metric-cell">
+              <div class="m-k">OOD / ID 不确定度比值</div>
+              <div id="mcRatio" class="m-v">5.2×</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <h3 style="margin-bottom: 6px;">1D 能带/溶解度回归：MC-Dropout 均值 μ̂(x) 与 ±2 σ̂<sub>epi</sub>(x) 置信带</h3>
+          <svg id="mcDropoutSvg" class="chart-svg" viewBox="0 0 820 330" aria-label="MC Dropout 认知不确定性置信带图"></svg>
+          <div class="legend-row">
+            <span><strong style="color: #0F172A;">●</strong> 观测样本 (x ∈ [-2.2, -0.55] ∪ [0.55, 2.2])</span>
+            <span><strong style="color: #1D4ED8;">━</strong> 预测均值 μ̂(x)</span>
+            <span><strong style="color: #93C5FD;">■</strong> ±2 σ̂<sub>epi</sub>(x) 认知不确定性带</span>
+            <span><strong style="color: #B45309;">┄</strong> 真实物理曲线</span>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <p>
+            <strong>07b AqSolDB 实测对标（T = 40）：</strong>分布内测试集全量 <code>MAE = 0.881, σ̂ = 0.298</code>；若模型仅保留最自信前 50% 分子（拒绝预测曲线），误差降至 <code>MAE = 0.746</code>；面对 <code>MW &gt; 650 Da</code> 分布外超大分子，<code>σ̂</code> 飙升至 <strong>1.473</strong>（<code>MAE = 6.405</code>），成功拦截高风险外推！
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Sandbox 3 - CNN 3x3 Kernel & Receptive Field Visualizer -->
+    <section id="sec-cnn-sandbox" data-keywords="CNN 卷积核 Sobel Laplacian Gaussian Sharpen 感受野 MaxPool 参数量 显微组织">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        6. 交互沙盒三：CNN 3×3 卷积核滑窗计算与感受野步进器
+      </h2>
+      <p class="section-lead">
+        点击左侧 10×10 显微像素网格自定义缺陷/析出相，切换 5 种经典 3×3 卷积核，并在右侧输出特征图上点击任意像素 <code>(i, j)</code>，实时拆解 9 项乘加运算与累计感受野扩张。
+      </p>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="ctrl-row">
+          <span class="ctrl-label">显微预设</span>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-cnn-preset="precip">球状析出相</button>
+            <button class="tab-btn" data-cnn-preset="pearlite">层片珠光体</button>
+            <button class="tab-btn" data-cnn-preset="martensite">交叉马氏体</button>
+            <button class="tab-btn" data-cnn-preset="grain">倾斜晶界</button>
+          </div>
+          <button id="cnnResetPresetBtn" class="btn btn-sm">重置预设</button>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label">3×3 卷积核</span>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-cnn-kernel="sobelx">Sobel-X (竖边缘)</button>
+            <button class="tab-btn" data-cnn-kernel="sobely">Sobel-Y (横边缘)</button>
+            <button class="tab-btn" data-cnn-kernel="laplacian">Laplacian (各向同性)</button>
+            <button class="tab-btn" data-cnn-kernel="gauss">Gaussian Blur</button>
+            <button class="tab-btn" data-cnn-kernel="sharpen">Sharpen (锐化)</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row" style="margin-bottom: 0;">
+          <span class="ctrl-label">零填充 P</span>
+          <div class="tabs" style="margin-bottom: 0;">
+            <button class="tab-btn active" data-cnn-pad="valid">Valid (P = 0 → 输出 8×8)</button>
+            <button class="tab-btn" data-cnn-pad="same">Same (P = 1 → 输出 10×10)</button>
+          </div>
+          <span class="caption">尺寸公式：H<sub>out</sub> = floor((H + 2P - K) / S) + 1</span>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 20px;">
+        <div class="chart-box">
+          <h3 style="margin-bottom: 4px;">输入显微图 I (10×10，点击像素编辑)</h3>
+          <p class="caption" style="margin-bottom: 8px;">蓝色虚线框为当前输出像元对应的 3×3 感受野</p>
+          <svg id="cnnInSvg" class="chart-svg" viewBox="0 0 280 280" aria-label="10x10 输入显微像素图"></svg>
+        </div>
+
+        <div class="chart-box">
+          <h3 style="margin-bottom: 4px;">卷积特征图 Y (点击像元检查乘加)</h3>
+          <p id="cnnOutSub" class="caption" style="margin-bottom: 8px;">输出尺寸 8×8 · 蓝=负响应 / 橙=正响应</p>
+          <svg id="cnnOutSvg" class="chart-svg" viewBox="0 0 280 280" aria-label="卷积输出特征图"></svg>
+        </div>
+
+        <div class="card" style="padding: 18px;">
+          <h3 style="margin-bottom: 4px;">9 项逐元素乘加 (MAC)</h3>
+          <div id="cnnKernelName" class="caption">当前卷积核：Sobel-X</div>
+          <div id="cnnKernelMatrix" class="kernel-grid"></div>
+          <div id="cnnMacDetail" style="margin-top: 12px; font-family: var(--font-mono); font-size: 0.76rem; line-height: 1.55;"></div>
+        </div>
+      </div>
+
+      <!-- Receptive Field Stepper -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <div>
+            <h3 style="margin: 0;">感受野步进器（Receptive Field Stepper）与参数量压缩</h3>
+            <p class="caption" style="margin-top: 2px;">在 32×32 金相图像上递推：RF<sub>next</sub> = RF<sub>curr</sub> + (K - 1) · jump</p>
+          </div>
+          <label style="font-size: 0.875rem; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input id="rfPoolToggle" type="checkbox" />
+            层间插入 MaxPool 2×2 (步长 S = 2)
+          </label>
+        </div>
+
+        <div class="stepper-4" id="rfStepper">
+          <button class="step-btn active" data-rf-layers="1">
+            <span class="step-num">DEPTH L = 1</span>
+            <span class="step-title">1 层 3×3 Conv</span>
+          </button>
+          <button class="step-btn" data-rf-layers="2">
+            <span class="step-num">DEPTH L = 2</span>
+            <span class="step-title">2 层 3×3 Conv</span>
+          </button>
+          <button class="step-btn" data-rf-layers="3">
+            <span class="step-num">DEPTH L = 3</span>
+            <span class="step-title">3 层 3×3 Conv</span>
+          </button>
+          <button class="step-btn" data-rf-layers="4">
+            <span class="step-num">DEPTH L = 4</span>
+            <span class="step-title">4 层 3×3 Conv</span>
+          </button>
+        </div>
+
+        <div class="grid-2" style="align-items: center;">
+          <div class="chart-box" style="padding: 14px;">
+            <svg id="cnnRfSvg" class="chart-svg" viewBox="0 0 340 240" aria-label="感受野在32x32图像上的覆盖范围"></svg>
+          </div>
+          <div>
+            <div class="card-subtle" style="margin-bottom: 14px;">
+              <div class="caption">当前深度等效感受野尺寸</div>
+              <div id="rfSizeVal" style="font-size: 1.6rem; font-weight: 700; font-family: var(--font-mono); color: var(--primary);">3 × 3</div>
+              <div id="rfFormulaText" class="caption" style="margin-top: 4px;">无池化堆叠：RF(L) = 1 + 2L = 3（jump = 1）</div>
+            </div>
+            <div class="card-subtle">
+              <div class="caption">07c 参数量与平移等变性碾压</div>
+              <div style="font-size: 0.9rem; margin-top: 6px;">
+                • 32×32 四类金相：展平 MLP <strong>148,180 参数</strong> (34.0%) vs 轻量 CNN <strong>14,340 参数</strong> (<strong style="color: var(--teal);">100.0%</strong>)<br>
+                • 256×256 SEM 图连 512 单元：MLP 第一层需 <strong>3,355 万参数</strong>，而单个 3×3 卷积核仅 <strong>9 个共享权重</strong>！
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 7: D4 Augmentation, ResNet Highway & Mini U-Net Stereology -->
+    <section id="sec-resnet-unet" data-keywords="D4 增强 ResNet 残差 梯度高速公路 Mini U-Net 语义分割 Otsu IoU Dice 体视学 A_A V_V">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M8 8l8 8M16 8l-8 8"/></svg>
+        7. D<sub>4</sub> 物理合规增强、ResNet 梯度高速路与 Mini U-Net 体视学
+      </h2>
+      <p class="section-lead">
+        显微视觉不是猫狗识别：错误的数据增强会破坏晶体取向与标尺物理量，而残差连接与 U-Net 跳跃连接则打通了深层梯度传播与像素级定量体视学表征。
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <div class="card">
+          <h3>材料显微图像 D<sub>4</sub> 群增强纪律</h3>
+          <p style="font-size: 0.9375rem;">
+            正方形晶格的二面体对称群 D<sub>4</sub> 包含 <strong>8 种无损刚性变换</strong>（0°/90°/180°/270° 旋转 × 水平/垂直翻转），严格保持析出相面积、纵横比与晶界夹角不变。
+          </p>
+          <div class="callout callout-danger" style="margin-top: 12px;">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+            <p><strong>严禁的日常图像增强：</strong>各向异性拉伸/剪切（扭曲纵横比与体视学取向）、任意幅度色偏抖动（破坏侵蚀衬度与原子序数反差）以及裁掉 SEM 标尺。</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>ResNet 恒等跳跃连接：20 层深网梯度高速公路</h3>
+          <p style="font-size: 0.9375rem;">
+            残差块将映射改写为 <code>y = F(x; θ) + x</code>，反向求导时多出恒等直通项：<code>∂L/∂x = (∂L/∂y)(I + ∂F/∂x)</code>，即便 <code>∂F/∂x</code> 很小，梯度也能沿 <code>I</code> 无损直达最浅层 stem。
+          </p>
+          <div class="bar-row" style="margin-top: 10px;">
+            <div class="bar-label">20 层 PlainConv (‖∇W<sub>stem</sub>‖)</div>
+            <div class="bar-track"><div class="bar-fill danger" style="width: 2%;"></div></div>
+            <div class="bar-val">2.06e-7</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">20 层 ResNet (‖∇W<sub>stem</sub>‖)</div>
+            <div class="bar-track"><div class="bar-fill teal" style="width: 92%;"></div></div>
+            <div class="bar-val">3.47e-2</div>
+          </div>
+          <p class="caption" style="margin-top: 6px;">梯度信号幅值相差超过 160,000 倍（07c 20 层卷积实测）。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Mini U-Net 显微语义分割与 Delesse 体视学定量</h3>
+        <p style="font-size: 0.9375rem;">
+          在强非均匀背底照明（SEM 边缘渐晕）的 40 张合金测试图像上，经典全局 Otsu 阈值把暗区误判为析出相而崩溃；Mini U-Net 通过编码器语义理解 + 同尺度跳跃连接恢复精细边界，直接依据 Delesse 体视学定理 <strong>A<sub>A</sub> = V<sub>V</sub></strong>（二维截面积分数等于三维体积分数）与等效半径 <strong>R<sub>eq</sub> = √(A / π)</strong> 输出定量材料参数：
+        </p>
+
+        <div class="table-wrap" style="margin-top: 12px;">
+          <table>
+            <thead>
+              <tr><th>分割方法 (40 张非均匀光照 SEM)</th><th>IoU = |P ∩ G| / |P ∪ G|</th><th>Dice = 2IoU / (1+IoU)</th><th>第二相面积分数 A<sub>A</sub> 平均误差</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>经典 Otsu 全局阈值</td>
+                <td>0.607</td>
+                <td>0.716</td>
+                <td><span class="tag tag-danger">15.3% (照明渐变崩溃)</span></td>
+              </tr>
+              <tr>
+                <td><strong>轻量级 Mini U-Net</strong></td>
+                <td><strong style="color: var(--teal);">0.928</strong></td>
+                <td><strong style="color: var(--teal);">0.962</strong></td>
+                <td><span class="tag tag-teal">0.6% (体视学级精度)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <details>
+          <summary>
+            <span>查看参考公式与代码：IoU / Dice / 体视学 A<sub>A</sub> 与 R<sub>eq</sub> 计算</span>
+            <span class="caption">展开 / 折叠</span>
+          </summary>
+          <pre><code>pred_mask = (torch.sigmoid(logits) &gt; 0.5).float()
+inter = (pred_mask * gt_mask).sum()
+union = ((pred_mask + gt_mask) &gt; 0).float().sum()
+iou  = inter / (union + 1e-8)
+dice = 2.0 * inter / (pred_mask.sum() + gt_mask.sum() + 1e-8)
+
+# 体视学定量（Delesse 定理 A_A = V_V）
+area_fraction_AA = pred_mask.mean().item()
+# 对每个连通析出相区域计算等效半径 R_eq = sqrt(Area / pi) * pixel_size_nm</code></pre>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      AI for Materials · 07 神经网络、深层训练动力学与显微视觉语义分割 · 下一讲 <code>08</code>：序列建模、Attention 机制与科学大语言模型
+    </div>
+  </footer>
+
+  <button id="backToTop" class="back-to-top" aria-label="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    // =========================================================================
+    // 1. 4-Step Chapter Roadmap Stepper
+    // =========================================================================
+    const roadmapSteps = [
+      {
+        title: "Step 01 · 非线性激活与空间折叠（07a）",
+        tag: "XOR · 万能逼近 · autograd",
+        desc: "纯线性网络无论叠多少层都会坍缩为等效单层变换 W^(2)(W^(1)x + b^(1)) + b^(2) = W_eff x + b_eff。加入非线性激活 σ（ReLU / Tanh / GELU）后，隐藏层可将线性不可分的 XOR 对角点折叠重合，并利用 ReLU 折线铰链实现任意连续势能面（如 Morse 势）的万能逼近；配合 PyTorch 动态计算图 autograd 与硬参数共享实现 TCO 带隙/形成能多任务联合预测。"
+      },
+      {
+        title: "Step 02 · 梯度传播、方差保持初始化与优化器（07b）",
+        tag: "Kaiming/Xavier · BatchNorm · Adam",
+        desc: "手写双层 MLP 反向传播链式法则与 autograd 对拍误差达 1e-16。在 8 层深网中，Sigmoid 梯度连乘萎缩至 4.91e-5，而 Kaiming (Var=2/n_in) + ReLU 将第 1 层梯度稳定保持在 1.05；BatchNorm 需牢记 train() 与 eval() 统计量差异；在条件数 κ=50 的病态峡谷曲面上，Adam 凭借自适应二阶矩显著抑制 SGD 的锯齿振荡。"
+      },
+      {
+        title: "Step 03 · MC Dropout 认知不确定性与 OOD 预警（07b）",
+        tag: "MC Dropout · 拒绝预测 · OOD",
+        desc: "在推理期保留 Dropout 随机失活并重复前向 T 次，由均值 μ̂(x*) 与标准差 σ̂_epi(x*) 量化认知不确定性。在 AqSolDB 验证中，剔除高不确定度样本可使 MAE 从 0.881 降至 0.746；面对 MW > 650 Da 分布外大分子时 σ̂ 从 0.298 跃升至 1.473，实现自动化安全拦截。"
+      },
+      {
+        title: "Step 04 · CNN 卷积核、ResNet 与 Mini U-Net 体视学（07c）",
+        tag: "D_4 等变 · ResNet · 体视学 A_A=V_V",
+        desc: "局部感受野与权重共享使轻量 CNN 仅用 14,340 参数在四类金相组织上取得 100.0% 准确率（展平 MLP 148,180 参数仅 34.0%）。配合 D_4 群物理合规增强、ResNet 恒等梯度高速路（2.06e-7 → 3.47e-2）与 Mini U-Net 跳跃连接，在强非均匀照明 SEM 图上达到 IoU 0.928、A_A 误差 0.6%。"
+      }
+    ];
+
+    document.querySelectorAll("#roadmapStepper .step-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#roadmapStepper .step-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const d = roadmapSteps[Number(btn.dataset.step)];
+        document.getElementById("roadmapTitle").textContent = d.title;
+        document.getElementById("roadmapTag").textContent = d.tag;
+        document.getElementById("roadmapDesc").textContent = d.desc;
+      });
+    });
+
+    // =========================================================================
+    // 2. Sandbox 1: Genuine 2-Layer MLP (2 -> H -> 1) Forward + Backprop
+    // =========================================================================
+    function makeRng(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (1664525 * s + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function buildMlpDataset(kind) {
+      const rng = makeRng(kind === "xor" ? 101 : kind === "rings" ? 202 : 303);
+      const pts = [];
+      if (kind === "xor") {
+        const corners = [
+          [0, 0, 0, true], [1, 1, 0, true],
+          [0, 1, 1, true], [1, 0, 1, true]
+        ];
+        corners.forEach(([x, y, c, canon]) => {
+          pts.push({ x1: x, x2: y, y: c, canon });
+          for (let k = 0; k < 5; k++) {
+            const dx = (rng() - 0.5) * 0.22;
+            const dy = (rng() - 0.5) * 0.22;
+            pts.push({ x1: x + dx, x2: y + dy, y: c, canon: false });
+          }
+        });
+        return { pts, minX: -0.35, maxX: 1.35 };
+      }
+      if (kind === "rings") {
+        for (let i = 0; i < 18; i++) {
+          const ang = (2 * Math.PI * i) / 18 + (rng() - 0.5) * 0.12;
+          const r1 = 0.40 + (rng() - 0.5) * 0.14;
+          pts.push({ x1: r1 * Math.cos(ang), x2: r1 * Math.sin(ang), y: 1, canon: false });
+          const r0 = 1.15 + (rng() - 0.5) * 0.16;
+          pts.push({ x1: r0 * Math.cos(ang + 0.15), x2: r0 * Math.sin(ang + 0.15), y: 0, canon: false });
+        }
+        return { pts, minX: -1.55, maxX: 1.55 };
+      }
+      // Spinodal curved phase boundary: x2 > 0.55*sin(2.2*x1) + 0.35*x1
+      for (let i = 0; i < 42; i++) {
+        const x1 = -1.35 + (2.70 * i) / 41 + (rng() - 0.5) * 0.08;
+        const bnd = 0.55 * Math.sin(2.2 * x1) + 0.35 * x1;
+        const cls = i % 2;
+        const offset = (cls === 1 ? 1 : -1) * (0.22 + rng() * 0.68);
+        const x2 = Math.max(-1.42, Math.min(1.42, bnd + offset));
+        pts.push({ x1, x2, y: x2 > bnd ? 1 : 0, canon: false });
+      }
+      return { pts, minX: -1.55, maxX: 1.55 };
+    }
+
+    const mlpState = {
+      ds: "xor",
+      act: "relu",
+      H: 2,
+      epoch: 0,
+      data: buildMlpDataset("xor"),
+      W1: [], b1: [], W2: [], b2: 0,
+      opt: null
+    };
+
+    function actFn(z, kind) {
+      if (kind === "linear") return z;
+      if (kind === "relu") return z > 0 ? z : 0;
+      if (kind === "tanh") return Math.tanh(z);
+      // GELU exact tanh approximation
+      const c = Math.sqrt(2 / Math.PI);
+      const u = c * (z + 0.044715 * z * z * z);
+      return 0.5 * z * (1 + Math.tanh(u));
+    }
+
+    function actGrad(z, kind) {
+      if (kind === "linear") return 1;
+      if (kind === "relu") return z > 0 ? 1 : 0;
+      if (kind === "tanh") {
+        const t = Math.tanh(z);
+        return 1 - t * t;
+      }
+      const c = Math.sqrt(2 / Math.PI);
+      const u = c * (z + 0.044715 * z * z * z);
+      const t = Math.tanh(u);
+      const du = c * (1 + 3 * 0.044715 * z * z);
+      return 0.5 * (1 + t) + 0.5 * z * (1 - t * t) * du;
+    }
+
+    function sigmoid(z) {
+      const cz = Math.max(-20, Math.min(20, z));
+      return 1 / (1 + Math.exp(-cz));
+    }
+
+    function initMlpWeights(seedOffset = 0) {
+      const H = mlpState.H;
+      const rng = makeRng(777 + H * 13 + (mlpState.ds.length * 31) + seedOffset);
+      const scale1 = mlpState.act === "relu" ? 1.3 : 1.1;
+      mlpState.W1 = [];
+      mlpState.b1 = [];
+      for (let i = 0; i < H; i++) {
+        const ang = (Math.PI * i) / H + (rng() - 0.5) * 0.4;
+        mlpState.W1.push([scale1 * Math.cos(ang), scale1 * Math.sin(ang)]);
+        mlpState.b1.push((rng() - 0.5) * (mlpState.ds === "xor" ? 1.2 : 0.8));
+      }
+      mlpState.W2 = Array.from({ length: H }, () => (rng() - 0.5) * 1.4);
+      mlpState.b2 = 0.0;
+      mlpState.epoch = 0;
+      mlpState.opt = {
+        t: 0,
+        mW1: Array.from({ length: H }, () => [0, 0]), vW1: Array.from({ length: H }, () => [0, 0]),
+        mb1: Array(H).fill(0), vb1: Array(H).fill(0),
+        mW2: Array(H).fill(0), vW2: Array(H).fill(0),
+        mb2: 0, vb2: 0
+      };
+    }
+
+    function mlpForwardOne(x1, x2) {
+      const H = mlpState.H;
+      const z1 = new Array(H);
+      const h1 = new Array(H);
+      let z2 = mlpState.b2;
+      for (let i = 0; i < H; i++) {
+        z1[i] = mlpState.W1[i][0] * x1 + mlpState.W1[i][1] * x2 + mlpState.b1[i];
+        h1[i] = actFn(z1[i], mlpState.act);
+        z2 += mlpState.W2[i] * h1[i];
+      }
+      return { z1, h1, p: sigmoid(z2) };
+    }
+
+    function trainMlpSteps(steps) {
+      const pts = mlpState.data.pts;
+      const N = pts.length;
+      const H = mlpState.H;
+      const opt = mlpState.opt;
+      const lr = 0.045;
+      const wd = 1e-4;
+      for (let s = 0; s < steps; s++) {
+        const gW1 = Array.from({ length: H }, () => [0, 0]);
+        const gb1 = Array(H).fill(0);
+        const gW2 = Array(H).fill(0);
+        let gb2 = 0;
+
+        for (let k = 0; k < N; k++) {
+          const { x1, x2, y } = pts[k];
+          const { z1, h1, p } = mlpForwardOne(x1, x2);
+          const dz2 = (p - y) / N;
+          gb2 += dz2;
+          for (let i = 0; i < H; i++) {
+            gW2[i] += dz2 * h1[i];
+            const dh = dz2 * mlpState.W2[i];
+            const dz1 = dh * actGrad(z1[i], mlpState.act);
+            gb1[i] += dz1;
+            gW1[i][0] += dz1 * x1;
+            gW1[i][1] += dz1 * x2;
+          }
+        }
+
+        opt.t += 1;
+        mlpState.epoch += 1;
+        const b1c = 1 - Math.pow(0.9, opt.t);
+        const b2c = 1 - Math.pow(0.999, opt.t);
+
+        opt.mb2 = 0.9 * opt.mb2 + 0.1 * gb2;
+        opt.vb2 = 0.999 * opt.vb2 + 0.001 * gb2 * gb2;
+        mlpState.b2 -= lr * (opt.mb2 / b1c) / (Math.sqrt(opt.vb2 / b2c) + 1e-8);
+
+        for (let i = 0; i < H; i++) {
+          const gw2 = gW2[i] + wd * mlpState.W2[i];
+          opt.mW2[i] = 0.9 * opt.mW2[i] + 0.1 * gw2;
+          opt.vW2[i] = 0.999 * opt.vW2[i] + 0.001 * gw2 * gw2;
+          mlpState.W2[i] -= lr * (opt.mW2[i] / b1c) / (Math.sqrt(opt.vW2[i] / b2c) + 1e-8);
+
+          opt.mb1[i] = 0.9 * opt.mb1[i] + 0.1 * gb1[i];
+          opt.vb1[i] = 0.999 * opt.vb1[i] + 0.001 * gb1[i] * gb1[i];
+          mlpState.b1[i] -= lr * (opt.mb1[i] / b1c) / (Math.sqrt(opt.vb1[i] / b2c) + 1e-8);
+
+          for (let d = 0; d < 2; d++) {
+            const gw1 = gW1[i][d] + wd * mlpState.W1[i][d];
+            opt.mW1[i][d] = 0.9 * opt.mW1[i][d] + 0.1 * gw1;
+            opt.vW1[i][d] = 0.999 * opt.vW1[i][d] + 0.001 * gw1 * gw1;
+            mlpState.W1[i][d] -= lr * (opt.mW1[i][d] / b1c) / (Math.sqrt(opt.vW1[i][d] / b2c) + 1e-8);
+          }
+        }
+      }
+    }
+
+    function loadMlpPreset() {
+      initMlpWeights(0);
+      if (mlpState.ds === "xor" && mlpState.act === "relu" && mlpState.H === 2) {
+        // Exact 07a explicit XOR folding weights:
+        // h1 = ReLU(x1 + x2 - 0.5), h2 = ReLU(x1 + x2 - 1.5), logit = 10*h1 - 50*h2 - 2.5
+        mlpState.W1 = [[1.0, 1.0], [1.0, 1.0]];
+        mlpState.b1 = [-0.5, -1.5];
+        mlpState.W2 = [10.0, -50.0];
+        mlpState.b2 = -2.5;
+        mlpState.epoch = 200;
+      } else if (mlpState.ds === "xor" && mlpState.act === "tanh" && mlpState.H === 2) {
+        // Asymmetric diagonal initialization breaks axis-aligned saddle symmetry for Adam
+        mlpState.W1 = [[1.4, 1.4], [1.4, 1.4]];
+        mlpState.b1 = [-0.5, -2.0];
+        mlpState.W2 = [1.5, -1.5];
+        mlpState.b2 = -0.5;
+        trainMlpSteps(420);
+      } else {
+        // Genuine Adam training convergence for any dataset/activation/width
+        trainMlpSteps(420);
+      }
+    }
+
+    function probColor(p) {
+      // p=0 -> #DBEAFE (219,234,254), p=0.5 -> #F8FAFC (248,250,252), p=1 -> #FEE2E2 (254,226,226)
+      if (p < 0.5) {
+        const t = p / 0.5;
+        const r = Math.round(219 + (248 - 219) * t);
+        const g = Math.round(234 + (250 - 234) * t);
+        const b = Math.round(254 + (252 - 254) * t);
+        return `rgb(${r},${g},${b})`;
+      }
+      const t = (p - 0.5) / 0.5;
+      const r = Math.round(248 + (254 - 248) * t);
+      const g = Math.round(250 + (226 - 250) * t);
+      const b = Math.round(252 + (226 - 252) * t);
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function renderMlpSandbox() {
+      const { pts, minX, maxX } = mlpState.data;
+      const svg = document.getElementById("mlpBoundarySvg");
+      const w = 420, h = 330, padL = 44, padR = 18, padT = 18, padB = 38;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const sx = x => padL + ((x - minX) / (maxX - minX)) * pw;
+      const sy = y => padT + ((maxX - y) / (maxX - minX)) * ph;
+
+      // 28x28 probability grid
+      const G = 28;
+      const grid = [];
+      const cw = pw / G, ch = ph / G;
+      let html = "";
+      for (let r = 0; r < G; r++) {
+        const row = [];
+        for (let c = 0; c < G; c++) {
+          const x1 = minX + ((c + 0.5) / G) * (maxX - minX);
+          const x2 = maxX - ((r + 0.5) / G) * (maxX - minX);
+          const p = mlpForwardOne(x1, x2).p;
+          row.push(p);
+          html += `<rect x="${(padL + c * cw).toFixed(1)}" y="${(padT + r * ch).toFixed(1)}" width="${(cw + 0.6).toFixed(1)}" height="${(ch + 0.6).toFixed(1)}" fill="${probColor(p)}"/>`;
+        }
+        grid.push(row);
+      }
+
+      // Marching-squares p=0.5 contour segments
+      for (let r = 0; r < G - 1; r++) {
+        for (let c = 0; c < G - 1; c++) {
+          const v00 = grid[r][c] - 0.5;
+          const v10 = grid[r][c + 1] - 0.5;
+          const v11 = grid[r + 1][c + 1] - 0.5;
+          const v01 = grid[r + 1][c] - 0.5;
+          const xL = padL + (c + 0.5) * cw, xR = padL + (c + 1.5) * cw;
+          const yT = padT + (r + 0.5) * ch, yB = padT + (r + 1.5) * ch;
+          const cross = [];
+          const interp = (a, b, va, vb) => a + (b - a) * (Math.abs(va) / (Math.abs(va) + Math.abs(vb) + 1e-12));
+          if ((v00 >= 0) !== (v10 >= 0)) cross.push([interp(xL, xR, v00, v10), yT]);
+          if ((v10 >= 0) !== (v11 >= 0)) cross.push([xR, interp(yT, yB, v10, v11)]);
+          if ((v11 >= 0) !== (v01 >= 0)) cross.push([interp(xR, xL, v11, v01), yB]);
+          if ((v01 >= 0) !== (v00 >= 0)) cross.push([xL, interp(yB, yT, v01, v00)]);
+          if (cross.length >= 2) {
+            html += `<line x1="${cross[0][0].toFixed(1)}" y1="${cross[0][1].toFixed(1)}" x2="${cross[1][0].toFixed(1)}" y2="${cross[1][1].toFixed(1)}" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round"/>`;
+          }
+        }
+      }
+
+      // Frame & labels
+      html += `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="none" stroke="#CBD5E1" stroke-width="1"/>`;
+      html += `<text x="${padL + pw / 2}" y="${h - 10}" text-anchor="middle" font-size="11" fill="#64748B">x₁ (${minX.toFixed(1)} ~ ${maxX.toFixed(1)})</text>`;
+      html += `<text x="14" y="${padT + ph / 2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 14 ${padT + ph / 2})">x₂</text>`;
+
+      // Scatter points
+      pts.forEach(pt => {
+        const px = sx(pt.x1), py = sy(pt.x2);
+        const rad = pt.canon ? 6 : 4;
+        if (pt.y === 0) {
+          html += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${rad}" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.3"/>`;
+        } else {
+          html += `<rect x="${(px - rad).toFixed(1)}" y="${(py - rad).toFixed(1)}" width="${(rad * 2).toFixed(1)}" height="${(rad * 2).toFixed(1)}" fill="#B91C1C" stroke="#FFFFFF" stroke-width="1.3"/>`;
+        }
+      });
+      svg.innerHTML = html;
+
+      // Compute Loss & Accuracy
+      let loss = 0, correct = 0;
+      pts.forEach(pt => {
+        const p = Math.max(1e-7, Math.min(1 - 1e-7, mlpForwardOne(pt.x1, pt.x2).p));
+        loss -= pt.y * Math.log(p) + (1 - pt.y) * Math.log(1 - p);
+        if ((p >= 0.5 ? 1 : 0) === pt.y) correct += 1;
+      });
+      loss /= pts.length;
+      const acc = (correct / pts.length) * 100;
+      const nParams = 2 * mlpState.H + mlpState.H + mlpState.H + 1;
+
+      document.getElementById("mlpEpochVal").textContent = String(mlpState.epoch);
+      document.getElementById("mlpLossVal").textContent = loss.toFixed(3);
+      const accEl = document.getElementById("mlpAccVal");
+      accEl.textContent = `${acc.toFixed(1)}%`;
+      accEl.style.color = acc >= 90 ? "var(--teal)" : acc >= 75 ? "var(--primary)" : "var(--danger)";
+      document.getElementById("mlpParamVal").textContent = String(nParams);
+
+      // Right SVG: Hidden Space Folding (H=2) or Hidden Neuron Hyperplanes (H>2)
+      const hSvg = document.getElementById("mlpHiddenSvg");
+      const hTitle = document.getElementById("mlpHiddenTitle");
+      const hNote = document.getElementById("mlpHiddenNote");
+      let hHtml = "";
+
+      if (mlpState.H === 2) {
+        hTitle.innerHTML = "隐藏空间 (h<sub>1</sub>, h<sub>2</sub>) 几何折叠与线性可分超平面";
+        const hPts = pts.map(pt => {
+          const { h1 } = mlpForwardOne(pt.x1, pt.x2);
+          return { h1: h1[0], h2: h1[1], y: pt.y, canon: pt.canon, x1: pt.x1, x2: pt.x2 };
+        });
+        let minH1 = Math.min(...hPts.map(p => p.h1)), maxH1 = Math.max(...hPts.map(p => p.h1));
+        let minH2 = Math.min(...hPts.map(p => p.h2)), maxH2 = Math.max(...hPts.map(p => p.h2));
+        const span1 = Math.max(0.4, maxH1 - minH1), span2 = Math.max(0.4, maxH2 - minH2);
+        minH1 -= 0.18 * span1; maxH1 += 0.18 * span1;
+        minH2 -= 0.18 * span2; maxH2 += 0.18 * span2;
+        const sh1 = v => padL + ((v - minH1) / (maxH1 - minH1)) * pw;
+        const sh2 = v => padT + ((maxH2 - v) / (maxH2 - minH2)) * ph;
+
+        hHtml += `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>`;
+        if (minH1 <= 0 && maxH1 >= 0) hHtml += `<line x1="${sh1(0)}" y1="${padT}" x2="${sh1(0)}" y2="${padT + ph}" stroke="#E2E8F0" stroke-width="1"/>`;
+        if (minH2 <= 0 && maxH2 >= 0) hHtml += `<line x1="${padL}" y1="${sh2(0)}" x2="${padL + pw}" y2="${sh2(0)}" stroke="#E2E8F0" stroke-width="1"/>`;
+
+        // Output hyperplane w2[0]*h1 + w2[1]*h2 + b2 = 0
+        const [w20, w21] = mlpState.W2;
+        const b2 = mlpState.b2;
+        const linePts = [];
+        if (Math.abs(w21) > 1e-5) {
+          const yL = -(w20 * minH1 + b2) / w21, yR = -(w20 * maxH1 + b2) / w21;
+          linePts.push([minH1, yL], [maxH1, yR]);
+        } else if (Math.abs(w20) > 1e-5) {
+          const xC = -b2 / w20;
+          linePts.push([xC, minH2], [xC, maxH2]);
+        }
+        if (linePts.length === 2) {
+          hHtml += `<defs><clipPath id="hClip"><rect x="${padL}" y="${padT}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+          hHtml += `<line x1="${sh1(linePts[0][0]).toFixed(1)}" y1="${sh2(linePts[0][1]).toFixed(1)}" x2="${sh1(linePts[1][0]).toFixed(1)}" y2="${sh2(linePts[1][1]).toFixed(1)}" stroke="#0F766E" stroke-width="2.5" stroke-dasharray="6,4" clip-path="url(#hClip)"/>`;
+        }
+
+        hPts.forEach(pt => {
+          const cx = sh1(pt.h1), cy = sh2(pt.h2);
+          const rad = pt.canon ? 6.2 : 4;
+          if (pt.y === 0) {
+            hHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad}" fill="#1D4ED8" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1.2"/>`;
+          } else {
+            hHtml += `<rect x="${(cx - rad).toFixed(1)}" y="${(cy - rad).toFixed(1)}" width="${(rad * 2).toFixed(1)}" height="${(rad * 2).toFixed(1)}" fill="#B91C1C" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1.2"/>`;
+          }
+          if (pt.canon) {
+            hHtml += `<text x="${(cx + 8).toFixed(1)}" y="${(cy - 6).toFixed(1)}" font-size="10" fill="#0F172A" font-weight="600">(${pt.x1},${pt.x2})→(${pt.h1.toFixed(1)},${pt.h2.toFixed(1)})</text>`;
+          }
+        });
+        hHtml += `<text x="${padL + pw / 2}" y="${h - 10}" text-anchor="middle" font-size="11" fill="#64748B">隐藏神经元 h₁</text>`;
+        hHtml += `<text x="14" y="${padT + ph / 2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 14 ${padT + ph / 2})">隐藏神经元 h₂</text>`;
+        hNote.innerHTML = mlpState.act === "linear"
+          ? "当前为 <strong>Linear</strong> 激活：隐藏空间仅仅对输入做了刚性旋转/缩放，XOR 的对角位置依然线性不可分！"
+          : "虚线为输出层线性超平面 <code>w₂ᵀh + b₂ = 0</code>。当点群在 (h₁, h₂) 平面中可被虚线一刀切开时，准确率即达 100%。";
+      } else {
+        hTitle.innerHTML = `隐藏层 ${mlpState.H} 条神经元折痕超平面 (W<sub>1</sub>x + b<sub>1</sub> = 0)`;
+        hHtml += `<defs><clipPath id="kClip"><rect x="${padL}" y="${padT}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+        hHtml += `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>`;
+        const colors = ["#1D4ED8", "#0F766E", "#B45309", "#B91C1C", "#6366F1", "#0284C7", "#D97706", "#059669"];
+        for (let i = 0; i < mlpState.H; i++) {
+          const [w0, w1] = mlpState.W1[i];
+          const b = mlpState.b1[i];
+          let pA, pB;
+          if (Math.abs(w1) > 1e-4) {
+            pA = [minX, -(w0 * minX + b) / w1];
+            pB = [maxX, -(w0 * maxX + b) / w1];
+          } else if (Math.abs(w0) > 1e-4) {
+            const xc = -b / w0;
+            pA = [xc, minX]; pB = [xc, maxX];
+          }
+          if (pA && pB) {
+            hHtml += `<line x1="${sx(pA[0]).toFixed(1)}" y1="${sy(pA[1]).toFixed(1)}" x2="${sx(pB[0]).toFixed(1)}" y2="${sy(pB[1]).toFixed(1)}" stroke="${colors[i % colors.length]}" stroke-width="2" stroke-opacity="0.78" stroke-dasharray="5,3" clip-path="url(#kClip)"/>`;
+          }
+        }
+        pts.forEach(pt => {
+          const px = sx(pt.x1), py = sy(pt.x2);
+          if (pt.y === 0) {
+            hHtml += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1"/>`;
+          } else {
+            hHtml += `<rect x="${(px - 4).toFixed(1)}" y="${(py - 4).toFixed(1)}" width="8" height="8" fill="#B91C1C" stroke="#FFFFFF" stroke-width="1"/>`;
+          }
+        });
+        hHtml += `<text x="${padL + pw / 2}" y="${h - 10}" text-anchor="middle" font-size="11" fill="#64748B">x₁ (共 ${mlpState.H} 个隐藏神经元分割线)</text>`;
+        hHtml += `<text x="14" y="${padT + ph / 2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 14 ${padT + ph / 2})">x₂</text>`;
+        hNote.textContent = `当 H = ${mlpState.H} 时，每个 ReLU/Tanh 神经元贡献一条非线性折痕；H ≥ 4 即可从四面包围同心环或贴合旋节线曲面。`;
+      }
+      hSvg.innerHTML = hHtml;
+
+      const ins = document.getElementById("mlpInsightText");
+      if (mlpState.act === "linear") {
+        ins.innerHTML = "<strong>线性坍缩现象验证：</strong><code>Linear</code> 激活没有弯曲折叠能力，决策边界永远是一条直线。即使增加 H 到 8 或继续训练，在 XOR 与同心环上的准确率也无法突破 ~50%–65%。";
+      } else if (mlpState.ds === "rings" && mlpState.H === 2) {
+        ins.innerHTML = "<strong>宽度几何边界提示：</strong>H = 2 条直线折痕最多切出 V 形半开放区域，难以把封闭的同心内环完全围死；把宽度调至 <code>H = 4</code> 或 <code>H = 8</code> 再点击 Train 即可完美包围 (100%)！";
+      } else {
+        ins.innerHTML = `<strong>当前配置 (${mlpState.act.toUpperCase()}, H=${mlpState.H})：</strong>非线性激活在输入平面中构造出多段平滑或分段线性折痕，将非凸相域映射到线性可分的隐藏空间。`;
+      }
+    }
+
+    document.querySelectorAll("[data-mlp-ds]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-mlp-ds]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mlpState.ds = btn.dataset.mlpDs;
+        mlpState.data = buildMlpDataset(mlpState.ds);
+        loadMlpPreset();
+        renderMlpSandbox();
+      });
+    });
+
+    document.querySelectorAll("[data-mlp-act]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-mlp-act]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mlpState.act = btn.dataset.mlpAct;
+        loadMlpPreset();
+        renderMlpSandbox();
+      });
+    });
+
+    document.querySelectorAll("[data-mlp-h]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-mlp-h]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mlpState.H = Number(btn.dataset.mlpH);
+        loadMlpPreset();
+        renderMlpSandbox();
+      });
+    });
+
+    document.getElementById("mlpTrainBtn").addEventListener("click", () => {
+      trainMlpSteps(200);
+      renderMlpSandbox();
+    });
+
+    document.getElementById("mlpPresetBtn").addEventListener("click", () => {
+      loadMlpPreset();
+      renderMlpSandbox();
+    });
+
+    document.getElementById("mlpResetBtn").addEventListener("click", () => {
+      initMlpWeights(Math.floor(Math.random() * 1000) + 1);
+      renderMlpSandbox();
+    });
+
+    loadMlpPreset();
+    renderMlpSandbox();
+
+    // =========================================================================
+    // 3. 8-Layer Probe Bar Chart (07b)
+    // =========================================================================
+    const probeData = {
+      act: {
+        rows: [
+          { name: "Sigmoid (梯度消失)", val: 4.91e-5, pct: 2, cls: "danger", label: "4.91e-5" },
+          { name: "SiLU / Swish", val: 0.329, pct: 31, cls: "", label: "0.329" },
+          { name: "Tanh (零中心)", val: 0.687, pct: 65, cls: "", label: "0.687" },
+          { name: "GELU", val: 0.794, pct: 76, cls: "teal", label: "0.794" },
+          { name: "ReLU (第 1 层梯度范数)", val: 1.05, pct: 100, cls: "teal", label: "1.050" }
+        ],
+        note: "Sigmoid 最大导数仅 0.25，连乘 7 次后第 1 层梯度范数暴跌至 4.91e-5；而 ReLU 正半轴导数恒为 1，8 层深网第 1 层梯度仍达 1.05。"
+      },
+      init: {
+        rows: [
+          { name: "朴素过小 (std=0.05)", val: 0.0, pct: 1.5, cls: "danger", label: "std=0.0000" },
+          { name: "朴素过大 (std=0.60)", val: 13243.6, pct: 100, cls: "danger", label: "std=13243.6!" },
+          { name: "Kaiming He (Var=2/n_in)", val: 0.752, pct: 48, cls: "teal", label: "std=0.752" },
+          { name: "Kaiming + BatchNorm1d", val: 0.596, pct: 38, cls: "", label: "std=0.596" }
+        ],
+        note: "第 8 层激活标准差对比：朴素初始化要么指数坍缩至 0，要么爆炸至 13,243.6（梯度达 4.32e+7）；Kaiming 与 BatchNorm 将每层信号稳健锁在 O(1) 量级。"
+      }
+    };
+
+    function renderProbe(mode) {
+      const d = probeData[mode];
+      document.getElementById("probeBars").innerHTML = d.rows.map(r => `
+        <div class="bar-row">
+          <div class="bar-label">${r.name}</div>
+          <div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${r.pct}%;"></div></div>
+          <div class="bar-val">${r.label}</div>
+        </div>
+      `).join("");
+      document.getElementById("probeNote").textContent = d.note;
+    }
+
+    document.querySelectorAll("[data-probe]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-probe]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderProbe(btn.dataset.probe);
+      });
+    });
+    renderProbe("act");
+
+    // =========================================================================
+    // 4. Sandbox 2: Training Dynamics & MC Dropout
+    // =========================================================================
+    const lrLevels = [0.0002, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.25, 0.55];
+    const dynState = {
+      lrIdx: 5,
+      opt: "sgd",
+      bs: "32",
+      wd: 0.01
+    };
+
+    function runTrainingDynamicsSim() {
+      const lr = lrLevels[dynState.lrIdx];
+      document.getElementById("lrReadout").textContent = lr.toFixed(4);
+
+      const bsVal = dynState.bs === "full" ? 128 : Number(dynState.bs);
+      const wd = dynState.wd;
+      const opt = dynState.opt;
+
+      // Genuine 8-parameter regularized regression / overfit simulation over 80 epochs
+      const rng = makeRng(2026);
+      const randn = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, rng()))) * Math.cos(2 * Math.PI * rng());
+      const D = 8;
+      // First 4 informative high-SNR modes, last 4 low-curvature spurious noise modes
+      const curv = [18.0, 14.0, 10.0, 7.0, 0.45, 0.38, 0.30, 0.25];
+      const valWeight = [0.14, 0.14, 0.14, 0.14, 1.5, 1.5, 1.5, 1.5];
+      const wStar = [1.4, -0.9, 0.55, -0.35, 0.0, 0.0, 0.0, 0.0];
+      const wNoiseShift = [0.02, -0.02, 0.03, -0.03, 0.52, -0.48, 0.45, -0.42];
+      const w = [1.2, 0.8, -0.7, 0.6, 0.3, -0.3, 0.25, -0.25];
+      const mBuf = Array(D).fill(0);
+      const vBuf = Array(D).fill(0);
+
+      const trainHist = [];
+      const valHist = [];
+      const noiseScale = Math.sqrt(128 / bsVal - 1) * 0.14;
+      let diverged = false;
+
+      // Effective step scaling so Adam vs SGD dynamics match practical neural training
+      const effLr = opt === "adam" ? Math.min(0.45, Math.sqrt(lr) * 0.38) : lr;
+
+      for (let ep = 1; ep <= 80; ep++) {
+        const stepsPerEp = Math.max(1, Math.min(6, Math.round(128 / bsVal)));
+        for (let st = 0; st < stepsPerEp; st++) {
+          const stepIdx = (ep - 1) * stepsPerEp + st + 1;
+          for (let j = 0; j < D; j++) {
+            const target = wStar[j] + wNoiseShift[j];
+            const grad = curv[j] * (w[j] - target) + wd * 100.0 * w[j] + noiseScale * Math.sqrt(curv[j]) * randn() * 0.25;
+            if (opt === "sgd") {
+              w[j] -= (effLr / stepsPerEp) * grad;
+            } else if (opt === "momentum") {
+              mBuf[j] = 0.88 * mBuf[j] + grad;
+              w[j] -= (effLr * 0.38 / stepsPerEp) * mBuf[j];
+            } else {
+              mBuf[j] = 0.9 * mBuf[j] + 0.1 * grad;
+              vBuf[j] = 0.999 * vBuf[j] + 0.001 * grad * grad;
+              const mh = mBuf[j] / (1 - Math.pow(0.9, stepIdx));
+              const vh = vBuf[j] / (1 - Math.pow(0.999, stepIdx));
+              w[j] -= (effLr / stepsPerEp) * mh / (Math.sqrt(vh) + 1e-8);
+            }
+          }
+        }
+
+        let trL = 0.025, vaL = 0.032;
+        for (let j = 0; j < D; j++) {
+          const dTr = w[j] - (wStar[j] + wNoiseShift[j]);
+          const dVa = w[j] - wStar[j];
+          trL += 0.14 * curv[j] * dTr * dTr;
+          vaL += valWeight[j] * curv[j] * dVa * dVa;
+        }
+        // Add realistic small-batch evaluation variance
+        if (bsVal < 128 && isFinite(trL)) {
+          trL += Math.abs(randn()) * (0.012 * Math.sqrt(32 / bsVal));
+        }
+        if (!isFinite(trL) || !isFinite(vaL) || trL > 15 || vaL > 15) {
+          diverged = true;
+          trainHist.push(15);
+          valHist.push(15);
+        } else {
+          trainHist.push(trL);
+          valHist.push(vaL);
+        }
+      }
+
+      // Render Loss SVG
+      const svgL = document.getElementById("dynLossSvg");
+      const wSvg = 420, hSvg = 290, pL = 46, pR = 18, pT = 18, pB = 36;
+      const pw = wSvg - pL - pR, ph = hSvg - pT - pB;
+      const maxPlotY = Math.min(4.0, Math.max(1.2, Math.max(...trainHist.slice(0, 15), ...valHist.slice(0, 15)) * 1.1));
+      const sxE = e => pL + ((e - 1) / 79) * pw;
+      const syL = v => pT + (1 - Math.min(maxPlotY, Math.max(0, v)) / maxPlotY) * ph;
+
+      let htmlL = `
+        <rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+      `;
+      [0, 0.25, 0.5, 0.75, 1.0].forEach(frac => {
+        const yv = frac * maxPlotY;
+        const py = syL(yv);
+        htmlL += `<line x1="${pL}" y1="${py.toFixed(1)}" x2="${pL + pw}" y2="${py.toFixed(1)}" stroke="#F1F5F9" stroke-width="1"/>`;
+        htmlL += `<text x="${pL - 6}" y="${(py + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${yv.toFixed(2)}</text>`;
+      });
+
+      const trPts = trainHist.map((v, i) => `${sxE(i + 1).toFixed(1)},${syL(v).toFixed(1)}`).join(" ");
+      const vaPts = valHist.map((v, i) => `${sxE(i + 1).toFixed(1)},${syL(v).toFixed(1)}`).join(" ");
+      htmlL += `<polyline points="${trPts}" fill="none" stroke="#1D4ED8" stroke-width="2.2"/>`;
+      htmlL += `<polyline points="${vaPts}" fill="none" stroke="#B45309" stroke-width="2.2" stroke-dasharray="5,3"/>`;
+      if (diverged) {
+        htmlL += `<rect x="${pL + 70}" y="${pT + 14}" width="210" height="28" rx="6" fill="#FEF2F2" stroke="#FECACA"/>`;
+        htmlL += `<text x="${pL + 175}" y="${pT + 32}" text-anchor="middle" font-size="11" font-weight="700" fill="#B91C1C">学习率过大：梯度爆炸发散！</text>`;
+      }
+      htmlL += `<text x="${pL + pw / 2}" y="${hSvg - 8}" text-anchor="middle" font-size="11" fill="#64748B">Training Epoch (1 → 80)</text>`;
+      svgL.innerHTML = htmlL;
+
+      // Ravine Optimization: L(w1, w2) = 0.5*w1^2 + 25*w2^2
+      let rw1 = -2.0, rw2 = 0.42;
+      let rm1 = 0, rm2 = 0, rv1 = 0, rv2 = 0;
+      const traj = [[rw1, rw2]];
+      let ravDiv = false;
+      for (let st = 1; st <= 60; st++) {
+        const g1 = rw1;
+        const g2 = 50 * rw2;
+        if (opt === "sgd") {
+          rw1 -= lr * g1;
+          rw2 -= lr * g2;
+        } else if (opt === "momentum") {
+          rm1 = 0.85 * rm1 + g1;
+          rm2 = 0.85 * rm2 + g2;
+          rw1 -= lr * 0.65 * rm1;
+          rw2 -= lr * 0.65 * rm2;
+        } else {
+          rm1 = 0.9 * rm1 + 0.1 * g1;
+          rm2 = 0.9 * rm2 + 0.1 * g2;
+          rv1 = 0.999 * rv1 + 0.001 * g1 * g1;
+          rv2 = 0.999 * rv2 + 0.001 * g2 * g2;
+          const m1h = rm1 / (1 - Math.pow(0.9, st));
+          const m2h = rm2 / (1 - Math.pow(0.9, st));
+          const v1h = rv1 / (1 - Math.pow(0.999, st));
+          const v2h = rv2 / (1 - Math.pow(0.999, st));
+          const adamStep = Math.min(0.35, Math.max(0.015, lr * 2.2));
+          rw1 -= adamStep * m1h / (Math.sqrt(v1h) + 1e-8);
+          rw2 -= adamStep * m2h / (Math.sqrt(v2h) + 1e-8);
+        }
+        if (!isFinite(rw1) || !isFinite(rw2) || Math.abs(rw1) > 10 || Math.abs(rw2) > 10) {
+          ravDiv = true;
+          traj.push([Math.max(-2.4, Math.min(2.4, rw1 || 2.4)), Math.max(-0.58, Math.min(0.58, rw2 || 0.58))]);
+          break;
+        }
+        traj.push([rw1, rw2]);
+      }
+
+      const svgR = document.getElementById("dynRavineSvg");
+      const sxW1 = v => pL + ((v - (-2.3)) / 4.6) * pw;
+      const syW2 = v => pT + ((0.55 - v) / 1.1) * ph;
+      let htmlR = `<defs><clipPath id="ravClip"><rect x="${pL}" y="${pT}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+      htmlR += `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>`;
+      // Elliptical contours for 0.5*w1^2 + 25*w2^2 = C
+      [0.2, 0.8, 2.0, 4.0].forEach(C => {
+        const rx = (Math.sqrt(2 * C) / 4.6) * pw;
+        const ry = (Math.sqrt(C / 25) / 1.1) * ph;
+        htmlR += `<ellipse cx="${sxW1(0).toFixed(1)}" cy="${syW2(0).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="none" stroke="#E2E8F0" stroke-width="1.2" clip-path="url(#ravClip)"/>`;
+      });
+      htmlR += `<circle cx="${sxW1(0).toFixed(1)}" cy="${syW2(0).toFixed(1)}" r="4" fill="#0F766E"/>`;
+      const pathStr = traj.map(([a, b]) => `${sxW1(a).toFixed(1)},${syW2(b).toFixed(1)}`).join(" ");
+      const strokeCol = ravDiv ? "#B91C1C" : opt === "adam" ? "#0F766E" : "#1D4ED8";
+      htmlR += `<polyline points="${pathStr}" fill="none" stroke="${strokeCol}" stroke-width="2" clip-path="url(#ravClip)"/>`;
+      traj.forEach(([a, b], idx) => {
+        if (idx === 0 || idx === traj.length - 1 || idx % 5 === 0) {
+          htmlR += `<circle cx="${sxW1(a).toFixed(1)}" cy="${syW2(b).toFixed(1)}" r="3" fill="${strokeCol}" clip-path="url(#ravClip)"/>`;
+        }
+      });
+      htmlR += `<text x="${pL + pw / 2}" y="${hSvg - 8}" text-anchor="middle" font-size="11" fill="#64748B">平坦轴 w₁ (起点 -2.0 → 最优点 0)</text>`;
+      htmlR += `<text x="14" y="${pT + ph / 2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 14 ${pT + ph / 2})">陡壁轴 w₂</text>`;
+      svgR.innerHTML = htmlR;
+
+      const lastTr = trainHist[trainHist.length - 1];
+      const lastVa = valHist[valHist.length - 1];
+      const ravLoss = ravDiv ? Infinity : 0.5 * rw1 * rw1 + 25 * rw2 * rw2;
+
+      document.getElementById("dynTrainLoss").textContent = diverged ? "NaN / 溢出" : lastTr.toFixed(3);
+      document.getElementById("dynValLoss").textContent = diverged ? "NaN / 溢出" : lastVa.toFixed(3);
+      document.getElementById("dynRavineLoss").textContent = ravDiv ? "发散!" : ravLoss.toFixed(4);
+
+      const stEl = document.getElementById("dynStatusText");
+      if (diverged || ravDiv) {
+        stEl.textContent = "步长过大发散";
+        stEl.style.color = "var(--danger)";
+      } else if (lr <= 0.003 && lastTr > 0.16) {
+        stEl.textContent = "学习率过小 (爬行)";
+        stEl.style.color = "var(--accent)";
+      } else if (wd >= 0.1 && lastTr > 0.14) {
+        stEl.textContent = "强衰减欠拟合";
+        stEl.style.color = "var(--accent)";
+      } else if (lastTr > 0.18) {
+        stEl.textContent = "学习率过小 (爬行)";
+        stEl.style.color = "var(--accent)";
+      } else if (wd <= 0.0001 && lastVa - lastTr > 0.08) {
+        stEl.textContent = "过拟合 (需 WD 正则)";
+        stEl.style.color = "var(--accent)";
+      } else {
+        stEl.textContent = "稳定收敛";
+        stEl.style.color = "var(--teal)";
+      }
+    }
+
+    document.getElementById("lrSlider").addEventListener("input", e => {
+      dynState.lrIdx = Number(e.target.value);
+      runTrainingDynamicsSim();
+    });
+    document.querySelectorAll("[data-opt]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-opt]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        dynState.opt = btn.dataset.opt;
+        runTrainingDynamicsSim();
+      });
+    });
+    document.querySelectorAll("[data-bs]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-bs]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        dynState.bs = btn.dataset.bs;
+        runTrainingDynamicsSim();
+      });
+    });
+    document.querySelectorAll("[data-wd]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-wd]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        dynState.wd = Number(btn.dataset.wd);
+        runTrainingDynamicsSim();
+      });
+    });
+    runTrainingDynamicsSim();
+
+    // =========================================================================
+    // 5. Panel B: Genuine MC-Dropout 1D Network Ensemble
+    // =========================================================================
+    const mcState = { p: 0.20, T: 30, seed: 42, showCurves: true };
+    const mcObs = [];
+    {
+      const rObs = makeRng(99);
+      const randnO = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, rObs()))) * Math.cos(2 * Math.PI * rObs());
+      for (let i = 0; i < 12; i++) {
+        const x1 = -2.2 + (i / 11) * 1.65;
+        const x2 = 0.55 + (i / 11) * 1.65;
+        mcObs.push([x1, 2.8 - 0.6 * x1 + 0.45 * Math.sin(2.5 * x1) + 0.06 * randnO()]);
+        mcObs.push([x2, 2.8 - 0.6 * x2 + 0.45 * Math.sin(2.5 * x2) + 0.06 * randnO()]);
+      }
+    }
+
+    // Train 3 stochastic 1 -> 24 -> 1 SiLU sub-networks once at load (~12ms total)
+    const mcNets = [1, 2, 3].map(netIdx => {
+      const H = 24;
+      const rng = makeRng(1000 * netIdx + 17);
+      const randn = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, rng()))) * Math.cos(2 * Math.PI * rng());
+      const W1 = Array.from({ length: H }, (_, i) => (i % 2 === 0 ? 1 : -1) * (1.2 + 0.7 * rng()));
+      const b1 = Array.from({ length: H }, (_, i) => -W1[i] * (-2.3 + 4.6 * (i / (H - 1))));
+      const W2 = Array.from({ length: H }, () => randn() * 0.25);
+      let b2 = 2.8;
+      const act = z => z / (1 + Math.exp(-z));
+      const dact = z => { const s = 1 / (1 + Math.exp(-z)); return s * (1 + z * (1 - s)); };
+      const mW1 = Array(H).fill(0), vW1 = Array(H).fill(0);
+      const mb1 = Array(H).fill(0), vb1 = Array(H).fill(0);
+      const mW2 = Array(H).fill(0), vW2 = Array(H).fill(0);
+      let mb2 = 0, vb2 = 0;
+      for (let ep = 1; ep <= 320; ep++) {
+        let gW1 = Array(H).fill(0), gb1 = Array(H).fill(0), gW2 = Array(H).fill(0), gb2 = 0;
+        for (const [x, y] of mcObs) {
+          const mask = Array.from({ length: H }, () => rng() < 0.85 ? 1 / 0.85 : 0);
+          const z1 = W1.map((w, i) => w * x + b1[i]);
+          const h1 = z1.map((z, i) => act(z) * mask[i]);
+          let yhat = b2;
+          for (let i = 0; i < H; i++) yhat += W2[i] * h1[i];
+          const dy = (yhat - y) * 2 / mcObs.length;
+          gb2 += dy;
+          for (let i = 0; i < H; i++) {
+            gW2[i] += dy * h1[i] + 5e-4 * W2[i];
+            const dz1 = dy * W2[i] * mask[i] * dact(z1[i]);
+            gW1[i] += dz1 * x + 5e-4 * W1[i];
+            gb1[i] += dz1;
+          }
+        }
+        const lr = 0.024, b1c = 1 - Math.pow(0.9, ep), b2c = 1 - Math.pow(0.999, ep);
+        mb2 = 0.9 * mb2 + 0.1 * gb2; vb2 = 0.999 * vb2 + 0.001 * gb2 * gb2;
+        b2 -= lr * (mb2 / b1c) / (Math.sqrt(vb2 / b2c) + 1e-8);
+        for (let i = 0; i < H; i++) {
+          mW2[i] = 0.9 * mW2[i] + 0.1 * gW2[i]; vW2[i] = 0.999 * vW2[i] + 0.001 * gW2[i] * gW2[i];
+          W2[i] -= lr * (mW2[i] / b1c) / (Math.sqrt(vW2[i] / b2c) + 1e-8);
+          mW1[i] = 0.9 * mW1[i] + 0.1 * gW1[i]; vW1[i] = 0.999 * vW1[i] + 0.001 * gW1[i] * gW1[i];
+          W1[i] -= lr * (mW1[i] / b1c) / (Math.sqrt(vW1[i] / b2c) + 1e-8);
+          mb1[i] = 0.9 * mb1[i] + 0.1 * gb1[i]; vb1[i] = 0.999 * vb1[i] + 0.001 * gb1[i] * gb1[i];
+          b1[i] -= lr * (mb1[i] / b1c) / (Math.sqrt(vb1[i] / b2c) + 1e-8);
+        }
+      }
+      return { H, W1, b1, W2, b2 };
+    });
+
+    function renderMcDropout() {
+      const p = mcState.p;
+      const T = mcState.T;
+      document.getElementById("mcPReadout").textContent = p.toFixed(2);
+      const rng = makeRng(mcState.seed + Math.round(p * 100) + T * 7);
+      const xs = [];
+      for (let i = 0; i <= 76; i++) xs.push(-3.1 + (6.2 * i) / 76);
+
+      // Generate T stochastic forward pass curves (each pass keeps fixed mask across x)
+      const curves = [];
+      for (let t = 0; t < T; t++) {
+        const net = mcNets[t % mcNets.length];
+        const mask = Array.from({ length: net.H }, () => (rng() >= p ? 1 / (1 - p) : 0));
+        const ys = xs.map(x => {
+          let y = net.b2;
+          for (let i = 0; i < net.H; i++) {
+            if (mask[i] > 0) {
+              const z = net.W1[i] * x + net.b1[i];
+              y += net.W2[i] * (z / (1 + Math.exp(-z))) * mask[i];
+            }
+          }
+          return y;
+        });
+        curves.push(ys);
+      }
+
+      const mu = [], sd = [];
+      for (let i = 0; i < xs.length; i++) {
+        let m = 0;
+        for (let t = 0; t < T; t++) m += curves[t][i];
+        m /= T;
+        let v = 0;
+        for (let t = 0; t < T; t++) v += (curves[t][i] - m) * (curves[t][i] - m);
+        mu.push(m);
+        sd.push(Math.sqrt(v / T));
+      }
+
+      // Compute domain summary stds
+      const avgStd = pred => {
+        const sub = sd.filter((_, i) => pred(xs[i]));
+        return sub.reduce((a, b) => a + b, 0) / Math.max(1, sub.length);
+      };
+      const idS = avgStd(x => (x >= -2.1 && x <= -0.65) || (x >= 0.65 && x <= 2.1));
+      const gapS = avgStd(x => Math.abs(x) <= 0.45);
+      const oodS = avgStd(x => Math.abs(x) > 2.3);
+
+      document.getElementById("mcIdStd").textContent = idS.toFixed(3);
+      document.getElementById("mcGapStd").textContent = gapS.toFixed(3);
+      document.getElementById("mcOodStd").textContent = oodS.toFixed(3);
+      document.getElementById("mcRatio").textContent = `${(oodS / Math.max(0.02, idS)).toFixed(1)}×`;
+
+      // Render SVG
+      const svg = document.getElementById("mcDropoutSvg");
+      const w = 820, h = 330, padL = 52, padR = 22, padT = 22, padB = 38;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const sx = x => padL + ((x - (-3.1)) / 6.2) * pw;
+      const minY = -1.2, maxY = 6.8;
+      const sy = y => padT + ((maxY - y) / (maxY - minY)) * ph;
+
+      let html = `<defs><clipPath id="mcClip"><rect x="${padL}" y="${padT}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+      html += `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>`;
+      // Shade OOD tails and Gap region subtly
+      html += `<rect x="${sx(-3.1)}" y="${padT}" width="${sx(-2.2) - sx(-3.1)}" height="${ph}" fill="#FEF2F2" fill-opacity="0.55"/>`;
+      html += `<rect x="${sx(2.2)}" y="${padT}" width="${sx(3.1) - sx(2.2)}" height="${ph}" fill="#FEF2F2" fill-opacity="0.55"/>`;
+      html += `<rect x="${sx(-0.55)}" y="${padT}" width="${sx(0.55) - sx(-0.55)}" height="${ph}" fill="#FFFBEB" fill-opacity="0.65"/>`;
+      html += `<text x="${(sx(-3.1) + sx(-2.2)) / 2}" y="${padT + 16}" text-anchor="middle" font-size="10" font-weight="600" fill="#B91C1C">OOD 外推区</text>`;
+      html += `<text x="${(sx(2.2) + sx(3.1)) / 2}" y="${padT + 16}" text-anchor="middle" font-size="10" font-weight="600" fill="#B91C1C">OOD 外推区</text>`;
+      html += `<text x="${sx(0)}" y="${padT + 16}" text-anchor="middle" font-size="10" font-weight="600" fill="#B45309">内插空白区</text>`;
+
+      // ±2 std band polygon
+      const upper = xs.map((x, i) => `${sx(x).toFixed(1)},${sy(mu[i] + 2 * sd[i]).toFixed(1)}`);
+      const lower = xs.slice().reverse().map((x, ri) => {
+        const i = xs.length - 1 - ri;
+        return `${sx(x).toFixed(1)},${sy(mu[i] - 2 * sd[i]).toFixed(1)}`;
+      });
+      html += `<polygon points="${upper.concat(lower).join(" ")}" fill="#93C5FD" fill-opacity="0.42" clip-path="url(#mcClip)"/>`;
+
+      // Individual stochastic curves
+      if (mcState.showCurves) {
+        const stepDraw = T > 35 ? 2 : 1;
+        for (let t = 0; t < T; t += stepDraw) {
+          const ptsStr = xs.map((x, i) => `${sx(x).toFixed(1)},${sy(curves[t][i]).toFixed(1)}`).join(" ");
+          html += `<polyline points="${ptsStr}" fill="none" stroke="#1D4ED8" stroke-opacity="0.18" stroke-width="1.1" clip-path="url(#mcClip)"/>`;
+        }
+      }
+
+      // True function dashed
+      const truePts = xs.map(x => `${sx(x).toFixed(1)},${sy(2.8 - 0.6 * x + 0.45 * Math.sin(2.5 * x)).toFixed(1)}`).join(" ");
+      html += `<polyline points="${truePts}" fill="none" stroke="#B45309" stroke-width="1.8" stroke-dasharray="5,4" clip-path="url(#mcClip)"/>`;
+
+      // Mean curve
+      const muPts = xs.map((x, i) => `${sx(x).toFixed(1)},${sy(mu[i]).toFixed(1)}`).join(" ");
+      html += `<polyline points="${muPts}" fill="none" stroke="#1D4ED8" stroke-width="2.6" clip-path="url(#mcClip)"/>`;
+
+      // Observed points
+      mcObs.forEach(([ox, oy]) => {
+        html += `<circle cx="${sx(ox).toFixed(1)}" cy="${sy(oy).toFixed(1)}" r="4" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.2"/>`;
+      });
+
+      [-3, -2, -1, 0, 1, 2, 3].forEach(tk => {
+        html += `<text x="${sx(tk).toFixed(1)}" y="${h - 14}" text-anchor="middle" font-size="10" fill="#64748B">${tk}</text>`;
+      });
+      [0, 2, 4, 6].forEach(tk => {
+        html += `<text x="${padL - 8}" y="${(sy(tk) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${tk}</text>`;
+      });
+      html += `<text x="${padL + pw / 2}" y="${h - 2}" text-anchor="middle" font-size="11" fill="#64748B">特征坐标 x</text>`;
+      html += `<text x="14" y="${padT + ph / 2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 14 ${padT + ph / 2})">预测输出 y</text>`;
+
+      svg.innerHTML = html;
+    }
+
+    document.getElementById("mcPSlider").addEventListener("input", e => {
+      mcState.p = parseFloat(e.target.value);
+      renderMcDropout();
+    });
+    document.querySelectorAll("[data-mc-t]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-mc-t]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mcState.T = Number(btn.dataset.mcT);
+        renderMcDropout();
+      });
+    });
+    document.getElementById("mcShowCurves").addEventListener("change", e => {
+      mcState.showCurves = e.target.checked;
+      renderMcDropout();
+    });
+    document.getElementById("mcResampleBtn").addEventListener("click", () => {
+      mcState.seed += 37;
+      renderMcDropout();
+    });
+    renderMcDropout();
+
+    // =========================================================================
+    // 6. Sandbox 3: CNN 3x3 Kernel & Receptive Field Visualizer
+    // =========================================================================
+    const cnnKernels = {
+      sobelx: { name: "Sobel-X (竖向相界梯度)", k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], labels: ["-1","0","+1","-2","0","+2","-1","0","+1"], signed: true },
+      sobely: { name: "Sobel-Y (横向相界梯度)", k: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]], labels: ["-1","-2","-1","0","0","0","+1","+2","+1"], signed: true },
+      laplacian: { name: "Laplacian (各向同性相界环)", k: [[0, 1, 0], [1, -4, 1], [0, 1, 0]], labels: ["0","+1","0","+1","-4","+1","0","+1","0"], signed: true },
+      gauss: { name: "Gaussian Blur (1/16 平滑降噪)", k: [[1/16, 2/16, 1/16], [2/16, 4/16, 2/16], [1/16, 2/16, 1/16]], labels: ["1/16","2/16","1/16","2/16","4/16","2/16","1/16","2/16","1/16"], signed: false },
+      sharpen: { name: "Sharpen (高通边界锐化)", k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], labels: ["0","-1","0","-1","+5","-1","0","-1","0"], signed: true }
+    };
+
+    function buildCnnPreset(name) {
+      const g = Array.from({ length: 10 }, () => Array(10).fill(0.15));
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 10; c++) {
+          if (name === "precip") {
+            const d1 = (r - 3) * (r - 3) + (c - 3) * (c - 3);
+            const d2 = (r - 6.8) * (r - 6.8) + (c - 6.8) * (c - 6.8);
+            if (d1 <= 3.6 || d2 <= 2.6) g[r][c] = 0.90;
+          } else if (name === "pearlite") {
+            g[r][c] = (c % 3 === 0 || c % 3 === 1) ? 0.85 : 0.15;
+          } else if (name === "martensite") {
+            if (Math.abs(r - c) <= 0.8 || Math.abs(r + c - 9) <= 0.8) g[r][c] = 0.90;
+          } else if (name === "grain") {
+            g[r][c] = r + 0.7 * c < 8.5 ? 0.88 : 0.16;
+          }
+        }
+      }
+      return g;
+    }
+
+    const cnnState = {
+      preset: "precip",
+      kernel: "sobelx",
+      pad: "valid",
+      grid: buildCnnPreset("precip"),
+      selR: 2,
+      selC: 2,
+      rfLayers: 1,
+      rfPool: false
+    };
+
+    function renderCnnSandbox() {
+      const K = cnnKernels[cnnState.kernel];
+      const P = cnnState.pad === "same" ? 1 : 0;
+      const outSize = P === 1 ? 10 : 8;
+      if (cnnState.selR >= outSize) cnnState.selR = outSize - 1;
+      if (cnnState.selC >= outSize) cnnState.selC = outSize - 1;
+
+      // Render kernel matrix UI
+      document.getElementById("cnnKernelName").textContent = `当前卷积核：${K.name}`;
+      document.getElementById("cnnKernelMatrix").innerHTML = K.labels.map(lbl => `<div class="kernel-cell">${lbl}</div>`).join("");
+
+      // Compute convolution genuinely
+      const outGrid = [];
+      let maxAbs = 1e-6;
+      for (let i = 0; i < outSize; i++) {
+        const row = [];
+        for (let j = 0; j < outSize; j++) {
+          let sum = 0;
+          for (let m = 0; m < 3; m++) {
+            for (let n = 0; n < 3; n++) {
+              const ir = i + m - P, ic = j + n - P;
+              const val = (ir >= 0 && ir < 10 && ic >= 0 && ic < 10) ? cnnState.grid[ir][ic] : 0;
+              sum += val * K.k[m][n];
+            }
+          }
+          row.push(sum);
+          if (Math.abs(sum) > maxAbs) maxAbs = Math.abs(sum);
+        }
+        outGrid.push(row);
+      }
+
+      // Render Input 10x10 SVG
+      const inSvg = document.getElementById("cnnInSvg");
+      const cellIn = 26, offIn = 10;
+      let inHtml = "";
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 10; c++) {
+          const v = cnnState.grid[r][c];
+          const shade = Math.round(v * 255);
+          const textCol = v > 0.55 ? "#0F172A" : "#E2E8F0";
+          inHtml += `<rect x="${offIn + c * cellIn}" y="${offIn + r * cellIn}" width="${cellIn - 1}" height="${cellIn - 1}" fill="rgb(${shade},${shade},${shade})" stroke="#CBD5E1" stroke-width="0.6" style="cursor:pointer" data-in-rc="${r},${c}"/>`;
+          inHtml += `<text x="${offIn + c * cellIn + cellIn / 2}" y="${offIn + r * cellIn + 16}" text-anchor="middle" font-size="8.5" fill="${textCol}" style="pointer-events:none">${v.toFixed(1)}</text>`;
+        }
+      }
+      // Highlight 3x3 receptive patch on input
+      const pTop = cnnState.selR - P;
+      const pLeft = cnnState.selC - P;
+      inHtml += `<rect x="${offIn + pLeft * cellIn}" y="${offIn + pTop * cellIn}" width="${cellIn * 3}" height="${cellIn * 3}" fill="none" stroke="#1D4ED8" stroke-width="2.4" stroke-dasharray="4,2" style="pointer-events:none"/>`;
+      inSvg.innerHTML = inHtml;
+
+      inSvg.querySelectorAll("[data-in-rc]").forEach(el => {
+        el.addEventListener("click", () => {
+          const [r, c] = el.dataset.inRc.split(",").map(Number);
+          cnnState.grid[r][c] = cnnState.grid[r][c] > 0.5 ? 0.15 : 0.90;
+          renderCnnSandbox();
+        });
+      });
+
+      // Render Output Feature Map SVG
+      const outSvg = document.getElementById("cnnOutSvg");
+      const cellOut = Math.floor(260 / outSize), offOut = 10;
+      document.getElementById("cnnOutSub").textContent = `输出尺寸 ${outSize}×${outSize} · 点击单元 (i,j) 检查乘加`;
+      let outHtml = "";
+      for (let i = 0; i < outSize; i++) {
+        for (let j = 0; j < outSize; j++) {
+          const v = outGrid[i][j];
+          let fillCol;
+          if (K.signed) {
+            const norm = Math.max(-1, Math.min(1, v / maxAbs));
+            if (norm >= 0) {
+              const gC = Math.round(248 - 110 * norm), bC = Math.round(250 - 200 * norm);
+              fillCol = `rgb(254,${gC},${bC})`;
+            } else {
+              const t = -norm;
+              const rC = Math.round(248 - 190 * t), gC = Math.round(250 - 110 * t);
+              fillCol = `rgb(${rC},${gC},254)`;
+            }
+          } else {
+            const sh = Math.round(Math.max(0, Math.min(1, v)) * 255);
+            fillCol = `rgb(${sh},${sh},${sh})`;
+          }
+          const isSel = i === cnnState.selR && j === cnnState.selC;
+          outHtml += `<rect x="${offOut + j * cellOut}" y="${offOut + i * cellOut}" width="${cellOut - 1}" height="${cellOut - 1}" fill="${fillCol}" stroke="${isSel ? "#0F172A" : "#CBD5E1"}" stroke-width="${isSel ? 2.4 : 0.6}" style="cursor:pointer" data-out-rc="${i},${j}"/>`;
+          const txtCol = (!K.signed && v < 0.45) ? "#E2E8F0" : "#0F172A";
+          outHtml += `<text x="${offOut + j * cellOut + cellOut / 2}" y="${offOut + i * cellOut + cellOut / 2 + 3}" text-anchor="middle" font-size="${outSize === 10 ? 7.5 : 8.5}" fill="${txtCol}" style="pointer-events:none">${v.toFixed(1)}</text>`;
+        }
+      }
+      outSvg.innerHTML = outHtml;
+
+      outSvg.querySelectorAll("[data-out-rc]").forEach(el => {
+        el.addEventListener("click", () => {
+          const [i, j] = el.dataset.outRc.split(",").map(Number);
+          cnnState.selR = i;
+          cnnState.selC = j;
+          renderCnnSandbox();
+        });
+      });
+
+      // Populate 9-term MAC inspector
+      const terms = [];
+      let total = 0;
+      for (let m = 0; m < 3; m++) {
+        for (let n = 0; n < 3; n++) {
+          const ir = cnnState.selR + m - P, ic = cnnState.selC + n - P;
+          const inBounds = ir >= 0 && ir < 10 && ic >= 0 && ic < 10;
+          const iv = inBounds ? cnnState.grid[ir][ic] : 0;
+          const kv = K.k[m][n];
+          const prod = iv * kv;
+          total += prod;
+          terms.push(`<div>I[${ir},${ic}]${inBounds ? "" : "(pad)"} = ${iv.toFixed(2)} × (${K.labels[m * 3 + n]}) = <strong>${prod.toFixed(3)}</strong></div>`);
+        }
+      }
+      document.getElementById("cnnMacDetail").innerHTML =
+        `<div style="margin-bottom:6px; font-weight:700; color:var(--primary);">输出单元 Y[${cnnState.selR}, ${cnnState.selC}] 计算过程：</div>` +
+        terms.join("") +
+        `<div style="margin-top:8px; padding-top:6px; border-top:1px solid var(--border); font-weight:700; color:var(--text);">累加和 Σ = ${total.toFixed(3)}</div>`;
+    }
+
+    function renderReceptiveField() {
+      const L = cnnState.rfLayers;
+      const usePool = cnnState.rfPool;
+      let rf = 1, jump = 1;
+      for (let l = 1; l <= L; l++) {
+        rf += (3 - 1) * jump;
+        if (usePool && l < L) {
+          rf += (2 - 1) * jump;
+          jump *= 2;
+        }
+      }
+      const rfCapped = Math.min(32, rf);
+      document.getElementById("rfSizeVal").textContent = `${rf} × ${rf}${rf > 32 ? " (覆盖全图 32×32)" : ""}`;
+      document.getElementById("rfFormulaText").textContent = usePool
+        ? `Conv(3×3) + 层间 MaxPool(2×2, S=2)：当前有效步长 jump = ${jump}，理论感受野 = ${rf}×${rf}`
+        : `无池化纯 3×3 堆叠：RF(${L}) = 1 + 2×${L} = ${rf}（jump = 1）`;
+
+      const svg = document.getElementById("cnnRfSvg");
+      const size = 208, offX = 66, offY = 16;
+      const cell = size / 32;
+      let html = `<rect x="${offX}" y="${offY}" width="${size}" height="${size}" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.2"/>`;
+      // Grid lines every 4 pixels
+      for (let k = 4; k < 32; k += 4) {
+        html += `<line x1="${offX + k * cell}" y1="${offY}" x2="${offX + k * cell}" y2="${offY + size}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+        html += `<line x1="${offX}" y1="${offY + k * cell}" x2="${offX + size}" y2="${offY + k * cell}" stroke="#E2E8F0" stroke-width="0.8"/>`;
+      }
+      const boxPx = rfCapped * cell;
+      const bx = offX + (size - boxPx) / 2;
+      const by = offY + (size - boxPx) / 2;
+      html += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxPx.toFixed(1)}" height="${boxPx.toFixed(1)}" fill="#1D4ED8" fill-opacity="0.20" stroke="#1D4ED8" stroke-width="2.2"/>`;
+      html += `<circle cx="${offX + size / 2}" cy="${offY + size / 2}" r="3" fill="#B91C1C"/>`;
+      html += `<text x="${offX + size / 2}" y="${offY + size + 16}" text-anchor="middle" font-size="11" fill="#475569">32×32 金相输入图 (蓝色区域 = 单个输出像素感受野 ${rfCapped}×${rfCapped})</text>`;
+      svg.innerHTML = html;
+    }
+
+    document.querySelectorAll("[data-cnn-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-cnn-preset]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        cnnState.preset = btn.dataset.cnnPreset;
+        cnnState.grid = buildCnnPreset(cnnState.preset);
+        renderCnnSandbox();
+      });
+    });
+    document.getElementById("cnnResetPresetBtn").addEventListener("click", () => {
+      cnnState.grid = buildCnnPreset(cnnState.preset);
+      renderCnnSandbox();
+    });
+    document.querySelectorAll("[data-cnn-kernel]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-cnn-kernel]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        cnnState.kernel = btn.dataset.cnnKernel;
+        renderCnnSandbox();
+      });
+    });
+    document.querySelectorAll("[data-cnn-pad]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-cnn-pad]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        cnnState.pad = btn.dataset.cnnPad;
+        renderCnnSandbox();
+      });
+    });
+    document.querySelectorAll("[data-rf-layers]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-rf-layers]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        cnnState.rfLayers = Number(btn.dataset.rfLayers);
+        renderReceptiveField();
+      });
+    });
+    document.getElementById("rfPoolToggle").addEventListener("change", e => {
+      cnnState.rfPool = e.target.checked;
+      renderReceptiveField();
+    });
+
+    renderCnnSandbox();
+    renderReceptiveField();
+
+    // =========================================================================
+    // 7. Search Filter & Back to Top
+    // =========================================================================
+    document.getElementById("searchInput").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("section[data-keywords]").forEach(sec => {
+        const hay = (sec.dataset.keywords + " " + sec.textContent).toLowerCase();
+        sec.classList.toggle("section-hidden", q !== "" && !hay.includes(q));
+      });
+    });
+
+    const backBtn = document.getElementById("backToTop");
+    window.addEventListener("scroll", () => {
+      backBtn.classList.toggle("visible", window.scrollY > 400);
+    });
+    backBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+</html>

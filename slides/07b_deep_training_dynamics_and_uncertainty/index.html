@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07b · Deep Training Dynamics &amp; Uncertainty — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Deep Training Dynamics &amp; Uncertainty" data-notes="大家好，欢迎回到《材料科学中的人工智能》第七章第二节 07b：深层网络训练动力学与不确定性量化。今天我们打开自动微分黑箱，从手推链式法则、8 层梯度消失、Kaiming/BatchNorm/Adam 三大稳定器，一直走到 MC Dropout 与 Deep Ensemble 分布外预警。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 07B</div>
+        <h1 class="cover-title">Deep Training Dynamics &amp; Uncertainty</h1>
+        <p class="cover-sub">Manual Backprop Parity, Gradient Pathology, Kaiming/BN/Adam &amp; MC Dropout OOD</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 07b_deep_training_dynamics_and_uncertainty.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 07b Roadmap: Trainable &amp; Trustworthy Deep Nets" data-notes="07b 节分四部分：第一部分手写 6 行 NumPy 反向传播与 PyTorch 对拍到 1e-16；第二部分探测 8 层网络揭示 Sigmoid 梯度消失与原子势偏好 SiLU/GELU 的物理原因；第三部分配齐 Kaiming 初始化、BatchNorm 与 Adam 梯度裁剪；第四部分实战安全版 MC Dropout 与 Deep Ensemble 分布外报警。">
+      <h2 class="slide-title">Lecture 07b Roadmap: Trainable &amp; Trustworthy Deep Nets</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Backprop Parity</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Forward cache (Z₁, H)</li><li>6-line NumPy chain rule</li><li>O(1) pass for all weights</li><li>1e-16 autograd parity</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Vanishing Grads</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>8-layer Jacobian product</li><li>Sigmoid collapses 7,300×</li><li>ReLU / SiLU / GELU O(1)</li><li>Smooth forces for MLIPs</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Stabilizers</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Naive 0.05/0.60 fail</li><li>Kaiming: Var = 2/n_in</li><li>BN eval() vs B=1 crash</li><li>Adam &amp; clip_grad_norm_</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">UQ &amp; OOD Alert</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>WeightDecay &amp; EarlyStop</li><li>Double descent intuition</li><li>BN-safe MC Dropout (T=40)</li><li>AqSolDB ID/OOD alert</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Build deep neural networks that train reliably at depth and honestly flag out-of-distribution molecules before silent extrapolation.</div>
+      </div>
+      <div class="slide-num">2 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Backpropagation &amp; The Chain Rule" data-notes="第一部分揭开反向传播的面纱：它不是黑魔法，而是微积分链式法则结合空间换时间的前向激活缓存。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Backpropagation &amp; The Chain Rule</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Caching forward activations to compute all gradients in O(1) reverse pass</p>
+        <p class="div-desc">Z₁, H cache · δ⁽²⁾ → δ⁽¹⁾ · dW₁ = Xᵀδ⁽¹⁾ · 1e-16 autograd parity</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Backprop &amp; Parity</div><div class="div-step" >02 · Vanishing Grads</div><div class="div-step" >03 · Init, BN &amp; Adam</div><div class="div-step" >04 · UQ &amp; OOD Alert</div></div>
+      <div class="slide-num">3 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Inside backward(): Forward Cache &amp; 4 Core Equations" data-notes="前向传播时算出的预激活 Z1 与隐藏状态 H 会被缓存下来；反向传播时只需从输出残差 δ2 出发逐层左乘权重转置并乘上局部导数 1 - H² 得到 δ1，一次前向加一次反向即可算齐上百万个参数的精确梯度。">
+      <h2 class="slide-title">Inside backward(): Forward Cache &amp; 4 Core Equations</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">2-Layer Tanh Backpropagation: Forward Cache &amp;amp; Reverse Error Flow</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Forward saves Z₁, H; backward propagates δ⁽²⁾ → δ⁽¹⁾ in one reverse sweep</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="82" width="102" height="54" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="81" y="106" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#262626">X</text>
+<text x="81" y="124" text-anchor="middle" font-size="10.5" fill="#666666">(16, 5)</text>
+<rect x="158" y="82" width="102" height="54" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="209" y="106" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">Z₁, H</text>
+<text x="209" y="124" text-anchor="middle" font-size="10.5" fill="#666666">cached!</text>
+<rect x="310" y="82" width="102" height="54" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="361" y="106" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#262626">ŷ</text>
+<text x="361" y="124" text-anchor="middle" font-size="10.5" fill="#666666">(16, 1)</text>
+<rect x="454" y="82" width="102" height="54" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="505" y="106" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">Loss L</text>
+<text x="505" y="124" text-anchor="middle" font-size="10.5" fill="#666666">1.078643</text>
+<line x1="134" y1="109" x2="154" y2="109" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<line x1="262" y1="109" x2="306" y2="109" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<line x1="414" y1="109" x2="450" y2="109" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="446" y="180" width="240" height="72" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="566" y="204" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">δ⁽²⁾ = (ŷ − y) / N</text>
+<text x="566" y="226" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">dW₂ = Hᵀ δ⁽²⁾</text>
+<text x="566" y="244" text-anchor="middle" font-size="10.5" fill="#666666">db₂ = sum(δ⁽²⁾)</text>
+<rect x="148" y="180" width="268" height="72" rx="7" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="282" y="204" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">δ⁽¹⁾ = (δ⁽²⁾W₂ᵀ) ⊙ (1 − H²)</text>
+<text x="282" y="226" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">dW₁ = Xᵀ δ⁽¹⁾</text>
+<text x="282" y="244" text-anchor="middle" font-size="10.5" fill="#666666">reuses cached H!</text>
+<line x1="505" y1="138" x2="505" y2="175" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<line x1="444" y1="216" x2="420" y2="216" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<line x1="209" y1="138" x2="209" y2="175" stroke="#1F4E79" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#aNavy)"/>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">Why Backprop Scales to Billions of Parameters</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="348" width="314" height="90" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="191" y="374" text-anchor="middle" font-size="12.5" fill="#B84A39">Numerical Finite Differences</text>
+<text x="191" y="398" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">O(P) forward passes</text>
+<text x="191" y="420" text-anchor="middle" font-size="11" fill="#666666">1M weights → 1,000,000× slower</text>
+<rect x="372" y="348" width="314" height="90" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="529" y="374" text-anchor="middle" font-size="12.5" fill="#1F4E79">Reverse-Mode Backpropagation</text>
+<text x="529" y="398" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">1 forward + 1 backward = O(1)</text>
+<text x="529" y="420" text-anchor="middle" font-size="11" fill="#666666">Exact gradients for ALL weights at once</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07b · 6-Line NumPy Backpropagation</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 07–09</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Forward pass (cache Z1, H)</span>
+Z1 = X_bp @ W1 + b1
+H = np.tanh(Z1)
+y_hat = H @ W2 + b2
+loss_np = <span class="tok-num">0.5</span> * np.mean((y_hat - y_bp) ** <span class="tok-num">2</span>)
+
+<span class="tok-cm"># Reverse chain rule</span>
+d_yhat = (y_hat - y_bp) / N
+dW2_np = H.T @ d_yhat
+db2_np = d_yhat.<span class="tok-bi">sum</span>(axis=<span class="tok-num">0</span>, keepdims=<span class="tok-kw">True</span>)
+dZ1 = (d_yhat @ W2.T) * (<span class="tok-num">1.0</span> - H ** <span class="tok-num">2</span>)
+dW1_np = X_bp.T @ dZ1
+db1_np = dZ1.<span class="tok-bi">sum</span>(axis=<span class="tok-num">0</span>, keepdims=<span class="tok-kw">True</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>X (16,5) -&gt; Z1/H (16,8) -&gt; y_hat (16,1) | loss=1.078643
+Grads: dW2 (8,1), db2 (1,1), dZ1 (16,8), dW1 (5,8)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CHAIN RULE · </span>By caching Z₁ and H during the forward pass, reverse-mode backprop computes exact gradients for all P weights in O(1) passes.</div>
+      </div>
+      <div class="slide-num">4 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="1e-16 Parity with Autograd &amp; General Derivative Rule" data-notes="Cell 11 把手写 NumPy 梯度与 PyTorch autograd 逐元素比对，四个梯度张量的最大绝对误差在 5.55e-17 到 2.22e-16 之间，全部远低于 1e-12 容差线。练习 07b-1 将 Tanh 换成 LeakyReLU 后在单精度下误差也仅 2.980e-08。">
+      <h2 class="slide-title">1e-16 Parity with Autograd &amp; General Derivative Rule</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="258" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">NumPy Manual Backprop vs. PyTorch Autograd (Cell 11 Parity)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">log10(max |Δ|) across all 4 parameter tensors — machine epsilon precision</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="525.0" y1="74" x2="525.0" y2="228" stroke="#B84A39" stroke-width="1.8" stroke-dasharray="5 3"/>
+<text x="525.0" y="68" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">1e-12 tolerance</text>
+<text x="108" y="104" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">dW1</text>
+<rect x="120" y="88" width="138.4" height="22" rx="4" fill="#1F4E79" opacity="0.85"/>
+<text x="268.4" y="104" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1.11e-16</text>
+<text x="108" y="139" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">db1</text>
+<rect x="120" y="123" width="144.5" height="22" rx="4" fill="#1F4E79" opacity="0.85"/>
+<text x="274.5" y="139" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1.39e-16</text>
+<text x="108" y="174" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">dW2</text>
+<rect x="120" y="158" width="158.6" height="22" rx="4" fill="#1F4E79" opacity="0.85"/>
+<text x="288.6" y="174" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">2.22e-16</text>
+<text x="108" y="209" text-anchor="end" font-size="12.5" font-family="Consolas, monospace" fill="#262626">db2</text>
+<rect x="120" y="193" width="117.4" height="22" rx="4" fill="#1F4E79" opacity="0.85"/>
+<text x="247.4" y="209" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">5.55e-17</text>
+<line x1="120" y1="228" x2="660" y2="228" stroke="#262626" stroke-width="1.2"/>
+<text x="120.0" y="246" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">1e-18</text>
+<text x="255.0" y="246" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">1e-16</text>
+<text x="390.0" y="246" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">1e-14</text>
+<text x="525.0" y="246" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">1e-12</text>
+<text x="660.0" y="246" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">1e-10</text>
+<g filter="url(#sh)"><rect x="12" y="282" width="696" height="174" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="310" text-anchor="middle" font-size="14" fill="#B84A39">Modular Chain Rule: Swap Only Local Derivative σ&#x27;(z)</text>
+<line x1="28" y1="322" x2="692" y2="322" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="340" width="212" height="98" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="134" y="366" text-anchor="middle" font-size="12.5" fill="#1F4E79">Tanh</text>
+<text x="134" y="394" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">1 − tanh²(z)</text>
+<text x="134" y="422" text-anchor="middle" font-size="10.5" fill="#666666">1.11e-16 (float64)</text>
+<rect x="252" y="340" width="212" height="98" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="358" y="366" text-anchor="middle" font-size="12.5" fill="#B84A39">LeakyReLU (07b-1)</text>
+<text x="358" y="394" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">1 (z&gt;0) else α</text>
+<text x="358" y="422" text-anchor="middle" font-size="10.5" fill="#666666">2.980e-08 (float32)</text>
+<rect x="476" y="340" width="212" height="98" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="582" y="366" text-anchor="middle" font-size="12.5" fill="#1F4E79">SiLU / Swish</text>
+<text x="582" y="394" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">σ(z) + z·σ(z)(1−σ(z))</text>
+<text x="582" y="422" text-anchor="middle" font-size="10.5" fill="#666666">C^∞ smooth forces</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07b · Double-Precision Autograd Verification</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 11</span>  </div>  <pre class="code-body" style="font-size:12.5px;"><code>t_loss = <span class="tok-num">0.5</span> * torch.mean(
+    (torch.tanh(tX @ tW1 + tb1) @ tW2 + tb2 - ty) ** <span class="tok-num">2</span>)
+t_loss.backward()
+
+<span class="tok-kw">for</span> name, g_np, g_pt <span class="tok-kw">in</span> pairs:
+    err = <span class="tok-bi">float</span>(np.<span class="tok-bi">max</span>(np.abs(g_np - g_pt)))
+    assert err &lt; <span class="tok-num">1e-12</span>
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{name}: max |diff| = {err:.2e}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>dW1: max |Δ| = 1.11e-16
+db1: max |Δ| = 1.39e-16
+dW2: max |Δ| = 2.22e-16
+db2: max |Δ| = 5.55e-17</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">EXACT PARITY · </span>Hand-coded NumPy gradients match PyTorch autograd to ~1e-16; swapping activations only changes the local σ&#x27;(z) term.</div>
+      </div>
+      <div class="slide-num">5 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Activation Functions &amp; Vanishing Gradients" data-notes="第二部分把链式连乘延伸到 8 层深度，诊断经典的梯度消失现象，并揭示原子间势大模型偏爱光滑激活函数的物理原因。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Activation Functions &amp; Vanishing Gradients</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Why Sigmoid stalls deep layers and why MLIPs require smooth SiLU/GELU</p>
+        <p class="div-desc">8-layer Jacobian product · Sigmoid 6.75e-06 · ReLU 1.05 · SiLU/GELU C^∞ forces</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Backprop &amp; Parity</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Vanishing Grads</div><div class="div-step" >03 · Init, BN &amp; Adam</div><div class="div-step" >04 · UQ &amp; OOD Alert</div></div>
+      <div class="slide-num">6 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="8-Layer Deep Probe: Sigmoid Collapse vs. ReLU / GELU" data-notes="8 层深网实测中，Sigmoid 最大导数仅 0.25，连乘 7 次后首层梯度范数暴跌到 6.75e-06，比第 8 层缩小了 7,300 多倍，浅层彻底冻死；而 Tanh、ReLU、SiLU 与 GELU 的首层梯度全部稳稳维持在 0.23 到 1.05 的 O(1) 量级。">
+      <h2 class="slide-title">8-Layer Deep Probe: Sigmoid Collapse vs. ReLU / GELU</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="280" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">8-Layer Deep Probe: Layer-1 Gradient Norm ‖∇W⁽¹⁾‖ (Cell 19)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Sigmoid vanishes by 7,300× (6.75e-06 vs L8 4.93e-02); ReLU/GELU/SiLU stay O(1)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="196" y="96" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">Sigmoid (Xavier)</text>
+<rect x="208" y="80" width="20.0" height="22" rx="4" fill="#B84A39" opacity="0.86"/>
+<text x="238.0" y="96" font-size="12" font-family="Consolas, monospace" fill="#B84A39">6.75e-06</text>
+<text x="196" y="135" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">Tanh (Xavier)</text>
+<rect x="208" y="119" width="110.0" height="22" rx="4" fill="#5B84B1" opacity="0.86"/>
+<text x="328.0" y="135" font-size="12" font-family="Consolas, monospace" fill="#5B84B1">2.34e-01</text>
+<text x="196" y="174" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">SiLU (Kaiming)</text>
+<rect x="208" y="158" width="155.0" height="22" rx="4" fill="#5B84B1" opacity="0.86"/>
+<text x="373.0" y="174" font-size="12" font-family="Consolas, monospace" fill="#5B84B1">3.29e-01</text>
+<text x="196" y="213" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">GELU (Kaiming)</text>
+<rect x="208" y="197" width="285.0" height="22" rx="4" fill="#1F4E79" opacity="0.86"/>
+<text x="503.0" y="213" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">7.94e-01</text>
+<text x="196" y="252" text-anchor="end" font-size="12" font-family="Consolas, monospace" fill="#262626">ReLU (Kaiming)</text>
+<rect x="208" y="236" width="355.0" height="22" rx="4" fill="#1F4E79" opacity="0.86"/>
+<text x="573.0" y="252" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">1.05e+00</text>
+<g filter="url(#sh)"><rect x="12" y="304" width="696" height="152" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="332" text-anchor="middle" font-size="14" fill="#B84A39">Why Sigmoid Collapses Exponentially with Depth</text>
+<line x1="28" y1="344" x2="692" y2="344" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="362" width="380" height="74" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="224" y="390" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">∂L/∂W⁽¹⁾ ∝ ∏ₗ₌₂⁸ σ'(z⁽ˡ⁾) · W⁽ˡ⁾</text>
+<text x="224" y="416" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">max σ'_sigmoid(z) = 0.25 → 0.25⁸ = 1.53e-05</text>
+<rect x="434" y="362" width="252" height="74" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="560" y="388" text-anchor="middle" font-size="12" fill="#1F4E79">ReLU / SiLU / GELU</text>
+<text x="560" y="414" text-anchor="middle" font-size="11" fill="#262626">σ'(z) ≈ 1 on positive half →</text>
+<text x="560" y="430" text-anchor="middle" font-size="11" fill="#1F4E79">O(1) gradient highway</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07b · 8-Layer Gradient Flow Probe</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 19</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>act_specs = [
+    (<span class="tok-st">&quot;Sigmoid (Xavier)&quot;</span>, nn.Sigmoid, <span class="tok-st">&quot;xavier&quot;</span>),
+    (<span class="tok-st">&quot;Tanh (Xavier)&quot;</span>,    nn.Tanh,    <span class="tok-st">&quot;xavier&quot;</span>),
+    (<span class="tok-st">&quot;ReLU (Kaiming)&quot;</span>,   nn.ReLU,    <span class="tok-st">&quot;kaiming&quot;</span>),
+    (<span class="tok-st">&quot;SiLU (Kaiming)&quot;</span>,   nn.SiLU,    <span class="tok-st">&quot;kaiming&quot;</span>),
+    (<span class="tok-st">&quot;GELU (Kaiming)&quot;</span>,   nn.GELU,    <span class="tok-st">&quot;kaiming&quot;</span>),
+]
+<span class="tok-kw">for</span> name, cls, init_m <span class="tok-kw">in</span> act_specs:
+    _, gn = probe_layerwise(cls, init_m, depth=<span class="tok-num">8</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Sigmoid (Xavier) | L1=6.75e-06 | L8=4.93e-02
+Tanh (Xavier)    | L1=2.34e-01 | L8=3.95e-01
+ReLU (Kaiming)   | L1=1.05e+00 | L8=1.79e+00
+SiLU (Kaiming)   | L1=3.29e-01 | L8=2.68e-01
+GELU (Kaiming)   | L1=7.94e-01 | L8=9.74e-01</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">VANISHING GRADIENTS · </span>Because max σ&#x27;_sigmoid(z) = 0.25, 8-layer chaining shrinks Layer-1 gradients to 6.75e-06 (7,300× smaller than Layer 8).</div>
+      </div>
+      <div class="slide-num">7 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Why MLIPs Prefer SiLU/GELU &amp; The 10× LR Illusion" data-notes="分子动力学需要求势能面对坐标的负梯度力场。ReLU 在零点有硬拐点、二阶导数为零，会导致原子力台阶跳变并破坏长时程能量守恒，因此 MACE/NequIP 等原子势偏爱光滑的 SiLU 与 GELU。同时千万别企图靠放大 10 倍学习率拯救 Sigmoid：末端梯度会炸成 NaN 而首层依然原地踏步。">
+      <h2 class="slide-title">Why MLIPs Prefer SiLU/GELU &amp; The 10× LR Illusion</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">ReLU in MLIPs: Kinked Forces!</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Piecewise-linear E(r) → discontinuous F</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="56" y1="216" x2="314" y2="216" stroke="#262626" stroke-width="1.1"/>
+<line x1="56" y1="216" x2="56" y2="86" stroke="#262626" stroke-width="1.1"/>
+<polyline points="74,196 176,196 176,116 296,116" fill="none" stroke="#B84A39" stroke-width="2.4"/>
+<circle cx="176" cy="156" r="14" fill="none" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="182" y="244" text-anchor="middle" font-size="11.5" fill="#B84A39">Step jump in F = −∇E; Hessian = 0!</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">SiLU / GELU: C^∞ Smooth Forces</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Preferred by MACE &amp;amp; NequIP potentials</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="412" y1="216" x2="670" y2="216" stroke="#262626" stroke-width="1.1"/>
+<line x1="412" y1="216" x2="412" y2="86" stroke="#262626" stroke-width="1.1"/>
+<path d="M 430 198 C 495 198, 520 116, 652 116" fill="none" stroke="#1F4E79" stroke-width="2.5"/>
+<text x="538" y="244" text-anchor="middle" font-size="11.5" fill="#1F4E79">Continuous forces conserve MD energy</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">Counterexample Myth: Can 10× Higher Learning Rate Rescue Sigmoid?</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="348" width="314" height="88" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="191" y="374" text-anchor="middle" font-size="12" fill="#B84A39">Layer 8 Gradient = 4.93e-02 (O(1))</text>
+<text x="191" y="398" text-anchor="middle" font-size="11.5" fill="#262626">10× global LR explodes top layers</text>
+<text x="191" y="420" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">→ weights diverge to NaN!</text>
+<rect x="372" y="348" width="314" height="88" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="529" y="374" text-anchor="middle" font-size="12" fill="#1F4E79">Layer 1 Gradient = 6.75e-06</text>
+<text x="529" y="398" text-anchor="middle" font-size="11.5" fill="#262626">10 × 6.75e-06 is STILL dead (6.75e-05)</text>
+<text x="529" y="420" text-anchor="middle" font-size="11.5" fill="#1F4E79">Fix architecture/init, never brute LR</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07b · Smooth Forces vs. 8L Training Contrast</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 17–20</span>  </div>  <pre class="code-body" style="font-size:12.2px;"><code><span class="tok-cm"># MD forces F = -dE/dr require continuous E&#x27;(r):</span>
+<span class="tok-cm"># ReLU has kink at z=0 -&gt; step jump in F, Hessian=0</span>
+<span class="tok-cm"># SiLU / GELU are C^inf smooth -&gt; conserve MD energy</span>
+
+<span class="tok-cm"># 8-layer toy training (SGD lr=5e-3, 80 epochs):</span>
+<span class="tok-cm"># 8L Sigmoid: Layer-1 frozen -&gt; loss stalls</span>
+<span class="tok-cm"># 8L SiLU   : O(1) gradient flow -&gt; converges cleanly</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Sigmoid 8L→1L grad ratio = 1.37e-04 (stalled!)
+SiLU    8L→1L grad ratio = 1.23e+00 (healthy O(1))
+10x LR myth: Layer 8 explodes while Layer 1 stays dead</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PHYSICS &amp; STABILITY · </span>ReLU&#x27;s zero-point kink breaks MD force continuity and Hessians; SiLU/GELU give C^∞ forces, and higher LR cannot rescue Sigmoid.</div>
+      </div>
+      <div class="slide-num">8 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Variance-Preserving Init, BatchNorm &amp; Adam" data-notes="第三部分配齐深层训练的三大稳定器：方差保持的 Kaiming 初始化、批归一化 BatchNorm 的推理铁律，以及征服病态峡谷的 Adam 与梯度裁剪。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Variance-Preserving Init, BatchNorm &amp; Adam</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Keeping activations O(1), avoiding BN inference crashes, and conquering ravines</p>
+        <p class="div-desc">Kaiming Var(W)=2/n_in · BatchNorm eval() · Adam (m_t, v_t) · clip_grad_norm_</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Backprop &amp; Parity</div><div class="div-step" >02 · Vanishing Grads</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Init, BN &amp; Adam</div><div class="div-step" >04 · UQ &amp; OOD Alert</div></div>
+      <div class="slide-num">9 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Variance-Preserving Init (Kaiming He) &amp; BatchNorm Trap" data-notes="Cell 23 显示盲目设小权重 (std=0.05) 第 8 层激活坍缩为 0.0000，设大 (0.60) 暴涨至 13243.6367；Kaiming 初始化令 Var=2/n_in 将第 8 层稳在 0.7520。带 BatchNorm 模型推理前务必调用 model.eval()，否则 train() 下单样本 B=1 直接 ValueError 崩溃，拼批还会出现 -0.6905 vs -0.2911 邻居污染。">
+      <h2 class="slide-title">Variance-Preserving Init (Kaiming He) &amp; BatchNorm Trap</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="250" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">8-Layer ReLU Variance Stability Probe (Cell 23)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Wrong init collapses to 0 or explodes to 13,243; Kaiming &amp;amp; BN lock O(1)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="74" width="664" height="29" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1"/>
+<text x="40" y="93" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Naive Small (std=0.05)</text>
+<text x="348" y="93" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">L8 std=0.0000</text>
+<text x="500" y="93" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">L1 grad=1.27e-04</text>
+<text x="680" y="93" text-anchor="end" font-size="11" fill="#666666">Signal dies!</text>
+<rect x="28" y="109" width="664" height="29" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1"/>
+<text x="40" y="128" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Naive Large (std=0.60)</text>
+<text x="348" y="128" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">L8 std=13243.6367</text>
+<text x="500" y="128" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">L1 grad=4.32e+07</text>
+<text x="680" y="128" text-anchor="end" font-size="11" fill="#666666">Overflow explosion!</text>
+<rect x="28" y="144" width="664" height="29" rx="5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1"/>
+<text x="40" y="163" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">Kaiming He (2 / n_in)</text>
+<text x="348" y="163" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">L8 std=0.7520</text>
+<text x="500" y="163" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">L1 grad=1.05e+00</text>
+<text x="680" y="163" text-anchor="end" font-size="11" fill="#666666">Healthy O(1) flow</text>
+<rect x="28" y="179" width="664" height="29" rx="5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1"/>
+<text x="40" y="198" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">Kaiming + BatchNorm</text>
+<text x="348" y="198" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">L8 std=0.5961</text>
+<text x="500" y="198" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">L1 grad=2.38e+00</text>
+<text x="680" y="198" text-anchor="end" font-size="11" fill="#666666">Normalized every layer</text>
+<rect x="28" y="214" width="664" height="29" rx="5" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1"/>
+<text x="40" y="233" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">Kaiming + ResSkip</text>
+<text x="348" y="233" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">L8 std=1.4155</text>
+<text x="500" y="233" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">L1 grad=4.24e-01</text>
+<text x="680" y="233" text-anchor="end" font-size="11" fill="#666666">Stable skip flow</text>
+<g filter="url(#sh)"><rect x="12" y="274" width="300" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="162.0" y="299" text-anchor="middle" font-size="14" fill="#1F4E79">Kaiming He Formula</text>
+<text x="162.0" y="317" text-anchor="middle" font-size="11.5" fill="#666666">ReLU zeros out negative half</text>
+<line x1="28" y1="328" x2="296" y2="328" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="162" y="354" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">Var(W) = 2 / n_in</text>
+<text x="162" y="388" text-anchor="middle" font-size="11.5" fill="#262626">Factor 2 compensates ReLU</text>
+<text x="162" y="410" text-anchor="middle" font-size="11.5" fill="#666666">dropping 50% variance per layer</text>
+<g filter="url(#sh)"><rect x="328" y="274" width="380" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="518.0" y="299" text-anchor="middle" font-size="14" fill="#B84A39">BatchNorm Trap: train() vs eval()</text>
+<text x="518.0" y="317" text-anchor="middle" font-size="11.5" fill="#666666">Cell 26 live failure test</text>
+<line x1="344" y1="328" x2="692" y2="328" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="346" y="346" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">train(), B=1 → ValueError crash!</text>
+<text x="346" y="374" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">train(), B=2 → -0.6905 vs -0.2911</text>
+<text x="346" y="402" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">eval()       → -0.4797 (exact match!)</text>
+<text x="346" y="430" font-size="11" fill="#666666">Always call model.eval() at inference</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07b · BatchNorm Single-Sample &amp; Drift Trap</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 23–26</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>bn_net.train()
+try:
+    _ = bn_net(x_single)  <span class="tok-cm"># B=1 crashes!</span>
+except ValueError <span class="tok-kw">as</span> err:
+    <span class="tok-bi">print</span>(<span class="tok-st">&quot;B=1 crash:&quot;</span>, err)
+
+p_a = bn_net(x_pair_a)[<span class="tok-num">0</span>].item()  <span class="tok-cm"># neighbor=0</span>
+p_b = bn_net(x_pair_b)[<span class="tok-num">0</span>].item()  <span class="tok-cm"># neighbor=5.0</span>
+bn_net.eval()  <span class="tok-cm"># lock running mean/var</span>
+p_eval = bn_net(x_single).item()</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>B=1 crash: Expected &gt;1 value per channel when training
+train() batch drift: -0.6905 vs. -0.2911 (polluted!)
+eval() locked stats: -0.4797 (single &amp; batch identical)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">INIT &amp; BN DISCIPLINE · </span>Kaiming init (2/n_in) holds L8 std at 0.7520 vs 0.0000/13243; always call model.eval() before BatchNorm inference.</div>
+      </div>
+      <div class="slide-num">10 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Ill-Conditioned Ravines: SGD vs. Adam &amp; Grad Clipping" data-notes="在条件数 κ=50 的狭长峡谷里，SGD 共用单一学习率在陡壁方向来回锯齿震荡，60 步后 Loss 仍有 0.119485；Adam 通过一阶动量加速平缓轴、二阶梯度平方根缩小陡峭轴步长，丝滑滑向谷底 (Loss=0.069898)。训练中紧跟 clip_grad_norm_(max_norm=2.0) 可把 141.42 的尖峰梯范数安全封顶为 2.00。">
+      <h2 class="slide-title">Ill-Conditioned Ravines: SGD vs. Adam &amp; Grad Clipping</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="274" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Ill-Conditioned Ravine (κ = 50): L(w) = 0.5 w₁² + 25 w₂²</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Start (4.0, 1.5) · 60 steps · Adam scales per-parameter step sizes automatically</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<ellipse cx="360" cy="176" rx="250" ry="72" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+<ellipse cx="360" cy="176" rx="185" ry="52" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+<ellipse cx="360" cy="176" rx="120" ry="34" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+<ellipse cx="360" cy="176" rx="60" ry="17" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+<circle cx="360" cy="176" r="4.5" fill="#1F4E79"/>
+<text x="360" y="194" text-anchor="middle" font-size="10.5" fill="#1F4E79">optimum (0, 0)</text>
+<polyline points="605,112 570,224 535,126 500,214 465,144 435,196 410,176" fill="none" stroke="#B84A39" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="410" cy="176" r="4.5" fill="#B84A39"/>
+<text x="530" y="96" font-size="11" font-family="Consolas, monospace" fill="#B84A39">SGD zig-zag (Loss 0.119485)</text>
+<path d="M 605 112 Q 520 176 364 178" fill="none" stroke="#1F4E79" stroke-width="2.6"/>
+<text x="485" y="256" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Adam smooth valley glide (Loss 0.069898)</text>
+<g filter="url(#sh)"><rect x="12" y="298" width="696" height="158" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="326" text-anchor="middle" font-size="14" fill="#B84A39">Optimizer &amp;amp; Gradient Clipping Safeguards (Cell 30)</text>
+<line x1="28" y1="338" x2="692" y2="338" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="354" width="320" height="84" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="192" y="378" text-anchor="middle" font-size="12" fill="#1F4E79">Adam = Momentum + Adaptive Step</text>
+<text x="192" y="400" text-anchor="middle" font-size="11" fill="#262626">m_t accelerates flat w₁ axis;</text>
+<text x="192" y="420" text-anchor="middle" font-size="11" fill="#262626">1/√v_t damps steep w₂ oscillations</text>
+<rect x="372" y="354" width="316" height="84" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="530" y="378" text-anchor="middle" font-size="12" fill="#B84A39">clip_grad_norm_(max_norm=2.0)</text>
+<text x="530" y="402" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">raw norm 141.42 → 2.00</text>
+<text x="530" y="422" text-anchor="middle" font-size="11" fill="#666666">Prevents outlier-batch NaN spikes</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07b · Ravine Optimization &amp; Gradient Clipping</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 30</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># L(w) = 0.5*w0^2 + 25*w1^2 (condition number kappa=50)</span>
+<span class="tok-kw">for</span> name, opt <span class="tok-kw">in</span> [(<span class="tok-st">&quot;SGD&quot;</span>, sgd), (<span class="tok-st">&quot;Momentum&quot;</span>, mom),
+                  (<span class="tok-st">&quot;Adam&quot;</span>, adam)]:
+    <span class="tok-cm"># 60 steps from w = [4.0, 1.5]</span>
+    loss = <span class="tok-num">0.5</span> * w[<span class="tok-num">0</span>] ** <span class="tok-num">2</span> + <span class="tok-num">25.0</span> * w[<span class="tok-num">1</span>] ** <span class="tok-num">2</span>
+    opt.zero_grad(); loss.backward(); opt.step()
+
+nn.utils.clip_grad_norm_([w_clip], max_norm=<span class="tok-num">2.0</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>SGD          -&gt; (+0.4717, +0.0000) | Loss=0.119485
+SGD+Momentum -&gt; (-0.1573, +0.0010) | Loss=0.150434
+Adam (0.3)   -&gt; (+0.0158, -0.0519) | Loss=0.069898
+Grad clip: raw norm=141.42 -&gt; after clip=2.00</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ADAPTIVE STEPS · </span>Adam accelerates flat directions while damping steep ravine zig-zags (0.069898 vs 0.119485); grad clipping caps norm at 2.00.</div>
+      </div>
+      <div class="slide-num">11 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Regularization &amp; MC Dropout Uncertainty" data-notes="第四部分解决泛化与可信赖度两大难题：用正则化抑制过拟合、理解现代过参数化双下降，并用冻结 BatchNorm 的安全版 MC Dropout 构建 OOD 警报系统。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Regularization &amp; MC Dropout Uncertainty</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Preventing memorization and flagging out-of-distribution molecules</p>
+        <p class="div-desc">Weight decay · Double descent · BN-safe MC Dropout (T=40) · Deep Ensemble (M=5)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Backprop &amp; Parity</div><div class="div-step" >02 · Vanishing Grads</div><div class="div-step" >03 · Init, BN &amp; Adam</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · UQ &amp; OOD Alert</div></div>
+      <div class="slide-num">12 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Regularization, Double Descent &amp; BN-Safe MC Dropout" data-notes="Weight Decay、Dropout 与 Early Stopping 消除了 0.165 的过拟合剪刀差。做 MC Dropout 推理 T=40 次求标准差 σ̂ 时，如果网络里同时含有 BatchNorm，绝对不能直接调 model.train()——必须先 model.eval() 锁死 BN 统计量，再单独把 nn.Dropout 设为 train()。">
+      <h2 class="slide-title">Regularization, Double Descent &amp; BN-Safe MC Dropout</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Regularization &amp;amp; Double Descent</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">No-Reg scissors 0.165 vs Reg -0.036</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="50" y1="212" x2="318" y2="212" stroke="#262626" stroke-width="1.1"/>
+<line x1="50" y1="212" x2="50" y2="86" stroke="#262626" stroke-width="1.1"/>
+<path d="M 66 196 Q 112 192 146 150 Q 170 96 192 126 Q 230 184 304 196" fill="none" stroke="#1F4E79" stroke-width="2.3"/>
+<line x1="172" y1="90" x2="172" y2="212" stroke="#B84A39" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="172" y="232" text-anchor="middle" font-size="10.5" fill="#B84A39">interpolation threshold</text>
+<text x="255" y="138" text-anchor="middle" font-size="10.5" fill="#1F4E79">AdamW second descent</text>
+<text x="182" y="254" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">No-Reg 1.054/1.218 | Reg 1.317/1.281</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">MC Dropout Uncertainty (T = 40)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Epistemic spread σ̂ flags unfamiliar mols</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="394" y="84" width="84" height="44" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="436" y="110" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">x_test</text>
+<line x1="480" y1="106" x2="528" y2="94" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="534" y="78" width="144" height="28" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="606" y="96" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">mask 1 → ŷ₁</text>
+<line x1="480" y1="106" x2="528" y2="130" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="534" y="114" width="144" height="28" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="606" y="132" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">mask 2 → ŷ₂</text>
+<line x1="480" y1="106" x2="528" y2="166" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="534" y="150" width="144" height="28" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="606" y="168" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">mask T → ŷ_T</text>
+<text x="538" y="218" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">μ̂ = mean(ŷ),  σ̂ = std(ŷ)</text>
+<text x="538" y="242" text-anchor="middle" font-size="11" fill="#666666">40 stochastic passes, zero extra models</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">Critical Safety Guard (07d Ex 5): Never Call model.train() Globally with BatchNorm!</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="348" width="290" height="88" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="177" y="378" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">✗ model.train() + B=1</text>
+<text x="177" y="404" text-anchor="middle" font-size="11.5" fill="#262626">Crashes BatchNorm or leaks</text>
+<text x="177" y="422" text-anchor="middle" font-size="11.5" fill="#262626">neighbor batch statistics</text>
+<rect x="342" y="348" width="346" height="88" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="515" y="378" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">✓ model.eval() + Dropout.train()</text>
+<text x="515" y="404" text-anchor="middle" font-size="11.5" fill="#262626">Freeze all BatchNorm layers; toggle</text>
+<text x="515" y="422" text-anchor="middle" font-size="11.5" fill="#1F4E79">only isinstance(m, nn.Dropout) on</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">07b · BN-Safe MC Dropout Wrapper</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 35 &amp; 07d-5</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">def</span> mc_predict_safe(model, X, T=<span class="tok-num">40</span>):
+    model.eval()  <span class="tok-cm"># freeze BatchNorm running stats!</span>
+    <span class="tok-kw">for</span> m <span class="tok-kw">in</span> model.modules():
+        <span class="tok-kw">if</span> isinstance(m, nn.Dropout):
+            m.train()  <span class="tok-cm"># keep ONLY Dropout stochastic</span>
+    with torch.no_grad():
+        preds = torch.stack(
+            [model(X).squeeze(-<span class="tok-num">1</span>) <span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(T)], dim=<span class="tok-num">0</span>
+        ).numpy()
+    <span class="tok-kw">return</span> preds.mean(axis=<span class="tok-num">0</span>), preds.std(axis=<span class="tok-num">0</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>No-Reg Overfit : Train=1.054 vs Valid=1.218 (gap=0.165)
+Regularized MC : Train=1.317 vs Valid=1.281 (gap=-0.036)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SAFE UQ · </span>To run MC Dropout safely with BatchNorm, call model.eval() first and re-enable .train() exclusively on nn.Dropout layers.</div>
+      </div>
+      <div class="slide-num">13 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="AqSolDB UQ Calibration: MC Dropout &amp; Ensemble OOD" data-notes="在仅用 MW&lt;=500 Da 分子训练的模型上：分布内按 σ̂ 挑最自信前 50% 分子，MAE 从 0.878 降到 0.744（后 20% 达 1.072）；遇到 MW&gt;650 Da 分布外大分子时，预测误差飙升至 6.231，而 MC Dropout 的 σ̂ 同步暴涨 4.9 倍 (0.289→1.413)，5 模型 Deep Ensemble 更是暴涨 8 倍 (0.067→0.539)，实现可靠的高通量筛选拦截闭环。">
+      <h2 class="slide-title">AqSolDB UQ Calibration: MC Dropout &amp; Ensemble OOD</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">AqSolDB UQ Calibration: Train MW ≤ 500 Da → OOD Probe MW &amp;gt; 650 Da</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Verified Cell 37 outputs: selective filtering cuts MAE &amp;amp; OOD σ̂ spikes 4.9×–8.0×</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="206" y="96" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MC Top-50% Confident</text>
+<rect x="218" y="80" width="111.6" height="22" rx="4" fill="#1F4E79" opacity="0.86"/>
+<text x="339.6" y="96" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">MAE = 0.744 · Lowest σ̂ subset</text>
+<text x="206" y="140" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MC 100% In-Dist (ID)</text>
+<rect x="218" y="124" width="131.7" height="22" rx="4" fill="#5B84B1" opacity="0.86"/>
+<text x="359.7" y="140" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">MAE = 0.878 · ID σ̂ = 0.289</text>
+<text x="206" y="184" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">MC Bot-20% Uncertain</text>
+<rect x="218" y="168" width="160.8" height="22" rx="4" fill="#D9887A" opacity="0.86"/>
+<text x="388.8" y="184" font-size="11.5" font-family="Consolas, monospace" fill="#D9887A">MAE = 1.072 · Highest ID error</text>
+<text x="206" y="228" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">OOD Probe (MW &gt; 650)</text>
+<rect x="218" y="212" width="211.9" height="22" rx="4" fill="#B84A39" opacity="0.86"/>
+<text x="439.9" y="228" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">OOD σ̂ = 1.413 · 4.9× jump! MAE=6.231</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#B84A39">Deep Ensemble (M = 5) &amp;amp; Closed-Loop Screening Gate</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="348" width="296" height="90" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="182" y="374" text-anchor="middle" font-size="12" fill="#1F4E79">Deep Ensemble (M = 5 seeds)</text>
+<text x="182" y="398" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">ID MAE=0.896 | ID σ̂=0.067</text>
+<text x="182" y="420" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">OOD σ̂ = 0.539 (8.0× alert!)</text>
+<rect x="350" y="348" width="336" height="90" rx="8" fill="#D6E4F0" fill-opacity="0.4" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="518" y="374" text-anchor="middle" font-size="12" fill="#1F4E79">Materials Screening Decision Gate</text>
+<text x="518" y="398" text-anchor="middle" font-size="11.5" fill="#262626">Low σ̂ → Accept high-throughput ML</text>
+<text x="518" y="420" text-anchor="middle" font-size="11.5" fill="#B84A39">High σ̂ → Flag OOD → DFT / Wet Lab</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">07b · Selective Filtering &amp; OOD Probe</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 37</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Train strictly on MW &lt;= 500 Da (3,000 small mols)</span>
+mu_id, std_id   = mc_predict(mc_net, Xte_t)   <span class="tok-cm"># ID test</span>
+mu_ood, std_ood = mc_predict(mc_net, Xood_t)  <span class="tok-cm"># MW &gt; 650</span>
+
+<span class="tok-cm"># Compare against M=5 independent Deep Ensemble</span>
+ens_models = [train_uq_net(<span class="tok-kw">True</span>, seed=<span class="tok-num">100</span>+m)[<span class="tok-num">0</span>]
+              <span class="tok-kw">for</span> m <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">5</span>)]</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>MC Dropout (100% ID) | MAE=0.878 | ID s=0.289 -&gt; OOD=1.413
+MC Top-50% Confident | MAE=0.744 vs Bot-20% MAE=1.072
+Deep Ensemble (M=5)  | MAE=0.896 | ID s=0.067 -&gt; OOD=0.539</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">OOD GUARDRAIL · </span>When MW jumps above 650 Da (OOD MAE=6.231), MC Dropout σ̂ spikes 4.9× (0.289→1.413) and Deep Ensemble spikes 8.0× (0.067→0.539).</div>
+      </div>
+      <div class="slide-num">14 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 07b" data-notes="总结今天 07b 四大支柱：O(1) 反向传播与机器精度对拍、用光滑 SiLU/GELU 打通深网并保证力场连续、Kaiming/BN eval()/Adam/梯度裁剪稳住训练、用 BN 安全版 MC Dropout 与 Deep Ensemble 拦截分布外失效。下一节 07c 进入材料显微视觉 CNN、ResNet 与 U-Net！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 07b</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · BACKPROP</div>
+          <div class="card-heading" style="color:#1F4E79;">1e-16 Parity</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Cache Z₁, H on forward pass</li><li>O(1) reverse error flow</li><li>1.11e-16 vs PyTorch autograd</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · ACTIVATIONS</div>
+          <div class="card-heading" style="color:#B84A39;">Gradient &amp; Physics</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Sigmoid collapses (6.75e-06)</li><li>ReLU/SiLU/GELU keep O(1)</li><li>MLIPs need C^∞ SiLU/GELU</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · STABILIZERS</div>
+          <div class="card-heading" style="color:#1F4E79;">Init, BN &amp; Adam</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Kaiming Var=2/n_in → 0.752</li><li>Always model.eval() for BN</li><li>Adam + clip_grad_norm_(2.0)</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · UNCERTAINTY</div>
+          <div class="card-heading" style="color:#B84A39;">MC &amp; Ensemble</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Freeze BN, enable Dropout</li><li>Top-50% MC MAE 0.878→0.744</li><li>OOD σ̂ spikes 4.9×–8.0×</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 07c</span>
+        <span class="next-text">07c_cnn_resnet_and_microstructure_segmentation.ipynb — Conv2d, D4 Symmetry, ResNet &amp; U-Net Stereology</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete Exercises 07b-1..3 (LeakyReLU backprop, 6L Kaiming, selective RMSE) and 07d Ex 3–5.</div>
+      </div>
+      <div class="slide-num">15 / 15</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 07b Deep Training Dynamics &amp; Uncertainty</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 15</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

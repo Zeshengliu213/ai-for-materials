@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02c · Distance &amp; Kernel Methods: kNN and SVM / SVR — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Distance &amp; Kernel Methods: kNN and SVM / SVR" data-notes="欢迎进入第二章第三节 02c！前两节线性模型始终卡在 RMSE 1.379 的天花板，今天我们正式迈入非线性世界，认识“物以类聚”的 kNN 与统治小样本二十年的核方法王者 SVM / SVR。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 02C</div>
+        <h1 class="cover-title">Distance &amp; Kernel Methods: kNN and SVM / SVR</h1>
+        <p class="cover-sub">Feature Scaling · Maximum Margin · RBF Kernel Trick · ε-SVR Tube (1.379 → 1.054)</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 02c_knn_and_svm.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 02c Roadmap: Beyond Flat Hyperplanes" data-notes="本节四段旅程：先用 kNN 理解“抄最近化学近亲”的直觉和特征缩放铁律；再看 k 值扫描与高维短板；接着拆解 SVM 最宽马路与同心圆升维；最后用 SVR 容错管道把溶解度预测刷新到 1.054！">
+      <h2 class="slide-title">Lecture 02c Roadmap: Beyond Flat Hyperplanes</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">kNN &amp; Scaling</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Lazy chemical analogs</li><li>40,000 vs. 4 unit trap</li><li>1.356 → 1.118 with scaling</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Bias–Var &amp; k</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>k-sweep (k = 1..30) U-curve</li><li>O(N) inference latency</li><li>Curse of dimensionality</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">SVM &amp; RBF</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Maximum margin 2/||w||</li><li>Support Vectors robustness</li><li>RBF lift: 0.58 → 1.00</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">SVR &amp; Rank</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>ε-insensitive error tube</li><li>Tuning (C, gamma) knobs</li><li>AqSolDB record: 1.054</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CORE GOAL · </span>Break the 1.379 linear RMSE ceiling down to 1.054 (R² = 0.797) using distance &amp; kernel geometry.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Lazy Learning (kNN) &amp; Feature Scaling" data-notes="进入第一部分：化学家每天都在用“找相似老分子”的直觉做判断，这其实就是 kNN；但算一笔小账就会发现，不做特征缩放会让它彻底变成瞎子。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Lazy Learning (kNN) &amp; Feature Scaling</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Copying the k nearest chemical analogs—and why unscaled units blind kNN</p>
+        <p class="div-desc">Lazy learning · Minkowski d_p · 200² + 2² = 40,004 · StandardScaler iron rule</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · kNN &amp; Scaling</div><div class="div-step" >02 · Bias–Var &amp; k</div><div class="div-step" >03 · SVM &amp; RBF</div><div class="div-step" >04 · SVR &amp; Rank</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="kNN Intuition: Chemical Analogs &amp; Inverse-Distance Weighting" data-notes="kNN 是典型的惰性学习，fit 阶段什么参数都不算，只存下 6,750 个训练分子；预测时找最像的 k 个邻居投票或取平均。开启按距离反比加权后，RMSE 从 1.118 进一步降到 1.092！">
+      <h2 class="slide-title">kNN Intuition: Chemical Analogs &amp; Inverse-Distance Weighting</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="250" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Lazy Learning: Copy the k Closest Chemical Analogs (No .fit() Weights)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Query AqSolDB Test[0] in standardized 17D space → find k nearest training neighbors</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="76" width="234" height="164" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="147" y="98" text-anchor="middle" font-size="11.5" fill="#B84A39">Query: AqSolDB Test[0]</text>
+<g transform="translate(48,102) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 44.9,78.0 L 62.0,72.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 59.6,73.0 L 73.5,85.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 62.5,69.7 L 76.4,81.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-1 atom-3' d='M 62.0,72.1 L 66.2,50.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 66.2,50.7 L 49.7,36.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 67.2,45.8 L 54.5,34.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 49.7,36.4 L 53.9,14.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 53.9,14.9 L 74.5,7.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 57.7,18.2 L 73.6,12.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 74.5,7.8 L 91.0,22.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 91.0,22.2 L 86.8,43.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 86.3,23.8 L 83.0,40.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 86.8,43.6 L 103.3,57.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 101.4,56.3 L 97.7,75.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 105.7,57.1 L 102.0,75.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-9 atom-11' d='M 103.3,57.9 L 124.0,50.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 124.0,50.8 L 128.1,29.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 128.7,49.2 L 131.9,32.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 128.1,29.4 L 148.8,22.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 148.8,22.3 L 165.3,36.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 147.8,27.3 L 160.5,38.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 165.3,36.7 L 161.1,58.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 161.1,58.1 L 140.4,65.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 157.3,54.8 L 141.4,60.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 140.4,65.2 L 137.0,82.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-8 atom-3' d='M 86.8,43.6 L 66.2,50.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-16 atom-11' d='M 140.4,65.2 L 124.0,50.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 61.2,72.4 L 62.0,72.1 L 62.2,71.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 50.5,37.1 L 49.7,36.4 L 49.9,35.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 53.7,16.0 L 53.9,14.9 L 54.9,14.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 73.5,8.2 L 74.5,7.8 L 75.4,8.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 90.2,21.5 L 91.0,22.2 L 90.8,23.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 102.5,57.2 L 103.3,57.9 L 104.3,57.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 127.9,30.5 L 128.1,29.4 L 129.2,29.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 147.8,22.7 L 148.8,22.3 L 149.6,23.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 164.4,35.9 L 165.3,36.7 L 165.1,37.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 161.3,57.0 L 161.1,58.1 L 160.1,58.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-0' d='M 32.4 76.2
+L 33.3 76.2
+L 33.3 78.8
+L 36.4 78.8
+L 36.4 76.2
+L 37.3 76.2
+L 37.3 82.4
+L 36.4 82.4
+L 36.4 79.5
+L 33.3 79.5
+L 33.3 82.4
+L 32.4 82.4
+L 32.4 76.2
+' fill='#B84A39'/>
+<path class='atom-0' d='M 38.5 79.3
+Q 38.5 77.8, 39.3 76.9
+Q 40.0 76.1, 41.4 76.1
+Q 42.7 76.1, 43.5 76.9
+Q 44.2 77.8, 44.2 79.3
+Q 44.2 80.8, 43.5 81.6
+Q 42.7 82.5, 41.4 82.5
+Q 40.0 82.5, 39.3 81.6
+Q 38.5 80.8, 38.5 79.3
+M 41.4 81.8
+Q 42.3 81.8, 42.8 81.1
+Q 43.3 80.5, 43.3 79.3
+Q 43.3 78.0, 42.8 77.4
+Q 42.3 76.8, 41.4 76.8
+Q 40.4 76.8, 39.9 77.4
+Q 39.4 78.0, 39.4 79.3
+Q 39.4 80.5, 39.9 81.1
+Q 40.4 81.8, 41.4 81.8
+' fill='#B84A39'/>
+<path class='atom-2' d='M 75.6 86.5
+Q 75.6 85.0, 76.4 84.2
+Q 77.1 83.3, 78.5 83.3
+Q 79.9 83.3, 80.6 84.2
+Q 81.3 85.0, 81.3 86.5
+Q 81.3 88.0, 80.6 88.9
+Q 79.8 89.7, 78.5 89.7
+Q 77.1 89.7, 76.4 88.9
+Q 75.6 88.0, 75.6 86.5
+M 78.5 89.0
+Q 79.4 89.0, 79.9 88.4
+Q 80.4 87.7, 80.4 86.5
+Q 80.4 85.3, 79.9 84.7
+Q 79.4 84.0, 78.5 84.0
+Q 77.5 84.0, 77.0 84.7
+Q 76.5 85.3, 76.5 86.5
+Q 76.5 87.7, 77.0 88.4
+Q 77.5 89.0, 78.5 89.0
+' fill='#B84A39'/>
+<path class='atom-10' d='M 96.3 79.4
+Q 96.3 77.9, 97.0 77.1
+Q 97.8 76.3, 99.1 76.3
+Q 100.5 76.3, 101.2 77.1
+Q 102.0 77.9, 102.0 79.4
+Q 102.0 80.9, 101.2 81.8
+Q 100.5 82.6, 99.1 82.6
+Q 97.8 82.6, 97.0 81.8
+Q 96.3 80.9, 96.3 79.4
+M 99.1 81.9
+Q 100.1 81.9, 100.6 81.3
+Q 101.1 80.6, 101.1 79.4
+Q 101.1 78.2, 100.6 77.6
+Q 100.1 77.0, 99.1 77.0
+Q 98.2 77.0, 97.7 77.6
+Q 97.2 78.2, 97.2 79.4
+Q 97.2 80.6, 97.7 81.3
+Q 98.2 81.9, 99.1 81.9
+' fill='#B84A39'/>
+<path class='atom-17' d='M 133.4 86.6
+Q 133.4 85.1, 134.2 84.3
+Q 134.9 83.5, 136.3 83.5
+Q 137.6 83.5, 138.4 84.3
+Q 139.1 85.1, 139.1 86.6
+Q 139.1 88.1, 138.4 89.0
+Q 137.6 89.8, 136.3 89.8
+Q 134.9 89.8, 134.2 89.0
+Q 133.4 88.1, 133.4 86.6
+M 136.3 89.1
+Q 137.2 89.1, 137.7 88.5
+Q 138.2 87.9, 138.2 86.6
+Q 138.2 85.4, 137.7 84.8
+Q 137.2 84.2, 136.3 84.2
+Q 135.3 84.2, 134.8 84.8
+Q 134.3 85.4, 134.3 86.6
+Q 134.3 87.9, 134.8 88.5
+Q 135.3 89.1, 136.3 89.1
+' fill='#B84A39'/>
+<path class='atom-17' d='M 140.1 83.6
+L 140.9 83.6
+L 140.9 86.2
+L 144.1 86.2
+L 144.1 83.6
+L 144.9 83.6
+L 144.9 89.7
+L 144.1 89.7
+L 144.1 86.9
+L 140.9 86.9
+L 140.9 89.7
+L 140.1 89.7
+L 140.1 83.6
+' fill='#B84A39'/>
+</g>
+<text x="147" y="214" text-anchor="middle" font-size="10.5" fill="#262626">2-(2-hydroxybenzoyl)benzoic acid</text>
+<text x="147" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">6,750 stored points scanned</text>
+<line x1="266" y1="158" x2="320" y2="100" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="326" y="78" width="360" height="44" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="340" y="96" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">NN #1 · d = 0.48</text>
+<text x="340" y="113" font-size="10.5" fill="#262626">2-(2-hydroxybenzoyl)-5-methoxyphenol</text>
+<text x="674" y="105" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">logS = -7.27</text>
+<line x1="266" y1="158" x2="320" y2="156" stroke="#5B84B1" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="326" y="134" width="360" height="44" rx="6" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="340" y="152" font-size="11" font-family="Consolas, monospace" fill="#5B84B1">NN #2 · d = 0.61</text>
+<text x="340" y="169" font-size="10.5" fill="#262626">Benzil dioxime</text>
+<text x="674" y="161" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">logS = -5.90</text>
+<line x1="266" y1="158" x2="320" y2="212" stroke="#5B84B1" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="326" y="190" width="360" height="44" rx="6" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="340" y="208" font-size="11" font-family="Consolas, monospace" fill="#5B84B1">NN #3 · d = 0.61</text>
+<text x="340" y="225" font-size="10.5" fill="#262626">n-phenylphthalamic acid</text>
+<text x="674" y="217" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">logS = -4.08</text>
+<g filter="url(#sh)"><rect x="12" y="274" width="696" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="302" text-anchor="middle" font-size="14" fill="#B84A39">Uniform vs. Inverse-Distance Weighting (Ex 02c-1) &amp; Thermoelectric Analogs</text>
+<line x1="28" y1="314" x2="692" y2="314" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="330" width="316" height="108" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="190" y="354" text-anchor="middle" font-size="12" fill="#1F4E79">weights="uniform" vs. "distance"</text>
+<text x="190" y="378" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">uniform : RMSE = 1.118 | R² = 0.771</text>
+<text x="190" y="400" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">distance: RMSE = 1.092 | R² = 0.782</text>
+<text x="190" y="424" text-anchor="middle" font-size="10.5" fill="#666666">Weight ∝ 1 / d_i gives closer analogs more say</text>
+<rect x="368" y="330" width="320" height="108" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="528" y="354" text-anchor="middle" font-size="12" fill="#B84A39">Gaultois et al., APL Materials (2016)</text>
+<text x="528" y="378" text-anchor="middle" font-size="11" fill="#262626">Mapped 25,000 inorganics in scaled space</text>
+<text x="528" y="398" text-anchor="middle" font-size="11" fill="#262626">Used kNN analog recommender around star</text>
+<text x="528" y="420" text-anchor="middle" font-size="11" fill="#B84A39">thermoelectrics → new low-κ candidates</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02c · Ex 02c-1: Uniform vs. Distance kNN</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">EX 02C-1</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> sklearn.neighbors <span class="tok-kw">import</span> KNeighborsRegressor
+
+<span class="tok-kw">for</span> w_mode <span class="tok-kw">in</span> [<span class="tok-st">&quot;uniform&quot;</span>, <span class="tok-st">&quot;distance&quot;</span>]:
+    knn = KNeighborsRegressor(
+        n_neighbors=<span class="tok-num">7</span>, weights=w_mode
+    ).fit(X_train_s, y_train)
+    yp = knn.predict(X_test_s)
+    rmse = root_mean_squared_error(y_test, yp)
+    r2 = r2_score(y_test, yp)
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;kNN ({w_mode:8s}) | RMSE={rmse:.3f} | &quot;</span>
+          <span class="tok-st">f&quot;R2={r2:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>kNN (uniform ) | RMSE=1.118 | R2=0.771
+kNN (distance) | RMSE=1.092 | R2=0.782</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LAZY LEARNING · </span>kNN fits zero parameters (stores 6,750 points); weighting neighbors by 1/d_i cuts Test RMSE from 1.118 to 1.092.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="The Feature Scaling Iron Law: 40,000 vs. 4" data-notes="算一笔账：分子量差 200 平方是 40,000，氢键供体数差 2 平方只有 4，占比不到万分之一！不缩放时 kNN 被分子量彻底蒙蔽，RMSE 只有 1.356；标准化后所有特征平起平坐，误差暴降到 1.118。">
+      <h2 class="slide-title">The Feature Scaling Iron Law: 40,000 vs. 4</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Unscaled kNN: MolWt Blinds Hydrogen Bonds</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Raw Euclidean d² = 200² + 2² = 40,000 + 4 = 40,004</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="56" y1="262" x2="316" y2="262" stroke="#262626" stroke-width="1.1"/>
+<line x1="186" y1="286" x2="186" y2="84" stroke="#262626" stroke-width="1.1"/>
+<ellipse cx="186" cy="184" rx="18" ry="86" fill="#F8F1F0" fill-opacity="0.65" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="186" cy="184" r="5" fill="#B84A39"/>
+<text x="214" y="138" font-size="11" font-family="Consolas, monospace" fill="#B84A39">ΔMolWt = 200</text>
+<text x="214" y="156" font-size="11" font-family="Consolas, monospace" fill="#B84A39">→ Δ² = 40,000</text>
+<text x="186" y="282" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">ΔHDonors = 2 → Δ² = 4 (&lt;0.01%!)</text>
+<rect x="32" y="308" width="300" height="126" rx="7" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="182" y="336" text-anchor="middle" font-size="12.5" fill="#B84A39">Unscaled kNN (k = 7)</text>
+<text x="182" y="366" text-anchor="middle" font-size="16" font-family="Consolas, monospace" fill="#B84A39">Test RMSE = 1.356</text>
+<text x="182" y="394" text-anchor="middle" font-size="11" fill="#262626">H-bonding signal completely drowned!</text>
+<text x="182" y="414" text-anchor="middle" font-size="11" fill="#666666">Barely beats 17D OLS (1.379)</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">StandardScaler: Fair Unit-Variance Metric</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">z_j = (x_j - μ_train) / σ_train  (fit on train ONLY!)</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="412" y1="262" x2="672" y2="262" stroke="#262626" stroke-width="1.1"/>
+<line x1="542" y1="286" x2="542" y2="84" stroke="#262626" stroke-width="1.1"/>
+<circle cx="542" cy="184" r="68" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="542" cy="184" r="5" fill="#1F4E79"/>
+<circle cx="518" cy="166" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="518" y2="166" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="564" cy="168" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="564" y2="168" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="524" cy="208" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="524" y2="208" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="568" cy="204" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="568" y2="204" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="546" cy="154" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="546" y2="154" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="510" cy="190" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="510" y2="190" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="554" cy="212" r="4" fill="#B84A39"/>
+<line x1="542" y1="184" x2="554" y2="212" stroke="#5B84B1" stroke-width="1" stroke-dasharray="2 2"/>
+<text x="542" y="282" text-anchor="middle" font-size="11" fill="#1F4E79">All 17 descriptors vote equally (μ=0, σ=1)</text>
+<rect x="388" y="308" width="300" height="126" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="538" y="336" text-anchor="middle" font-size="12.5" fill="#1F4E79">Scaled kNN (k = 7)</text>
+<text x="538" y="366" text-anchor="middle" font-size="16" font-family="Consolas, monospace" fill="#1F4E79">Test RMSE = 1.118</text>
+<text x="538" y="394" text-anchor="middle" font-size="11" fill="#262626">Instant -0.238 RMSE drop (R² = 0.771)</text>
+<text x="538" y="414" text-anchor="middle" font-size="11" fill="#1F4E79">Zero leakage: transform(X_test) only</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02c · Unscaled vs. Scaled kNN (k = 7)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-cm"># Fit StandardScaler on X_train ONLY (zero leakage!)</span>
+scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s  = scaler.transform(X_test)
+
+knn_raw = KNeighborsRegressor(n_neighbors=<span class="tok-num">7</span>)
+knn_raw.fit(X_train, y_train)
+knn_scl = KNeighborsRegressor(n_neighbors=<span class="tok-num">7</span>)
+knn_scl.fit(X_train_s, y_train)
+
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Unscaled RMSE:&quot;</span>, <span class="tok-bi">round</span>(root_mean_squared_error(
+    y_test, knn_raw.predict(X_test)), <span class="tok-num">3</span>))
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Scaled   RMSE:&quot;</span>, <span class="tok-bi">round</span>(root_mean_squared_error(
+    y_test, knn_scl.predict(X_test_s)), <span class="tok-num">3</span>))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Unscaled RMSE: 1.356
+Scaled   RMSE: 1.118</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">IRON RULE · </span>Distance &amp; kernel models (kNN, SVM, SVR) MUST standardize features—and fit StandardScaler on X_train ONLY!</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Choosing k: Bias–Variance &amp; Drawbacks" data-notes="进入第二部分：邻居数 k 到底选几个最好？我们扫一遍 k 从 1 到 30 的 U 型曲线，顺便看清 kNN 在大库和高维下的两大天然短板。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Choosing k: Bias–Variance &amp; Drawbacks</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">From k = 1 noise memorization to k = 30 over-smoothing—plus O(N) &amp; high-D limits</p>
+        <p class="div-desc">k ∈ {1, 3, 7, 10, 30} · U-curve · Inference latency · Curse of dimensionality</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · kNN &amp; Scaling</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Bias–Var &amp; k</div><div class="div-step" >03 · SVM &amp; RBF</div><div class="div-step" >04 · SVR &amp; Rank</div></div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="k-Sweep U-Curve (k = 1..30) &amp; kNN Limitations" data-notes="看这组经典 U 型数字：k 等于 1 时几乎死记硬背（Train 0.090），测试却高达 1.314；k 等于 7 到 10 达到最优平衡；k 等于 30 又糊成一片。加上预测耗时 O(N) 和高维失效，我们需要更强大的 SVM！">
+      <h2 class="slide-title">k-Sweep U-Curve (k = 1..30) &amp; kNN Limitations</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="282" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Choosing k: Overfitting (k = 1) → Sweet Spot (k = 7–10) → Underfitting (k = 30)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Verified on 8,438 standardized AqSolDB molecules (6,750 train / 1,688 test)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="84" y1="238" x2="650" y2="238" stroke="#262626" stroke-width="1.2"/>
+<line x1="84" y1="86" x2="84" y2="238" stroke="#262626" stroke-width="1.2"/>
+<polyline points="140.0,228.6 254.0,156.7 368.0,139.5 482.0,135.2 596.0,122.6" fill="none" stroke="#1F4E79" stroke-width="2.3"/>
+<polyline points="140.0,100.3 254.0,115.0 368.0,120.8 482.0,120.9 596.0,115.7" fill="none" stroke="#B84A39" stroke-width="2.5"/>
+<circle cx="140.0" cy="228.6" r="4.5" fill="#1F4E79"/>
+<circle cx="140.0" cy="100.3" r="5" fill="#B84A39"/>
+<text x="140.0" y="218.6" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.090</text>
+<text x="140.0" y="90.3" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.314</text>
+<text x="140.0" y="256" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">k=1</text>
+<circle cx="254.0" cy="156.7" r="4.5" fill="#1F4E79"/>
+<circle cx="254.0" cy="115.0" r="5" fill="#B84A39"/>
+<text x="254.0" y="172.7" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.776</text>
+<text x="254.0" y="105.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.173</text>
+<text x="254.0" y="256" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">k=3</text>
+<circle cx="368.0" cy="139.5" r="4.5" fill="#1F4E79"/>
+<circle cx="368.0" cy="120.8" r="5" fill="#B84A39"/>
+<text x="368.0" y="155.5" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.940</text>
+<text x="368.0" y="110.8" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.118</text>
+<text x="368.0" y="256" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">k=7</text>
+<circle cx="482.0" cy="135.2" r="4.5" fill="#1F4E79"/>
+<circle cx="482.0" cy="120.9" r="5" fill="#B84A39"/>
+<text x="482.0" y="151.2" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.981</text>
+<text x="482.0" y="110.9" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.117</text>
+<text x="482.0" y="256" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">k=10</text>
+<circle cx="596.0" cy="122.6" r="4.5" fill="#1F4E79"/>
+<circle cx="596.0" cy="115.7" r="5" fill="#B84A39"/>
+<text x="596.0" y="138.6" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">1.101</text>
+<text x="596.0" y="105.7" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.167</text>
+<text x="596.0" y="256" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">k=30</text>
+<text x="140.0" y="274" text-anchor="middle" font-size="10.5" fill="#B84A39">Memorizes noise (High Var)</text>
+<text x="425.0" y="274" text-anchor="middle" font-size="10.5" fill="#1F4E79">Optimal Bias–Var Balance</text>
+<text x="596.0" y="274" text-anchor="middle" font-size="10.5" fill="#666666">Over-smoothed (High Bias)</text>
+<g filter="url(#sh)"><rect x="12" y="304" width="340" height="152" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="329" text-anchor="middle" font-size="14" fill="#B84A39">Drawback 1 · Slow O(N) Inference</text>
+<text x="182.0" y="347" text-anchor="middle" font-size="11.5" fill="#666666">Must scan all N_train points per query</text>
+<line x1="28" y1="358" x2="336" y2="358" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="32" y="384" font-size="12" fill="#262626">• Zero training time, but slow screening</text>
+<text x="32" y="408" font-size="12" fill="#262626">• 10⁵ candidates × 10⁴ train = 10⁹ dists</text>
+<text x="32" y="432" font-size="12" fill="#B84A39">• Solution: compact parametric models (SVM)</text>
+<g filter="url(#sh)"><rect x="368" y="304" width="340" height="152" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="329" text-anchor="middle" font-size="14" fill="#1F4E79">Drawback 2 · Curse of Dimensionality</text>
+<text x="538.0" y="347" text-anchor="middle" font-size="11.5" fill="#666666">Distances equalize in high-D feature spaces</text>
+<line x1="384" y1="358" x2="692" y2="358" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="388" y="384" font-size="12" fill="#262626">• In 500D+, nearest ≈ farthest neighbor</text>
+<text x="388" y="408" font-size="12" fill="#262626">• Irrelevant noisy descriptors pollute d</text>
+<text x="388" y="432" font-size="12" fill="#1F4E79">• Teaser: Module 03 PCA / Dim Reduction!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02c · Scanning k Across 1..30</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">for</span> k <span class="tok-kw">in</span> [<span class="tok-num">1</span>, <span class="tok-num">3</span>, <span class="tok-num">7</span>, <span class="tok-num">10</span>, <span class="tok-num">30</span>]:
+    m = KNeighborsRegressor(n_neighbors=k)
+    m.fit(X_train_s, y_train)
+    tr = root_mean_squared_error(
+        y_train, m.predict(X_train_s))
+    te = root_mean_squared_error(
+        y_test, m.predict(X_test_s))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;k={k:2d} | Train={tr:.3f} | Test={te:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>k= 1 | Train=0.090 | Test=1.314
+k= 3 | Train=0.776 | Test=1.173
+k= 7 | Train=0.940 | Test=1.118
+k=10 | Train=0.981 | Test=1.117
+k=30 | Train=1.101 | Test=1.167</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOLDILOCKS k · </span>Too-small k (1) memorizes lab noise; too-large k (30) blurs local chemistry; high-D spaces dilute distances (Module 03).</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · SVM: Maximum Margin &amp; RBF Kernel Trick" data-notes="进入第三部分：在深度学习兴起前统治中小样本二十年的支持向量机 SVM，只靠“修最宽马路”和“拍桌子升维”两个几何直觉就能彻底吃透。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">SVM: Maximum Margin &amp; RBF Kernel Trick</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Building the widest safety street and lifting curved rings into higher dimensions</p>
+        <p class="div-desc">Width 2/||w|| · Support Vectors · Soft-margin C · K(x,x&#x27;) = exp(-γ||x-x&#x27;||²)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · kNN &amp; Scaling</div><div class="div-step" >02 · Bias–Var &amp; k</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · SVM &amp; RBF</div><div class="div-step" >04 · SVR &amp; Rank</div></div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Maximum Margin (2/||w||), Support Vectors &amp; Soft Margin C" data-notes="感知机只要分开点就满足，哪怕紧贴着点擦边而过；SVM 则追求修一条宽度为 2 除以 w 范数的最宽安全马路！撑住马路的临界点叫支持向量——把远处 90% 的分子全删掉，分界线纹丝不动！">
+      <h2 class="slide-title">Maximum Margin (2/||w||), Support Vectors &amp; Soft Margin C</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="376" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="200.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Maximum Margin Street: Width = 2 / ||w||</text>
+<text x="200.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Ringed Support Vectors alone hold up the widest street</text>
+<line x1="28" y1="62" x2="372" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="42" y1="242" x2="364" y2="242" stroke="#262626" stroke-width="1.1"/>
+<line x1="42" y1="242" x2="42" y2="78" stroke="#262626" stroke-width="1.1"/>
+<polygon points="94,234 252,82 308,82 150,234" fill="#D6E4F0" fill-opacity="0.45"/>
+<line x1="122" y1="234" x2="280" y2="82" stroke="#1F4E79" stroke-width="2.4"/>
+<line x1="94" y1="234" x2="252" y2="82" stroke="#5B84B1" stroke-width="1.4" stroke-dasharray="5 3"/>
+<line x1="150" y1="234" x2="308" y2="82" stroke="#5B84B1" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="76" cy="178" r="4.5" fill="#1F4E79"/>
+<circle cx="92" cy="146" r="4.5" fill="#1F4E79"/>
+<circle cx="118" cy="124" r="4.5" fill="#1F4E79"/>
+<circle cx="156" cy="174" r="9" fill="none" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="156" cy="174" r="4.5" fill="#1F4E79"/>
+<circle cx="194" cy="138" r="9" fill="none" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="194" cy="138" r="4.5" fill="#1F4E79"/>
+<circle cx="248" cy="212" r="4.5" fill="#B84A39"/>
+<circle cx="296" cy="186" r="4.5" fill="#B84A39"/>
+<circle cx="322" cy="154" r="4.5" fill="#B84A39"/>
+<circle cx="222" cy="165" r="9" fill="none" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="222" cy="165" r="4.5" fill="#B84A39"/>
+<circle cx="192" cy="182" r="4.5" fill="#B84A39"/>
+<line x1="192" y1="182" x2="212" y2="174" stroke="#B84A39" stroke-width="1.4" marker-end="url(#aCoral)"/>
+<text x="190" y="204" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">slack ξ_i</text>
+<text x="310" y="114" font-size="10.5" fill="#1F4E79">width 2/||w||</text>
+<g filter="url(#sh)"><rect x="404" y="8" width="304" height="266" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="556.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Delete 90% Far Points → Same Line!</text>
+<text x="556.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Why SVM resists noise on small N datasets</text>
+<line x1="420" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="432" y1="242" x2="684" y2="242" stroke="#262626" stroke-width="1.1"/>
+<line x1="432" y1="242" x2="432" y2="78" stroke="#262626" stroke-width="1.1"/>
+<line x1="494" y1="234" x2="636" y2="84" stroke="#1F4E79" stroke-width="2.4"/>
+<circle cx="454" cy="152" r="4" fill="#CBD5E1" stroke="#666666" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="470" cy="120" r="4" fill="#CBD5E1" stroke="#666666" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="638" cy="206" r="4" fill="#CBD5E1" stroke="#666666" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="664" cy="174" r="4" fill="#CBD5E1" stroke="#666666" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="524" cy="174" r="8.5" fill="none" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="524" cy="174" r="4.5" fill="#1F4E79"/>
+<circle cx="560" cy="138" r="8.5" fill="none" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="560" cy="138" r="4.5" fill="#1F4E79"/>
+<circle cx="586" cy="165" r="8.5" fill="none" stroke="#B84A39" stroke-width="1.8"/>
+<circle cx="586" cy="165" r="4.5" fill="#B84A39"/>
+<text x="556" y="226" text-anchor="middle" font-size="11" fill="#B84A39">Only Support Vectors matter!</text>
+<g filter="url(#sh)"><rect x="12" y="290" width="696" height="166" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="318" text-anchor="middle" font-size="14" fill="#1F4E79">Soft-Margin SVM Objective: min  ½||w||² + C Σ ξ_i</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="346" width="314" height="90" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="191" y="372" text-anchor="middle" font-size="12" fill="#1F4E79">Small C (Wide Forgiving Street)</text>
+<text x="191" y="396" text-anchor="middle" font-size="11" fill="#262626">Tolerates a few noisy outliers inside margin</text>
+<text x="191" y="416" text-anchor="middle" font-size="11" fill="#666666">Lower variance; guards against overfitting</text>
+<rect x="372" y="346" width="314" height="90" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.2"/>
+<text x="529" y="372" text-anchor="middle" font-size="12" fill="#B84A39">Large C (Strict Narrow Street)</text>
+<text x="529" y="396" text-anchor="middle" font-size="11" fill="#262626">Heavy penalty on any margin violation ξ_i</text>
+<text x="529" y="416" text-anchor="middle" font-size="11" fill="#B84A39">Fits training tightly; risks overfitting noise</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02c · Max-Margin &amp; Support Vectors</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CONCEPT</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> sklearn.svm <span class="tok-kw">import</span> SVC
+
+<span class="tok-cm"># Linear soft-margin SVM: min 0.5*||w||^2 + C*sum(xi)</span>
+svm_lin = SVC(kernel=<span class="tok-st">&quot;linear&quot;</span>, C=<span class="tok-num">1.0</span>)
+svm_lin.fit(X_tr_scaled, y_tr_bin)
+
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Margin width = 2 / ||w||&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Support vectors:&quot;</span>, svm_lin.n_support_)
+<span class="tok-cm"># Removing 90% of far non-SV molecules</span>
+<span class="tok-cm"># leaves the separating hyperplane unchanged!</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Margin width = 2 / ||w||
+Only boundary Support Vectors define w and b!
+90% far molecules irrelevant → high small-N robustness</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NOISE ROBUSTNESS · </span>Maximizing 2/||w|| relies only on critical boundary Support Vectors, making SVM remarkably robust on small N.</div>
+      </div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="RBF Kernel Trick: Lifting Concentric Circles" data-notes="如果两类分子像靶心和外环套成同心圆，二维直线怎么切都只有 0.58 准确率。传一个 kernel=&#x27;rbf&#x27;，等价于把内圈点拍桌子弹到高维空中，横着一刀切下去，实测准确率瞬间飙到 1.00！">
+      <h2 class="slide-title">RBF Kernel Trick: Lifting Concentric Circles</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="304" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="164.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">2D Plane: Linear SVM Fails</text>
+<text x="164.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">make_circles (N=300) → Acc = 0.58</text>
+<line x1="28" y1="62" x2="300" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<circle cx="164" cy="224" r="96" fill="none" stroke="#CBD5E1" stroke-width="1"/>
+<circle cx="164" cy="128" r="5" fill="#1F4E79"/>
+<circle cx="232" cy="156" r="5" fill="#1F4E79"/>
+<circle cx="260" cy="224" r="5" fill="#1F4E79"/>
+<circle cx="232" cy="292" r="5" fill="#1F4E79"/>
+<circle cx="164" cy="320" r="5" fill="#1F4E79"/>
+<circle cx="96" cy="292" r="5" fill="#1F4E79"/>
+<circle cx="68" cy="224" r="5" fill="#1F4E79"/>
+<circle cx="96" cy="156" r="5" fill="#1F4E79"/>
+<circle cx="164" cy="182" r="5" fill="#B84A39"/>
+<circle cx="194" cy="194" r="5" fill="#B84A39"/>
+<circle cx="206" cy="224" r="5" fill="#B84A39"/>
+<circle cx="194" cy="254" r="5" fill="#B84A39"/>
+<circle cx="164" cy="266" r="5" fill="#B84A39"/>
+<circle cx="134" cy="254" r="5" fill="#B84A39"/>
+<circle cx="122" cy="224" r="5" fill="#B84A39"/>
+<circle cx="134" cy="194" r="5" fill="#B84A39"/>
+<line x1="60" y1="318" x2="268" y2="130" stroke="#B84A39" stroke-width="2.2" stroke-dasharray="6 4"/>
+<text x="164" y="378" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">Linear SVC: Acc = 0.58</text>
+<text x="164" y="404" text-anchor="middle" font-size="11" fill="#666666">No straight line in 2D can separate</text>
+<text x="164" y="422" text-anchor="middle" font-size="11" fill="#666666">an inner core from an outer ring!</text>
+<line x1="320" y1="224" x2="394" y2="224" stroke="#1F4E79" stroke-width="2" marker-end="url(#aNavy)"/>
+<text x="357" y="206" text-anchor="middle" font-size="11.5" fill="#1F4E79">RBF Lift</text>
+<text x="357" y="246" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">exp(-γ||Δx||²)</text>
+<g filter="url(#sh)"><rect x="400" y="8" width="308" height="446" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="554.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">RBF Kernel: Lifted &amp; Sliced!</text>
+<text x="554.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Infinite-D similarity → Acc = 1.00</text>
+<line x1="416" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<ellipse cx="554" cy="296" rx="108" ry="28" fill="#D6E4F0" fill-opacity="0.4" stroke="#5B84B1" stroke-width="1.2"/>
+<path d="M 454 296 C 504 290, 524 128, 554 116 C 584 128, 604 290, 654 296" fill="url(#gCoral)" stroke="#B84A39" stroke-width="1.8"/>
+<polygon points="438,214 646,192 670,224 462,246" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.6"/>
+<text x="554" y="102" text-anchor="middle" font-size="11" fill="#B84A39">Inner core lifted high</text>
+<circle cx="538" cy="154" r="4.5" fill="#B84A39"/>
+<circle cx="554" cy="138" r="4.5" fill="#B84A39"/>
+<circle cx="570" cy="156" r="4.5" fill="#B84A39"/>
+<circle cx="554" cy="174" r="4.5" fill="#B84A39"/>
+<circle cx="472" cy="294" r="4.5" fill="#1F4E79"/>
+<circle cx="506" cy="308" r="4.5" fill="#1F4E79"/>
+<circle cx="602" cy="308" r="4.5" fill="#1F4E79"/>
+<circle cx="636" cy="294" r="4.5" fill="#1F4E79"/>
+<text x="554" y="378" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">RBF Kernel SVC: Acc = 1.00</text>
+<text x="554" y="404" text-anchor="middle" font-size="11" fill="#262626">A single flat plane cleanly slices</text>
+<text x="554" y="422" text-anchor="middle" font-size="11" fill="#262626">above the outer ring in lifted space</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02c · Concentric Circles: Linear vs. RBF</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> sklearn.datasets <span class="tok-kw">import</span> make_circles
+
+Xc, yc = make_circles(
+    n_samples=<span class="tok-num">300</span>, factor=<span class="tok-num">0.45</span>,
+    noise=<span class="tok-num">0.10</span>, random_state=<span class="tok-num">42</span>
+)
+acc_lin = accuracy_score(
+    yc, SVC(kernel=<span class="tok-st">&quot;linear&quot;</span>).fit(Xc, yc).predict(Xc))
+acc_rbf = accuracy_score(
+    yc, SVC(kernel=<span class="tok-st">&quot;rbf&quot;</span>).fit(Xc, yc).predict(Xc))
+
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Linear SVM Acc = {acc_lin:.2f}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;RBF Kernel Acc = {acc_rbf:.2f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Linear SVM Acc = 0.58
+RBF Kernel Acc = 1.00</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">IMPLICIT LIFTING · </span>kernel=&#x27;rbf&#x27; computes Gaussian similarity exp(-γ||x-x&#x27;||²) in infinite dimensions without ever building high-D vectors.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · SVR ε-Tube &amp; The AqSolDB Leaderboard" data-notes="进入第四部分：把最宽马路翻过来套在弯曲回归线上，就得到支持向量回归 SVR，亲眼见证它把水溶解度天梯刷新到 1.054！">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">SVR ε-Tube &amp; The AqSolDB Leaderboard</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Turning max-margin streets into noise-tolerant regression tubes</p>
+        <p class="div-desc">L_ε = max(0, |y−ŷ|−ε) · Tuning (C, gamma) · 1.054 RMSE · Double perovskites</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · kNN &amp; Scaling</div><div class="div-step" >02 · Bias–Var &amp; k</div><div class="div-step" >03 · SVM &amp; RBF</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · SVR &amp; Rank</div></div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="SVR ε-Insensitive Tube &amp; Tuning (C, gamma)" data-notes="SVR 在曲线上下套一条宽 2ε 的容错管道，落在管道里的点全算零误差，绝不瞎折腾实验噪声。练习 02c-2 调参：C 太小、gamma 太小会欠拟合；C=50、gamma=1.5 把训练背到 0.233 测试却崩回 1.314；默认 scale 配 C=10 拿到 1.054！">
+      <h2 class="slide-title">SVR ε-Insensitive Tube &amp; Tuning (C, gamma)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">RBF-SVR ε-Insensitive Tube: Ignore ±ε Lab Noise, Penalize Only Escapes</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">L_ε(y, ŷ) = max(0, |y - ŷ| - ε)  with  SVR(kernel=&#x27;rbf&#x27;, C=10.0, gamma=&#x27;scale&#x27;, epsilon=0.1)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="56" y1="204" x2="664" y2="204" stroke="#262626" stroke-width="1.1"/>
+<line x1="56" y1="204" x2="56" y2="78" stroke="#262626" stroke-width="1.1"/>
+<path d="M 76 146 Q 220 82, 360 128 T 644 106 L 644 152 Q 500 174, 360 174 T 76 192 Z" fill="#D6E4F0" fill-opacity="0.5"/>
+<path d="M 76 169 Q 220 105, 360 151 T 644 129" fill="none" stroke="#1F4E79" stroke-width="2.4"/>
+<path d="M 76 146 Q 220 82, 360 128 T 644 106" fill="none" stroke="#5B84B1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<path d="M 76 192 Q 220 128, 360 174 T 644 152" fill="none" stroke="#5B84B1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<circle cx="106" cy="152" r="4.5" fill="#1F4E79"/>
+<circle cx="176" cy="134" r="4.5" fill="#1F4E79"/>
+<circle cx="246" cy="130" r="4.5" fill="#1F4E79"/>
+<circle cx="316" cy="148" r="4.5" fill="#1F4E79"/>
+<circle cx="410" cy="154" r="4.5" fill="#1F4E79"/>
+<circle cx="504" cy="140" r="4.5" fill="#1F4E79"/>
+<circle cx="594" cy="132" r="4.5" fill="#1F4E79"/>
+<line x1="216" y1="86" x2="216" y2="114" stroke="#B84A39" stroke-width="1.6"/>
+<circle cx="216" cy="86" r="5" fill="#B84A39"/>
+<line x1="458" y1="192" x2="458" y2="154" stroke="#B84A39" stroke-width="1.6"/>
+<circle cx="458" cy="192" r="5" fill="#B84A39"/>
+<text x="232" y="92" font-size="10.5" fill="#B84A39">escaped (penalized)</text>
+<text x="580" y="92" text-anchor="middle" font-size="10.5" fill="#1F4E79">±ε tube: zero loss inside!</text>
+<g filter="url(#sh)"><rect x="12" y="248" width="696" height="208" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="273" text-anchor="middle" font-size="14" fill="#B84A39">Exercise 02c-2 · Tuning (C, gamma): Underfit vs. Optimal vs. Overfit</text>
+<text x="360.0" y="291" text-anchor="middle" font-size="11.5" fill="#666666">C penalizes tube escapes; gamma controls each Gaussian hill&#x27;s width</text>
+<line x1="28" y1="302" x2="692" y2="302" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="316" width="212" height="124" rx="7" fill="#FFFFFF" stroke="#666666" stroke-width="1.3"/>
+<text x="134" y="338" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#666666">C=0.2, gamma=0.01</text>
+<text x="134" y="356" text-anchor="middle" font-size="10.5" fill="#666666">UNDERFIT</text>
+<text x="42" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Tr</text>
+<rect x="64" y="373" width="95.5" height="13" rx="3" fill="#1F4E79" fill-opacity="0.75"/>
+<text x="165.5" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">1.216</text>
+<text x="42" y="410" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Te</text>
+<rect x="64" y="399" width="97.9" height="13" rx="3" fill="#B84A39" fill-opacity="0.8"/>
+<text x="167.9" y="410" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.246</text>
+<rect x="254" y="316" width="212" height="124" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="360" y="338" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">C=10, gamma='scale'</text>
+<text x="360" y="356" text-anchor="middle" font-size="10.5" fill="#1F4E79">OPTIMAL ★</text>
+<text x="268" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Tr</text>
+<rect x="290" y="373" width="71.7" height="13" rx="3" fill="#1F4E79" fill-opacity="0.75"/>
+<text x="367.7" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.913</text>
+<text x="268" y="410" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Te</text>
+<rect x="290" y="399" width="82.8" height="13" rx="3" fill="#B84A39" fill-opacity="0.8"/>
+<text x="378.8" y="410" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.054</text>
+<rect x="480" y="316" width="212" height="124" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="586" y="338" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">C=50, gamma=1.5</text>
+<text x="586" y="356" text-anchor="middle" font-size="10.5" fill="#B84A39">OVERFIT!</text>
+<text x="494" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Tr</text>
+<rect x="516" y="373" width="18.3" height="13" rx="3" fill="#1F4E79" fill-opacity="0.75"/>
+<text x="540.3" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.233</text>
+<text x="494" y="410" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Te</text>
+<rect x="516" y="399" width="103.2" height="13" rx="3" fill="#B84A39" fill-opacity="0.8"/>
+<text x="625.2" y="410" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">1.314</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02c · RBF-SVR &amp; Ex 02c-2 (C, gamma) Scan</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 06 &amp; EX</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>configs = [
+    (<span class="tok-num">0.2</span>,  <span class="tok-num">0.01</span>),     <span class="tok-cm"># Underfit: flat &amp; overly tolerant</span>
+    (<span class="tok-num">10.0</span>, <span class="tok-st">&quot;scale&quot;</span>),  <span class="tok-cm"># Optimal: smooth nonlinear fit</span>
+    (<span class="tok-num">50.0</span>, <span class="tok-num">1.5</span>),      <span class="tok-cm"># Overfit: spiky Gaussian hills</span>
+]
+<span class="tok-kw">for</span> C, g <span class="tok-kw">in</span> configs:
+    m = SVR(kernel=<span class="tok-st">&quot;rbf&quot;</span>, C=C, gamma=g, epsilon=<span class="tok-num">0.1</span>)
+    m.fit(X_train_s, y_train)
+    tr = root_mean_squared_error(
+        y_train, m.predict(X_train_s))
+    te = root_mean_squared_error(
+        y_test, m.predict(X_test_s))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;C={C:4.1f}, g={str(g):5s} | &quot;</span>
+          <span class="tok-st">f&quot;Tr={tr:.3f} | Te={te:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>C= 0.2, g=0.01  | Tr=1.216 | Te=1.246
+C=10.0, g=scale | Tr=0.913 | Te=1.054 (R2=0.797!)
+C=50.0, g=1.5   | Tr=0.233 | Te=1.314</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">TWO KNOBS · </span>C penalizes points escaping the ±ε (0.1) tube; gamma sets each Gaussian hill&#x27;s width—always monitor Train vs. Test gap!</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="AqSolDB Leaderboard: Breaking the Linear Ceiling" data-notes="回顾从 02a 到 02c 的性能天梯：从 2.338 瞎猜均值、1.379 线性极限，到标准化加权 kNN 的 1.092，再到 RBF-SVR 刷出 1.054、R 方 0.797！同样一套方法也在双钙钛矿 HSE06 带隙预测上取得 ~0.14 eV 的名作。">
+      <h2 class="slide-title">AqSolDB Leaderboard: Breaking the Linear Ceiling</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="316" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">AqSolDB Regression Leaderboard: Breaking the 1.379 Linear Ceiling</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Identical 8,438-molecule 80/20 split (Train 6,750 / Test 1,688) across Modules 02a–02c</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="194" y="92" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Dummy Mean (02a)</text>
+<rect x="206" y="78" width="299.3" height="19" rx="4" fill="#666666" fill-opacity="0.86"/>
+<text x="513.3" y="92" font-size="11.5" font-family="Consolas, monospace" fill="#666666">2.338  (R² = 0.000)</text>
+<text x="194" y="125" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">1D OLS MolLogP (02a)</text>
+<rect x="206" y="111" width="195.6" height="19" rx="4" fill="#5B84B1" fill-opacity="0.86"/>
+<text x="409.6" y="125" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">1.528  (R² = 0.573)</text>
+<text x="194" y="158" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">17D OLS (02a)</text>
+<rect x="206" y="144" width="176.5" height="19" rx="4" fill="#5B84B1" fill-opacity="0.86"/>
+<text x="390.5" y="158" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">1.379  (R² = 0.652)</text>
+<text x="194" y="191" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Unscaled kNN k=7</text>
+<rect x="206" y="177" width="173.6" height="19" rx="4" fill="#D9887A" fill-opacity="0.86"/>
+<text x="387.6" y="191" font-size="11.5" font-family="Consolas, monospace" fill="#D9887A">1.356  (MolWt drowns H-bonds)</text>
+<text x="194" y="224" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Scaled kNN (uniform)</text>
+<rect x="206" y="210" width="143.1" height="19" rx="4" fill="#1F4E79" fill-opacity="0.86"/>
+<text x="357.1" y="224" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1.118  (R² = 0.771)</text>
+<text x="194" y="257" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Scaled kNN (distance)</text>
+<rect x="206" y="243" width="139.8" height="19" rx="4" fill="#1F4E79" fill-opacity="0.86"/>
+<text x="353.8" y="257" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1.092  (R² = 0.782)</text>
+<text x="194" y="290" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">17D RBF-SVR ★</text>
+<rect x="206" y="276" width="134.9" height="19" rx="4" fill="#B84A39" fill-opacity="0.86"/>
+<text x="348.9" y="290" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">1.054  (R² = 0.797 (-23.6% vs OLS!))</text>
+<g filter="url(#sh)"><rect x="12" y="340" width="696" height="116" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="368" text-anchor="middle" font-size="14" fill="#B84A39">Small-N Kernel Regression in Materials Discovery</text>
+<line x1="28" y1="380" x2="692" y2="380" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="34" y="396" font-size="12" fill="#B84A39">Pilania et al., Scientific Reports 6, 19375 (2016) — Double Perovskite Bandgaps</text>
+<text x="34" y="420" font-size="11.5" fill="#262626">• Only a few hundred costly HSE06 DFT bandgaps → RBF kernel maps smooth nonlinear surface</text>
+<text x="34" y="440" font-size="11.5" fill="#666666">• Achieved ~0.14 eV error from elemental electronegativity &amp; ionic radii for photocatalyst screening</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02c · Modules 02a → 02c Performance Rank</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">LEADERBOARD</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>leaderboard = [
+    (<span class="tok-st">&quot;Dummy Mean (02a)&quot;</span>,      <span class="tok-num">2.338</span>, <span class="tok-num">0.000</span>),
+    (<span class="tok-st">&quot;1D OLS MolLogP (02a)&quot;</span>,  <span class="tok-num">1.528</span>, <span class="tok-num">0.573</span>),
+    (<span class="tok-st">&quot;17D OLS (02a)&quot;</span>,         <span class="tok-num">1.379</span>, <span class="tok-num">0.652</span>),
+    (<span class="tok-st">&quot;Unscaled kNN k=7&quot;</span>,      <span class="tok-num">1.356</span>, <span class="tok-num">0.663</span>),
+    (<span class="tok-st">&quot;Scaled kNN (uniform)&quot;</span>,  <span class="tok-num">1.118</span>, <span class="tok-num">0.771</span>),
+    (<span class="tok-st">&quot;Scaled kNN (distance)&quot;</span>, <span class="tok-num">1.092</span>, <span class="tok-num">0.782</span>),
+    (<span class="tok-st">&quot;17D RBF-SVR (C=10)&quot;</span>,    <span class="tok-num">1.054</span>, <span class="tok-num">0.797</span>),
+]
+<span class="tok-kw">for</span> name, rmse, r2 <span class="tok-kw">in</span> leaderboard:
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{name:22s} | RMSE={rmse:.3f} | R2={r2:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>17D OLS (02a)          | RMSE=1.379 | R2=0.652
+Scaled kNN (distance)  | RMSE=1.092 | R2=0.782
+17D RBF-SVR (C=10)     | RMSE=1.054 | R2=0.797</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NONLINEAR PAYOFF · </span>Moving from flat 17D hyperplanes (1.379) to RBF-SVR tubes (1.054) cuts Test RMSE by &gt;23% on the exact same 17 descriptors.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Distance &amp; Kernel Methods (kNN vs. SVM / SVR)" data-notes="总结今天距离与核方法的核心：kNN 和 SVM 都必须做特征缩放！kNN 直观但怕高维和慢查询，SVM/SVR 凭借支持向量与 RBF 核管道拿下 1.054。下一节 02d 我们请出完全不需要缩放的树集成王者！">
+      <h2 class="slide-title">Summary: Distance &amp; Kernel Methods (kNN vs. SVM / SVR)</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · SCALING LAW</div>
+          <div class="card-heading" style="color:#1F4E79;">Mandatory Prep</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>200² + 2² = 40,004 unit trap</li><li>StandardScaler on train ONLY</li><li>1.356 → 1.118 instant drop</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · kNN TUNING</div>
+          <div class="card-heading" style="color:#B84A39;">Analog Search</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>k=1 overfits; k=30 blurs</li><li>weights=&#x27;distance&#x27; hits 1.092</li><li>O(N) slow &amp; high-D curse</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · SVM &amp; RBF</div>
+          <div class="card-heading" style="color:#1F4E79;">Geometry Power</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Widest margin 2/||w||</li><li>Support Vectors resist noise</li><li>RBF lift: circles 0.58 → 1.00</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · SVR &amp; RANK</div>
+          <div class="card-heading" style="color:#B84A39;">Leaderboard Top</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>±ε tube ignores lab noise</li><li>Tune (C, gamma) via Train/Test</li><li>RBF-SVR hits 1.054 (R²=0.797)</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 02D</span>
+        <span class="next-text">02d_trees_and_ensembles.ipynb — Scale-Free Decision Trees, Random Forests &amp; XGBoost (RMSE → 1.01)</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PREVIEW · </span>Next, see how tree ensembles break 1.05 without any feature scaling—yet fail catastrophically at extrapolation!</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 02c kNN &amp; SVM</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

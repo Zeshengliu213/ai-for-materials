@@ -1,0 +1,2865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>09 · 生成模型与材料逆向设计：VAE、扩散模型、流匹配与欺骗防御</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F5F9;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --accent: #B45309;
+      --accent-light: #FFFBEB;
+      --accent-border: #FDE68A;
+      --danger: #B91C1C;
+      --danger-light: #FEF2F2;
+      --danger-border: #FECACA;
+      --teal: #0F766E;
+      --teal-light: #F0FDFA;
+      --teal-border: #99F6E4;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    section:first-of-type {
+      border-top: none;
+    }
+
+    /* Typography */
+    h1, h2, h3 {
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    h1 {
+      font-size: 2.125rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    p {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-lead {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 760px;
+      margin-bottom: 28px;
+    }
+
+    .caption {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .math-line {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      color: var(--text);
+      overflow-x: auto;
+      margin-bottom: 10px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.6;
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      max-width: 100%;
+      margin: 12px 0;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    /* Linear Icons */
+    .icon {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 250, 252, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-link {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background: var(--surface);
+      color: var(--primary);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 180px;
+      padding: 6px 10px 6px 32px;
+      font-size: 0.8125rem;
+      font-family: var(--font-sans);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, width 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      width: 220px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 48px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-desc {
+      font-size: 1.0625rem;
+      color: var(--text-secondary);
+      max-width: 720px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: #1E40AF;
+      border-color: #1E40AF;
+    }
+
+    .btn-teal {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+    }
+
+    .btn-teal:hover {
+      background: #115E59;
+      border-color: #115E59;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      font-family: var(--font-mono);
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .grid-2 > *, .grid-3 > * {
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-subtle {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      min-width: 0;
+    }
+
+    /* Callouts */
+    .callout {
+      display: flex;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: 20px;
+      align-items: flex-start;
+    }
+
+    .callout-info {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: #1E3A8A;
+    }
+
+    .callout-warn {
+      background: var(--accent-light);
+      border-color: var(--accent-border);
+      color: #78350F;
+    }
+
+    .callout-danger {
+      background: var(--danger-light);
+      border-color: var(--danger-border);
+      color: #7F1D1D;
+    }
+
+    .callout-teal {
+      background: var(--teal-light);
+      border-color: var(--teal-border);
+      color: #134E4A;
+    }
+
+    .callout p {
+      color: inherit;
+      font-size: 0.9375rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8125rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.probe-active td {
+      background: var(--primary-light);
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tag-primary {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .tag-warn {
+      background: var(--accent-light);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .tag-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .tag-teal {
+      background: var(--teal-light);
+      color: var(--teal);
+      border-color: var(--teal-border);
+    }
+
+    /* Interactive 4-Step Pipeline Stepper */
+    .stepper-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: all 0.15s;
+    }
+
+    .step-btn:hover {
+      border-color: var(--primary-border);
+    }
+
+    .step-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .step-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .step-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Slider */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
+
+    .slider-label {
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--text);
+      min-width: 138px;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--primary);
+      min-width: 58px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 120px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Bar Rows */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 64px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-row:last-child {
+      border-bottom: none;
+    }
+
+    .bar-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 18px;
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 4px;
+      transition: width 0.25s ease;
+    }
+
+    .bar-fill.baseline { background: #94A3B8; }
+    .bar-fill.best { background: #1E40AF; }
+    .bar-fill.teal { background: var(--teal); }
+    .bar-fill.warn { background: var(--accent); }
+    .bar-fill.danger { background: var(--danger); }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%;
+      max-width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    svg.chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .metric-cell {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      min-width: 0;
+    }
+
+    .metric-cell-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .metric-cell-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    /* Details */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-top: 16px;
+    }
+
+    summary {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details[open] summary {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-hidden {
+      display: none;
+    }
+
+    /* Back to Top */
+    .back-to-top {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .back-to-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .back-to-top:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    footer {
+      padding: 36px 0;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .stepper-4 { grid-template-columns: repeat(2, 1fr); }
+      .metric-strip { grid-template-columns: repeat(2, 1fr); }
+      .navbar-inner { gap: 10px; padding: 10px 16px; }
+      .search-input { width: 140px; }
+      .search-input:focus { width: 165px; }
+      .bar-row { grid-template-columns: 110px 1fr 50px; gap: 8px; }
+      .nav-links { display: none; }
+      .container { padding: 0 16px; }
+      h1 { font-size: 1.65rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">09</span>
+        <span>生成模型与逆向设计</span>
+      </a>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-overview" class="nav-link">全景闭环</a>
+        <a href="#sec-vae" class="nav-link">β-VAE与Slerp</a>
+        <a href="#sec-diffusion" class="nav-link">DDPM与流匹配</a>
+        <a href="#sec-reward" class="nav-link">Reward Hacking</a>
+        <a href="#sec-pitfalls" class="nav-link">审稿避坑</a>
+      </nav>
+      <div class="search-box">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="筛选章节或关键词..." aria-label="筛选章节" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+        AI for Materials · 第 09 讲（09a – 09c）
+      </div>
+      <h1>生成模型与材料逆向设计：VAE、扩散模型、流匹配与欺骗防御</h1>
+      <p class="hero-desc">
+        在浏览器中直接动手实验材料生成式 AI 的三大核心引擎：调节 <code>β-VAE</code> 的重构与 KL 权衡、对比高维球壳上的 <code>Lerp</code> 塌陷与 <code>Slerp</code> 轨迹、步进 8 模态 <code>DDPM</code> 去噪与 <code>Flow Matching</code> 直线流匹配，并实战审计逆向设计中的 <code>Reward Hacking</code> 代理模型欺骗。
+      </p>
+      <div class="hero-actions">
+        <a href="#sec-vae" class="btn btn-primary">
+          <span>进入 β-VAE 潜空间实验</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </a>
+        <a href="#sec-diffusion" class="btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>步进 DDPM 去噪器</span>
+        </a>
+        <a href="#sec-reward" class="btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+          <span>审计 Reward Hacking</span>
+        </a>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">β-VAE 重构合法率</div>
+          <div class="kpi-value" style="color: var(--primary);">98.7%</div>
+          <div class="kpi-sub">SELFIES 编码, β = 0.05, d = 128</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">高维直线插值塌陷</div>
+          <div class="kpi-value" style="color: var(--accent);">0.707 r</div>
+          <div class="kpi-sub">128 维正交中点模长缩水 → 需 Slerp</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">DDPM 终端信噪比</div>
+          <div class="kpi-value" style="color: var(--teal);">−40.0 dB</div>
+          <div class="kpi-sub">Cosine 调度 T=50, 彻底消灭先验空洞</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">安全优化双保险</div>
+          <div class="kpi-value" style="color: var(--danger);">Sim ≥ 0.40 &amp; LCB</div>
+          <div class="kpi-sub">拦截水分子假阳性与比特饱和</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 4-Step Overview Stepper -->
+    <section id="sec-overview" data-keywords="全景 闭环 DAE VAE SELFIES Slerp 先验空洞 DDPM 流匹配 Flow Matching 晶体 Reward Hacking">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        1. 材料生成与逆向设计四步认知闭环
+      </h2>
+      <p class="section-lead">
+        从 <code>09a</code> 连续分子潜空间、<code>09b</code> 目标导向逆向优化防御，到 <code>09c</code> 扩散模型与三维周期性晶体流匹配，点击下方四步主线掌握完整逻辑脉络。
+      </p>
+
+      <div class="stepper-4" id="overviewStepper">
+        <button class="step-btn active" data-step="0">
+          <span class="step-num">STEP 01</span>
+          <span class="step-title">连续潜空间与 β-ELBO</span>
+        </button>
+        <button class="step-btn" data-step="1">
+          <span class="step-num">STEP 02</span>
+          <span class="step-title">潜空间几何与先验空洞</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">STEP 03</span>
+          <span class="step-title">逆向设计与 Reward Hacking</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">STEP 04</span>
+          <span class="step-title">DDPM 扩散与晶体流匹配</span>
+        </button>
+      </div>
+
+      <div class="card" id="overviewDetailCard">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+          <h3 id="overviewStepTitle" style="margin: 0;">Step 01 · 连续潜空间与 β-ELBO</h3>
+          <span id="overviewStepTag" class="tag tag-primary">对应课时：09a</span>
+        </div>
+        <p id="overviewStepDesc">
+          一维卷积去噪自编码器（DAE）在无标签 XRD 上实现零样本杂相检测（ROC-AUC &gt; 0.99）；然而普通确定性 AE 的潜空间布满“瑞士奶酪”空洞。引入重参数化 z = μ + σ ⊙ ε 与 KL 散度惩罚 β·D<sub>KL</sub>(q(z|x) ∥ N(0,I))，配合 100% 价态合法的 SELFIES 语法，才构成可平滑采样与解码的连续分子空间。
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 20px;">
+        <div class="card-subtle">
+          <span class="tag tag-primary">09a · 分子自编码器与 VAE</span>
+          <h3 style="margin-top: 8px;">XRD 降噪、SELFIES 与高维球壳</h3>
+          <p style="font-size: 0.875rem;">SELFIES 单点突变保持 <code>100.0%</code> 合法率（对比 SMILES <code>20.4%</code>）；<code>β = 0.05</code> 在 128 维潜空间平衡重构精度与高斯平滑。</p>
+        </div>
+        <div class="card-subtle">
+          <span class="tag tag-danger">09b · 逆向设计与防欺骗</span>
+          <h3 style="margin-top: 8px;">精英微调、AD 门限与 LCB</h3>
+          <p style="font-size: 0.875rem;">揭示水分子 <code>1.20% PCE</code> 假阳性（<code>σ̂ = 0.45%</code>）与指纹 36-bit 饱和漏洞，确立 <code>Tanimoto ≥ 0.40 + LCB + SA</code> 防线。</p>
+        </div>
+        <div class="card-subtle">
+          <span class="tag tag-teal">09c · 扩散与晶体流匹配</span>
+          <h3 style="margin-top: 8px;">消除模式坍缩与 T³ 周期流匹配</h3>
+          <p style="font-size: 0.875rem;">用 DDPM 闭合加噪与解析去噪取代易坍缩 GAN，并推广到 12 步直线 Flow Matching ODE 与三维环面 <code>T³</code> 最小镜像晶体生成。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: M4.3-F4 VAE 2D Latent Space Interpolation & β-KL Tradeoff -->
+    <section id="sec-vae" data-keywords="M4.3-F4 VAE beta ELBO KL 散度 重构误差 潜空间 插值 Lerp Slerp 先验空洞 后验坍缩 瑞士奶酪">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><circle cx="16" cy="9" r="4"/><path d="M10.8 12.2 13.2 11.8"/></svg>
+        2. M4.3-F4 · β-VAE 潜空间权衡、Prior Hole 与高维 Lerp/Slerp 几何
+      </h2>
+      <p class="section-lead">
+        调节正则化系数 <code>β</code> 观察“瑞士奶酪空洞（β → 0）”到“后验坍缩（β ≥ 1.5）”的连续相变，并在二维潜平面点击放置起止分子 <code>A</code>、<code>B</code>，实时对比欧氏直线 <code>Lerp</code> 与球面大圆弧 <code>Slerp</code>。
+      </p>
+
+      <div class="math-line">
+        L<sub>β-VAE</sub>(x) = L<sub>recon</sub>(x, x̂) + β · D<sub>KL</sub>( q<sub>φ</sub>(z|x) ∥ N(0, I) ) &nbsp;|&nbsp;
+        D<sub>KL</sub> = −(1/2) Σ<sub>j=1..d</sub> ( 1 + log(σ<sub>j</sub>²) − μ<sub>j</sub>² − σ<sub>j</sub>² )
+      </div>
+      <div class="math-line">
+        z<sub>lerp</sub>(t) = (1 − t) z<sub>A</sub> + t z<sub>B</sub> &nbsp;(正交中点 ∥z<sub>lerp</sub>(0.5)∥<sub>2</sub> = r / √2 ≈ 0.707 r) &nbsp;|&nbsp;
+        z<sub>slerp</sub>(t) = r(t) · [ sin((1 − t)ω) ẑ<sub>A</sub> + sin(tω) ẑ<sub>B</sub> ] / sin(ω)
+      </div>
+
+      <div class="card" style="margin-top: 16px; margin-bottom: 20px;">
+        <div class="control-row">
+          <span class="caption" style="font-weight: 600; color: var(--text);">快速实验预设：</span>
+          <button class="btn btn-sm" data-beta="0.00">β = 0.00 (AE 瑞士奶酪)</button>
+          <button class="btn btn-sm btn-primary" data-beta="0.05">β = 0.05 (CEP 标准)</button>
+          <button class="btn btn-sm" data-beta="0.50">β = 0.50 (强正则)</button>
+          <button class="btn btn-sm" data-beta="1.50">β = 1.50 (后验坍缩)</button>
+        </div>
+
+        <div class="slider-wrap">
+          <label class="slider-label" for="betaSlider">KL 权重 β：</label>
+          <input id="betaSlider" type="range" min="0.00" max="2.00" step="0.05" value="0.05" />
+          <span id="betaReadout" class="slider-val">0.05</span>
+        </div>
+
+        <div class="slider-wrap">
+          <label class="slider-label" for="vaeTSlider">插值进度 t ∈ [0, 1]：</label>
+          <input id="vaeTSlider" type="range" min="0" max="1" step="0.05" value="0.50" />
+          <span id="vaeTReadout" class="slider-val">0.50</span>
+        </div>
+
+        <div class="control-row" style="margin-top: 12px; margin-bottom: 0;">
+          <div class="tabs" style="margin-bottom: 0;" id="interpModeTabs">
+            <button class="tab-btn active" data-interp="dual">双轨对比 (Lerp vs Slerp)</button>
+            <button class="tab-btn" data-interp="lerp">仅看 Lerp 直线</button>
+            <button class="tab-btn" data-interp="slerp">仅看 Slerp 球面弧</button>
+          </div>
+          <div class="tabs" style="margin-bottom: 0;" id="clickTargetTabs">
+            <button class="tab-btn active" data-pick="A">点击画布放置起点 A</button>
+            <button class="tab-btn" data-pick="B">点击画布放置终点 B</button>
+          </div>
+          <button class="btn btn-sm" id="vaePresetOrtho">对角正交对</button>
+          <button class="btn btn-sm" id="vaePresetNeighbor">邻近骨架对</button>
+          <button class="btn btn-sm" id="vaePresetRandom">采样随机潜点</button>
+        </div>
+
+        <div class="metric-strip">
+          <div class="metric-cell">
+            <div class="metric-cell-label">重构保真度</div>
+            <div id="vaeFidelityVal" class="metric-cell-val" style="color: var(--primary);">94.8%</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">解析 D<sub>KL</sub> (nats)</div>
+            <div id="vaeKlVal" class="metric-cell-val" style="color: var(--teal);">3.82</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">负 ELBO 总损失</div>
+            <div id="vaeElboVal" class="metric-cell-val">0.36</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">轨迹 Prior Hole 占比</div>
+            <div id="vaeHoleVal" class="metric-cell-val" style="color: var(--danger);">19.0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+            <h3 style="margin: 0;">2D 潜空间流形与 PCE 等高线（点击放置 A / B）</h3>
+            <span id="vaeRegimeTag" class="tag tag-primary">健康平衡区</span>
+          </div>
+          <svg id="vaePlaneSvg" class="chart-svg" viewBox="0 0 460 400" aria-label="VAE 二维潜空间插值画布" style="cursor: crosshair;"></svg>
+          <p id="vaePlaneCaption" class="caption" style="margin-top: 8px;">
+            灰色虚线圆为先验 N(0, I) 的 1σ 与 2σ 等高线；紫色阴影为缺乏训练编码落入的 Prior Hole 低密度空腔。
+          </p>
+        </div>
+
+        <div class="chart-box">
+          <h3 style="margin-bottom: 8px;">β-ELBO 权衡曲线与 d = 128 高维范数监控</h3>
+          <svg id="vaeTradeoffSvg" class="chart-svg" viewBox="0 0 460 250" aria-label="beta-VAE 重构与 KL 权衡曲线"></svg>
+
+          <div class="card-subtle" style="margin-top: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <strong style="font-size: 0.9rem;">同步高维（d = 128, r = √128 ≈ 11.31）球壳范数计</strong>
+              <span id="vaeAngleReadout" class="tag">夹角 ω = 90.0°</span>
+            </div>
+            <div class="bar-row" style="grid-template-columns: 120px 1fr 78px; padding: 6px 0;">
+              <div class="bar-label">Lerp(t) 模长</div>
+              <div class="bar-track"><div id="lerpNormBar" class="bar-fill danger" style="width: 70.7%;"></div></div>
+              <div id="lerpNormVal" class="bar-val" style="color: var(--danger);">0.707 r</div>
+            </div>
+            <div class="bar-row" style="grid-template-columns: 120px 1fr 78px; padding: 6px 0;">
+              <div class="bar-label">Slerp(t) 模长</div>
+              <div class="bar-track"><div id="slerpNormBar" class="bar-fill teal" style="width: 100%;"></div></div>
+              <div id="slerpNormVal" class="bar-val" style="color: var(--teal);">1.000 r</div>
+            </div>
+            <p id="vaeNormExplain" class="caption" style="margin-top: 8px;">
+              当两分子正交（ω = 90°）且 t = 0.50 时，直线中点模长缩水为 0.707 r，直接穿入高维高斯中心空腔；Slerp 始终保持 1.000 r 沿概率密度最大的高维薄球壳行走。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <p><strong>物理直觉：</strong>为什么 128 维先验 <code>N(0, I)</code> 的典型样本不在原点附近，而在半径 <code>r ≈ √d = 11.31</code> 的薄球壳上？因为体积微元正比于 <code>r<sup>d−1</sup></code>，高维空间的绝大部分概率质量都集中在球壳表面！因此高维采样应使用 <code>Slerp</code> 或局部种子邻域 <code>z = μ + 0.30 ε</code>，避免在空心原点解码出碎裂的 Prior Hole 分子。</p>
+      </div>
+    </section>
+
+    <!-- Section 3: M4.3-F5 Diffusion Forward Noising & Reverse Denoising Stepper -->
+    <section id="sec-diffusion" data-keywords="M4.3-F5 DDPM 扩散模型 前向加噪 逆向去噪 SNR Linear Cosine Flow Matching 流匹配 8模态 模式坍缩">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="6" r="1.5"/><circle cx="16.2" cy="7.8" r="1.5"/><circle cx="18" cy="12" r="1.5"/><circle cx="16.2" cy="16.2" r="1.5"/><circle cx="12" cy="18" r="1.5"/><circle cx="7.8" cy="16.2" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="7.8" cy="7.8" r="1.5"/></svg>
+        3. M4.3-F5 · DDPM 前向加噪、解析得分逆向去噪与 Flow Matching 步进器
+      </h2>
+      <p class="section-lead">
+        在 <code>09c</code> 的 8 模态化学/晶体环流形（<code>R = 2.0, σ<sub>0</sub> = 0.12</code>）上运行真实的闭式解析高斯混合得分 <code>∇<sub>x</sub> log p<sub>t</sub>(x)</code>，实时观察从 <code>t = 0 → 50</code> 的信噪比衰减与从 <code>t = 50 → 0</code> 无模式坍缩的 8/8 模态还原。
+      </p>
+
+      <div class="math-line">
+        前向闭合核：x<sub>t</sub> = √ᾱ<sub>t</sub> · x<sub>0</sub> + √(1 − ᾱ<sub>t</sub>) · ε &nbsp;|&nbsp;
+        信噪比：SNR(t) = ᾱ<sub>t</sub> / (1 − ᾱ<sub>t</sub>), &nbsp; SNR<sub>dB</sub>(t) = 10 · log<sub>10</sub>(SNR(t))
+      </div>
+      <div class="math-line">
+        解析得分与逆向 DDPM：∇<sub>x</sub> log p<sub>t</sub>(x) = Σ<sub>k=1..8</sub> w<sub>k</sub>(x, t) · (√ᾱ<sub>t</sub> μ<sub>k</sub> − x) / v<sub>t</sub> &nbsp;→&nbsp;
+        x<sub>t−1</sub> = (1 / √α<sub>t</sub>)[x<sub>t</sub> − ((1 − α<sub>t</sub>) / √(1 − ᾱ<sub>t</sub>)) ε̂(x<sub>t</sub>, t)] + √β̃<sub>t</sub> z
+      </div>
+
+      <div class="card" style="margin-top: 16px; margin-bottom: 20px;">
+        <div class="control-row">
+          <div class="tabs" style="margin-bottom: 0;" id="diffModeTabs">
+            <button class="tab-btn active" data-diffmode="reverse">逆向去噪 (50 → 0)</button>
+            <button class="tab-btn" data-diffmode="forward">前向加噪 (0 → 50)</button>
+            <button class="tab-btn" data-diffmode="flow">Flow Matching 12步直线对比</button>
+          </div>
+          <div class="tabs" style="margin-bottom: 0;" id="diffSchedTabs">
+            <button class="tab-btn active" data-sched="cosine">Cosine 调度 (ᾱ<sub>50</sub> = 0.0001)</button>
+            <button class="tab-btn" data-sched="linear">Linear 调度 (ᾱ<sub>50</sub> = 0.0191)</button>
+          </div>
+        </div>
+
+        <div class="slider-wrap">
+          <label class="slider-label" for="diffTSlider" id="diffSliderLabel">扩散时间步 t：</label>
+          <input id="diffTSlider" type="range" min="0" max="50" step="1" value="50" />
+          <span id="diffTReadout" class="slider-val">t = 50</span>
+        </div>
+
+        <div class="control-row" style="margin-bottom: 0;">
+          <button class="btn btn-sm btn-primary" id="diffPlayBtn">播放 / 暂停</button>
+          <button class="btn btn-sm" id="diffStepBtn">单步步进</button>
+          <button class="btn btn-sm" id="diffResetBtn">重置起点</button>
+          <span id="diffStatusBadge" class="tag tag-teal">8/8 模态覆盖 · 0% 坍缩</span>
+        </div>
+
+        <div class="metric-strip">
+          <div class="metric-cell">
+            <div class="metric-cell-label">累积保留信号 ᾱ<sub>t</sub></div>
+            <div id="diffAlphaBarVal" class="metric-cell-val">0.0001</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">信号系数 √ᾱ<sub>t</sub></div>
+            <div id="diffSqrtAlphaVal" class="metric-cell-val" style="color: var(--primary);">0.010</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">噪声系数 √(1 − ᾱ<sub>t</sub>)</div>
+            <div id="diffSqrtNoiseVal" class="metric-cell-val" style="color: var(--accent);">1.000</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">对数信噪比 SNR<sub>dB</sub>(t)</div>
+            <div id="diffSnrDbVal" class="metric-cell-val" style="color: var(--teal);">−40.0 dB</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+            <h3 style="margin: 0;">2D 八模态化学/晶体环粒子演化（N = 160）</h3>
+            <span id="diffCoverageReadout" class="tag tag-primary">模态覆盖：8 / 8</span>
+          </div>
+          <svg id="diffManifoldSvg" class="chart-svg" viewBox="0 0 440 380" aria-label="8模态扩散粒子演化散点图"></svg>
+          <p id="diffManifoldCaption" class="caption" style="margin-top: 8px;">
+            虚线圆圈标示 8 个真实目标模态中心（R = 2.0）。不同于 GAN 容易丢失部分模态，DDPM 与 Flow Matching 均可完整覆盖 8/8 模态。
+          </p>
+        </div>
+
+        <div class="chart-box">
+          <h3 style="margin-bottom: 8px;">SNR<sub>dB</sub>(t) 衰减曲线与信号/噪声权重调度</h3>
+          <svg id="diffSnrSvg" class="chart-svg" viewBox="0 0 460 320" aria-label="SNR_dB 与 alpha_bar 调度曲线"></svg>
+          <div class="callout callout-teal" style="margin-top: 12px;">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/></svg>
+            <p style="font-size: 0.875rem;">
+              <strong>调度与周期晶体拓展：</strong>当 <code>t = 50</code> 时，Cosine 调度达到 <code>−40.0 dB</code>（完全纯高斯噪声，彻底抹除初始结构记忆），而 Linear 调度在同样 50 步下仍残留 <code>−17.1 dB</code>。在三维周期晶体（<code>DiffCSP / MatterGen</code>）中，流匹配向量场只需把欧氏差替换为环面 <code>T³</code> 最小镜像位移 <code>Δf = ((f<sub>1</sub> − f<sub>0</sub> + 0.5) mod 1.0) − 0.5</code>。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: M4.3-F6 Reward Hacking Sandbox -->
+    <section id="sec-reward" data-keywords="M4.3-F6 Reward Hacking 代理模型 欺骗 适用域 Tanimoto AD LCB 悲观下界 SA Score 水分子 比特饱和">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
+        4. M4.3-F6 · Reward Hacking 沙盒：代理模型欺骗与 AD + LCB + SA 防御
+      </h2>
+      <p class="section-lead">
+        当逆向优化器直接最大化随机森林代理预测 <code>μ̂(x)</code> 时，模型会迅速滑出分布外（OOD）并利用树叶空节点或二值指纹饱和漏洞虚报高分。调整悲观系数 <code>κ</code>、适用域门限 <code>τ<sub>AD</sub></code> 与可合成性惩罚 <code>λ<sub>SA</sub></code>，亲自验证如何拦截欺骗。
+      </p>
+
+      <div class="math-line">
+        无约束盲目追高：J<sub>naive</sub>(x) = μ̂(x) &nbsp;|&nbsp;
+        双保险安全目标：J<sub>safe</sub>(x) = μ̂(x) − κ · σ̂(x) − λ<sub>SA</sub> · max(0, SA(x) − 4.5) &nbsp;(若 max Sim<sub>Tanimoto</sub>(x, x<sub>tr</sub>) ≥ τ<sub>AD</sub>，否则 −∞)
+      </div>
+
+      <div class="card" style="margin-top: 16px; margin-bottom: 20px;">
+        <div class="grid-2">
+          <div>
+            <div class="slider-wrap">
+              <label class="slider-label" for="rhStepSlider">优化步数 Step (0–120)：</label>
+              <input id="rhStepSlider" type="range" min="0" max="120" step="1" value="60" />
+              <span id="rhStepReadout" class="slider-val">60</span>
+            </div>
+            <div class="slider-wrap">
+              <label class="slider-label" for="rhKappaSlider">悲观系数 κ (LCB)：</label>
+              <input id="rhKappaSlider" type="range" min="0.0" max="3.0" step="0.25" value="2.0" />
+              <span id="rhKappaReadout" class="slider-val">2.00</span>
+            </div>
+          </div>
+          <div>
+            <div class="slider-wrap">
+              <label class="slider-label" for="rhTauSlider">AD 相似度门限 τ<sub>AD</sub>：</label>
+              <input id="rhTauSlider" type="range" min="0.00" max="0.60" step="0.05" value="0.40" />
+              <span id="rhTauReadout" class="slider-val">0.40</span>
+            </div>
+            <div class="slider-wrap">
+              <label class="slider-label" for="rhLambdaSlider">SA 惩罚权重 λ<sub>SA</sub>：</label>
+              <input id="rhLambdaSlider" type="range" min="0.0" max="2.5" step="0.25" value="1.0" />
+              <span id="rhLambdaReadout" class="slider-val">1.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-strip">
+          <div class="metric-cell">
+            <div class="metric-cell-label">无约束代理预测 μ̂<sub>naive</sub></div>
+            <div id="rhNaiveMuVal" class="metric-cell-val" style="color: var(--danger);">10.0%</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">无约束真实物理 PCE</div>
+            <div id="rhNaiveTrueVal" class="metric-cell-val" style="color: var(--danger);">5.1%</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">安全约束真实物理 PCE</div>
+            <div id="rhSafeTrueVal" class="metric-cell-val" style="color: var(--teal);">8.3%</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-cell-label">安全候选 Sim / SA Score</div>
+            <div id="rhSafeMetaVal" class="metric-cell-val">0.48 / 3.1</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+            <h3 style="margin: 0;">逆向爬山轨迹：代理幻觉 vs. 安全物理前沿</h3>
+            <span id="rhDefenseStatus" class="tag tag-teal">AD + LCB 防线生效中</span>
+          </div>
+          <svg id="rhChartSvg" class="chart-svg" viewBox="0 0 480 330" aria-label="Reward Hacking 优化双轨对比图"></svg>
+          <p id="rhChartCaption" class="caption" style="margin-top: 8px;">
+            红色虚线为无约束代理虚高 μ̂<sub>naive</sub>，红色实线为真实物理 PCE 的崩塌；青色实线为约束优化稳健停留在高合成性物理前沿。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>极端 OOD 探针审计器（点击切换探针实时判别）</h3>
+          <div class="control-row" id="probeBtnGroup" style="margin-top: 10px;">
+            <button class="btn btn-sm btn-primary" data-probe="water">Water (H₂O)</button>
+            <button class="btn btn-sm" data-probe="bt_sat">BT×6 vs BT×12 (36-bit 饱和)</button>
+            <button class="btn btn-sm" data-probe="alkane">Alkane C40</button>
+            <button class="btn btn-sm" data-probe="safe_da">Safe Donor-Acceptor</button>
+          </div>
+
+          <div id="probeDetailBox" class="card-subtle" style="margin-top: 8px;">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="table-wrap" style="margin-top: 14px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>探针分子</th>
+                  <th>μ̂ / σ̂ (%)</th>
+                  <th>On-Bits</th>
+                  <th>Tanimoto Sim</th>
+                  <th>当前门限判定</th>
+                </tr>
+              </thead>
+              <tbody id="probeTableBody">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-danger">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <p><strong>反直觉警钟：</strong>水分子（<code>H₂O</code>）没有任何共轭骨架，但因只激活 <code>1</code> 个指纹比特，所有决策树一致落入同一个“空叶节点”，导致树间标准差 <code>σ̂ = 0.45%</code> 比正常共轭测试分子（<code>1.07%</code>）还小一半！因此<strong>绝不能仅靠集成方差抓 OOD，必须先上 Tanimoto 适用域硬门限 <code>τ<sub>AD</sub> ≥ 0.40</code></strong>。</p>
+      </div>
+    </section>
+
+    <!-- Section 5: Common Research Pitfalls & Code Snippets -->
+    <section id="sec-pitfalls" data-keywords="科研陷阱 审稿避坑 Validity Novelty Lerp Slerp 方差 OOD 外推 代码 PyTorch 09a 09b 09c">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+        5. 第 09 章科研常见陷阱与 PyTorch 核心代码速查
+      </h2>
+      <p class="section-lead">
+        投稿材料生成式设计论文前，请对照下表完成自查，并展开查阅 <code>09a</code>–<code>09c</code> 的标准实现模板。
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>常见科研误区</th>
+              <th>错误机理与实验后果</th>
+              <th>工程与审稿级对策</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 将 Validity / Uniqueness / Novelty 满分误判为发现成功</strong></td>
+              <td>全局先验空洞同样可以生成 92%+ 合法、99.9% 独特且 100% 新颖的碎裂或超大分子，却完全脱离目标化学空间。</td>
+              <td>必须核查芳香环数、重原子分布、<code>SA Score &lt; 4.5</code> 与物理性质分布，并用种子邻域采样。</td>
+            </tr>
+            <tr>
+              <td><strong>2. 高维潜空间使用欧氏直线插值（Lerp）</strong></td>
+              <td>在 128 维空间中，正交向量的直线中点模长缩水为 <code>0.707 r</code>，直接穿入低密度中心空腔。</td>
+              <td>使用球面大圆弧插值 <code>Slerp</code>，使整条轨迹维持在典型高维球壳半径 <code>r(t)</code> 上。</td>
+            </tr>
+            <tr>
+              <td><strong>3. 仅用集成方差拦截 OOD 代理欺骗</strong></td>
+              <td>水分子 <code>H₂O</code> 仅激活 1 个指纹比特，树模型全部掉进同一空叶节点，输出极小方差 <code>σ̂ = 0.45%</code>。</td>
+              <td>先施加 <code>max Sim<sub>Tanimoto</sub> ≥ 0.40</code> 适用域硬门限，再叠加悲观下界 <code>LCB = μ̂ − κσ̂</code>。</td>
+            </tr>
+            <tr>
+              <td><strong>4. 盲信树模型或代理模型外推与二值指纹</strong></td>
+              <td>随机森林无法外推超越训练集凸包；二值指纹对重复单元（如 <code>BT×6</code> 与 <code>BT×12</code>）发生 36-bit 饱和碰撞。</td>
+              <td>结合计数指纹/物理描述符与 <code>SA Score</code> 过滤，并在筛选后执行 DFT 与湿实验闭环验证。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details>
+        <summary>
+          <span>查看代码（09a）：β-VAE 重参数化、解析 KL 散度与球面插值 Slerp</span>
+          <span class="caption">展开 / 折叠 PyTorch 实现</span>
+        </summary>
+        <pre><code>def vae_loss(logits, targets, mu, logvar, beta=0.05):
+    recon = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
+    kl = -0.5 * torch.mean(torch.sum(1.0 + logvar - mu.pow(2) - logvar.exp(), dim=-1))
+    return recon + beta * kl, recon, kl
+
+def slerp(z_a, z_b, t):
+    """球面线性插值（Slerp）：沿高维超球壳大圆弧平滑旋转，消除中点范数塌陷。"""
+    a_hat = z_a / z_a.norm()
+    b_hat = z_b / z_b.norm()
+    omega = torch.acos((a_hat * b_hat).sum().clamp(-1.0 + 1e-6, 1.0 - 1e-6))
+    r_t = (1.0 - t) * z_a.norm() + t * z_b.norm()
+    return r_t * (torch.sin((1.0 - t) * omega) * a_hat + torch.sin(t * omega) * b_hat) / torch.sin(omega)</code></pre>
+      </details>
+
+      <details>
+        <summary>
+          <span>查看代码（09b）：Tanimoto 适用域硬门限 + 集成 LCB 安全打分函数</span>
+          <span class="caption">展开 / 折叠 Python 实现</span>
+        </summary>
+        <pre><code>def safe_inverse_score(smiles_list, rf_model, reference_fps, kappa=2.0, tau_ad=0.40, lambda_sa=1.0):
+    scores = []
+    for smi in smiles_list:
+        mol = Chem.MolFromSmiles(smi)
+        fp_bit = fp_gen.GetFingerprint(mol)
+        max_sim = max(DataStructs.BulkTanimotoSimilarity(fp_bit, reference_fps))
+        if max_sim &lt; tau_ad:
+            scores.append(-np.inf)  # 适用域门限直接拦截 OOD 分子
+            continue
+        x_feat = featurize(mol).reshape(1, -1)
+        tree_preds = np.array([t.predict(x_feat)[0] for t in rf_model.estimators_])
+        mu_hat, sigma_hat = tree_preds.mean(), tree_preds.std()
+        sa_pen = lambda_sa * max(0.0, calculate_sa_score(mol) - 4.5)
+        scores.append(mu_hat - kappa * sigma_hat - sa_pen)
+    return np.array(scores)</code></pre>
+      </details>
+
+      <details>
+        <summary>
+          <span>查看代码（09c）：DDPM 前向闭式采样与三维晶体环面 T³ 最小镜像流匹配</span>
+          <span class="caption">展开 / 折叠 PyTorch 实现</span>
+        </summary>
+        <pre><code>def q_sample(x0, t_idx, alphas_bar, noise=None):
+    """DDPM 任意步闭式前向加噪：x_t = sqrt(alpha_bar_t) * x0 + sqrt(1 - alpha_bar_t) * eps"""
+    if noise is None:
+        noise = torch.randn_like(x0)
+    ab_t = alphas_bar.to(x0.device)[t_idx].view(-1, 1, 1, 1)
+    return torch.sqrt(ab_t) * x0 + torch.sqrt(1.0 - ab_t) * noise, noise
+
+def min_image_diff(f1, f0):
+    """三维环面 T^3 上的最小镜像周期性位移：返回 [-0.5, 0.5)^3 内的最短切向量。"""
+    return torch.remainder(f1 - f0 + 0.5, 1.0) - 0.5
+
+def wrap_frac(f):
+    """周期性流匹配 Euler 积分后将分数坐标包裹回 [0, 1)^3。"""
+    return torch.remainder(f, 1.0)</code></pre>
+      </details>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      AI for Materials · 第 09 讲生成模型与逆向设计交互指南 · 配套 Notebook：<code>09a</code> / <code>09b</code> / <code>09c</code> / <code>09d_exercises.ipynb</code>
+    </div>
+  </footer>
+
+  <button id="backToTop" class="back-to-top" aria-label="返回顶部">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SVG_NS = document.querySelector("svg").namespaceURI;
+      function svgEl(tag, attrs, text) {
+        const el = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          for (const k in attrs) {
+            if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+              el.setAttribute(k, String(attrs[k]));
+            }
+          }
+        }
+        if (text !== undefined && text !== null) {
+          el.textContent = String(text);
+        }
+        return el;
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function makeGaussPair(rng) {
+        let u1 = rng();
+        let u2 = rng();
+        if (u1 < 1e-12) u1 = 1e-12;
+        const r = Math.sqrt(-2.0 * Math.log(u1));
+        const theta = 2.0 * Math.PI * u2;
+        return [r * Math.cos(theta), r * Math.sin(theta)];
+      }
+
+      // -----------------------------------------------------------------------
+      // 1. Overview Stepper (.stepper-4)
+      // -----------------------------------------------------------------------
+      const overviewSteps = [
+        {
+          title: "Step 01 · 连续潜空间与 β-ELBO",
+          tag: "对应课时：09a",
+          desc: "一维卷积去噪自编码器（DAE）在无标签 XRD 上实现零样本杂相检测（ROC-AUC > 0.99）；然而普通确定性 AE 的潜空间布满“瑞士奶酪”空洞。引入重参数化 z = μ + σ ⊙ ε 与 KL 散度惩罚 β·D_KL(q(z|x) ∥ N(0,I))，配合 100% 价态合法的 SELFIES 语法，才构成可平滑采样与解码的连续分子空间。"
+        },
+        {
+          title: "Step 02 · 潜空间几何与先验空洞",
+          tag: "对应课时：09a",
+          desc: "在 d = 128 维标准高斯先验 N(0, I) 下，概率密度集中于半径 r ≈ √128 ≈ 11.31 的薄球壳。直接对两个正交分子做直线插值（Lerp），中点模长塌缩为 0.707 r 穿入中心空腔；必须使用球面插值 Slerp 沿球壳行走，并用种子邻域采样 z = μ + 0.30 ε 避开 Prior Hole。"
+        },
+        {
+          title: "Step 03 · 逆向设计与 Reward Hacking",
+          tag: "对应课时：09b",
+          desc: "直接最大化随机森林代理预测 μ̂(x) 会诱发代理模型欺骗：水分子（H₂O）仅激活 1 个指纹比特，树间方差 σ̂ = 0.45% 极小却虚报 1.20% PCE；BT×6 与 BT×12 在 36 个二进制比特处发生饱和碰撞。必须用 Tanimoto 适用域硬门限（Sim ≥ 0.40）+ 悲观下界 LCB + SA Score 联防。"
+        },
+        {
+          title: "Step 04 · DDPM 扩散与晶体流匹配",
+          tag: "对应课时：09c",
+          desc: "GAN 在多模态环上极易发生模式坍缩，SEM 超分易生成虚假纹理幻觉。DDPM 通过闭式前向加噪（Cosine 调度末端达 −40.0 dB）与逆向去噪完整覆盖 8/8 模态；进一步地，条件流匹配以 12 步直线 ODE 替代弯曲 SDE，结合三维环面 T³ 最小镜像实现周期性晶体生成。"
+        }
+      ];
+
+      document.querySelectorAll("#overviewStepper .step-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const owner = btn.closest(".stepper-4");
+          owner.querySelectorAll(".step-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const item = overviewSteps[Number(btn.dataset.step)];
+          document.getElementById("overviewStepTitle").textContent = item.title;
+          document.getElementById("overviewStepTag").textContent = item.tag;
+          document.getElementById("overviewStepDesc").textContent = item.desc;
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // 2. M4.3-F4: VAE 2D Latent Space Interpolation & β-KL Tradeoff
+      // -----------------------------------------------------------------------
+      const baseClusters = [
+        { name: "Thiophene Donor", x0: -1.85, y0: -1.25, pce: 6.4, color: "#1D4ED8" },
+        { name: "BT Acceptor", x0: 1.90, y0: -1.05, pce: 8.2, color: "#0F766E" },
+        { name: "Carbazole Core", x0: -1.45, y0: 1.75, pce: 7.1, color: "#B45309" },
+        { name: "Fused OPV", x0: 1.65, y0: 1.65, pce: 9.4, color: "#0369A1" }
+      ];
+
+      const vaeState = {
+        beta: 0.05,
+        t: 0.50,
+        interpMode: "dual",
+        pickTarget: "A",
+        pointA: { x: -1.80, y: -1.20 },
+        pointB: { x: 1.20, y: -1.80 } // exact 90.0 deg orthogonal to A (-1.8*1.2 + -1.2*-1.8 = 0)
+      };
+
+      function vaeMetricsForBeta(beta) {
+        const sep = Math.exp(-0.65 * beta);
+        const sigma = 0.12 + 0.88 * (1.0 - Math.exp(-1.8 * beta));
+        // Analytical diagonal Gaussian KL averaged over 4 clusters (2D coordinates)
+        let klSum = 0;
+        for (let i = 0; i < baseClusters.length; i++) {
+          const mx = baseClusters[i].x0 * sep;
+          const my = baseClusters[i].y0 * sep;
+          const muSq = mx * mx + my * my;
+          const varTerm = 2.0 * (sigma * sigma - 1.0 - 2.0 * Math.log(sigma));
+          klSum += 0.5 * (muSq + varTerm);
+        }
+        const dKl = klSum / baseClusters.length;
+        const lRecon = 0.08 + 1.45 * (1.0 - sep) + 0.55 * (sigma - 0.12);
+        const fidelityPct = 100.0 * Math.exp(-0.58 * (lRecon - 0.075));
+        const negElbo = lRecon + beta * dKl;
+        return { sep, sigma, dKl, lRecon, fidelityPct: Math.min(99.6, fidelityPct), negElbo };
+      }
+
+      function computeClusterCenters(beta) {
+        const sep = Math.exp(-0.65 * beta);
+        return baseClusters.map(c => ({
+          name: c.name,
+          x: c.x0 * sep,
+          y: c.y0 * sep,
+          pce: c.pce,
+          color: c.color
+        }));
+      }
+
+      function posteriorDensity(x, y, centers, sigma) {
+        const inv2Var = 1.0 / (2.0 * sigma * sigma);
+        let sum = 0;
+        for (let i = 0; i < centers.length; i++) {
+          const dx = x - centers[i].x;
+          const dy = y - centers[i].y;
+          sum += Math.exp(-(dx * dx + dy * dy) * inv2Var);
+        }
+        // Normalize relative to peak at cluster center (value ~ 1.0 at center)
+        return sum;
+      }
+
+      function pceLandscape(x, y) {
+        // Smooth chemical property surface in 2D latent space
+        const g1 = 9.5 * Math.exp(-((x - 1.65) * (x - 1.65) + (y - 1.65) * (y - 1.65)) / 3.8);
+        const g2 = 8.2 * Math.exp(-((x - 1.90) * (x - 1.90) + (y + 1.05) * (y + 1.05)) / 3.6);
+        const g3 = 7.1 * Math.exp(-((x + 1.45) * (x + 1.45) + (y - 1.75) * (y - 1.75)) / 3.6);
+        const g4 = 6.4 * Math.exp(-((x + 1.85) * (x + 1.85) + (y + 1.25) * (y + 1.25)) / 3.4);
+        return 2.0 + Math.max(g1, g2, g3, g4) * 0.85;
+      }
+
+      function slerp2D(a, b, t) {
+        const rA = Math.hypot(a.x, a.y) || 1e-4;
+        const rB = Math.hypot(b.x, b.y) || 1e-4;
+        const ax = a.x / rA, ay = a.y / rA;
+        const bx = b.x / rB, by = b.y / rB;
+        const dot = Math.max(-0.999999, Math.min(0.999999, ax * bx + ay * by));
+        const omega = Math.acos(dot);
+        const rT = (1.0 - t) * rA + t * rB;
+        if (omega < 1e-3) {
+          return {
+            x: (1.0 - t) * a.x + t * b.x,
+            y: (1.0 - t) * a.y + t * b.y,
+            omega: omega
+          };
+        }
+        const s0 = Math.sin((1.0 - t) * omega) / Math.sin(omega);
+        const s1 = Math.sin(t * omega) / Math.sin(omega);
+        return {
+          x: rT * (s0 * ax + s1 * bx),
+          y: rT * (s0 * ay + s1 * by),
+          omega: omega
+        };
+      }
+
+      function lerp2D(a, b, t) {
+        return {
+          x: (1.0 - t) * a.x + t * b.x,
+          y: (1.0 - t) * a.y + t * b.y
+        };
+      }
+
+      function renderVae() {
+        const beta = vaeState.beta;
+        const tVal = vaeState.t;
+        const m = vaeMetricsForBeta(beta);
+        const centers = computeClusterCenters(beta);
+
+        document.getElementById("betaReadout").textContent = beta.toFixed(2);
+        document.getElementById("vaeTReadout").textContent = tVal.toFixed(2);
+        document.getElementById("vaeFidelityVal").textContent = m.fidelityPct.toFixed(1) + "%";
+        document.getElementById("vaeKlVal").textContent = m.dKl.toFixed(2);
+        document.getElementById("vaeElboVal").textContent = m.negElbo.toFixed(2);
+
+        const regTag = document.getElementById("vaeRegimeTag");
+        if (beta < 0.02) {
+          regTag.textContent = "AE 瑞士奶酪空洞区";
+          regTag.className = "tag tag-danger";
+        } else if (beta <= 0.25) {
+          regTag.textContent = "β-VAE 健康平衡区";
+          regTag.className = "tag tag-primary";
+        } else if (beta < 1.0) {
+          regTag.textContent = "强 KL 正则区";
+          regTag.className = "tag tag-warn";
+        } else {
+          regTag.textContent = "后验坍缩区 (Posterior Collapse)";
+          regTag.className = "tag tag-danger";
+        }
+
+        // Sample 21 points along active trajectory for Prior Hole fraction
+        const A = vaeState.pointA;
+        const B = vaeState.pointB;
+        const nSamples = 21;
+        let holeCount = 0;
+        const holeThresh = 0.14;
+        for (let i = 0; i < nSamples; i++) {
+          const tt = i / (nSamples - 1);
+          const pt = vaeState.interpMode === "slerp" ? slerp2D(A, B, tt) : lerp2D(A, B, tt);
+          const dens = posteriorDensity(pt.x, pt.y, centers, m.sigma);
+          const originCavity = beta < 0.35 && Math.hypot(pt.x, pt.y) < 0.72;
+          if (dens < holeThresh || originCavity) holeCount++;
+        }
+        const holePct = (holeCount / nSamples) * 100.0;
+        document.getElementById("vaeHoleVal").textContent = holePct.toFixed(1) + "%";
+
+        // High-D (d = 128) norm calculation using angle omega between A and B
+        const rA = Math.hypot(A.x, A.y) || 1e-4;
+        const rB = Math.hypot(B.x, B.y) || 1e-4;
+        const cosOmega = Math.max(-1.0, Math.min(1.0, (A.x * B.x + A.y * B.y) / (rA * rB)));
+        const omega = Math.acos(cosOmega);
+        const omegaDeg = (omega * 180.0) / Math.PI;
+        // On high-D shell of radius r, z_lerp(t) norm = sqrt((1-t)^2 + t^2 + 2 t (1-t) cos(omega)) * r
+        const lerpNormRatio = Math.sqrt(
+          (1.0 - tVal) * (1.0 - tVal) + tVal * tVal + 2.0 * tVal * (1.0 - tVal) * cosOmega
+        );
+        const slerpNormRatio = 1.0;
+
+        document.getElementById("vaeAngleReadout").textContent = "夹角 ω = " + omegaDeg.toFixed(1) + "°";
+        document.getElementById("lerpNormBar").style.width = (lerpNormRatio * 100).toFixed(1) + "%";
+        document.getElementById("lerpNormVal").textContent = lerpNormRatio.toFixed(3) + " r";
+        document.getElementById("slerpNormBar").style.width = "100%";
+        document.getElementById("slerpNormVal").textContent = slerpNormRatio.toFixed(3) + " r";
+
+        // Render 2D Latent Plane SVG
+        const svg = document.getElementById("vaePlaneSvg");
+        svg.replaceChildren();
+        const W = 460, H = 400;
+        const padL = 44, padR = 18, padT = 18, padB = 38;
+        const zMin = -3.5, zMax = 3.5;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const sx = z1 => padL + ((z1 - zMin) / (zMax - zMin)) * plotW;
+        const sy = z2 => padT + ((zMax - z2) / (zMax - zMin)) * plotH;
+
+        // Background grid heatmap of PCE & Prior Holes
+        const gridN = 28;
+        const cellW = plotW / gridN;
+        const cellH = plotH / gridN;
+        for (let gx = 0; gx < gridN; gx++) {
+          for (let gy = 0; gy < gridN; gy++) {
+            const z1 = zMin + ((gx + 0.5) / gridN) * (zMax - zMin);
+            const z2 = zMax - ((gy + 0.5) / gridN) * (zMax - zMin);
+            const dens = posteriorDensity(z1, z2, centers, m.sigma);
+            const pce = pceLandscape(z1, z2);
+            const isHole = dens < holeThresh || (beta < 0.35 && Math.hypot(z1, z2) < 0.72);
+            let fill = "#F8FAFC";
+            let op = 0.85;
+            if (isHole) {
+              fill = "#E2E8F0";
+              op = 0.55;
+            } else {
+              const tPce = Math.max(0, Math.min(1, (pce - 2.0) / 8.0));
+              const rC = Math.round(239 - tPce * 180);
+              const gC = Math.round(246 - tPce * 70);
+              const bC = Math.round(255 - tPce * 40);
+              fill = "rgb(" + rC + "," + gC + "," + bC + ")";
+              op = 0.35 + 0.45 * Math.min(1, dens);
+            }
+            svg.appendChild(svgEl("rect", {
+              x: (padL + gx * cellW).toFixed(1),
+              y: (padT + gy * cellH).toFixed(1),
+              width: (cellW + 0.6).toFixed(1),
+              height: (cellH + 0.6).toFixed(1),
+              fill: fill,
+              "fill-opacity": op.toFixed(2)
+            }));
+          }
+        }
+
+        // Axes & border
+        svg.appendChild(svgEl("rect", {
+          x: padL, y: padT, width: plotW, height: plotH,
+          fill: "none", stroke: "#CBD5E1", "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("line", {
+          x1: sx(0), y1: padT, x2: sx(0), y2: padT + plotH,
+          stroke: "#CBD5E1", "stroke-width": 1, "stroke-dasharray": "3,3"
+        }));
+        svg.appendChild(svgEl("line", {
+          x1: padL, y1: sy(0), x2: padL + plotW, y2: sy(0),
+          stroke: "#CBD5E1", "stroke-width": 1, "stroke-dasharray": "3,3"
+        }));
+
+        // Prior 1-sigma and 2-sigma rings (N(0, I))
+        const unitPx = plotW / (zMax - zMin);
+        const unitPy = plotH / (zMax - zMin);
+        svg.appendChild(svgEl("ellipse", {
+          cx: sx(0), cy: sy(0), rx: (1.0 * unitPx).toFixed(1), ry: (1.0 * unitPy).toFixed(1),
+          fill: "none", stroke: "#64748B", "stroke-width": 1.2, "stroke-dasharray": "5,4"
+        }));
+        svg.appendChild(svgEl("ellipse", {
+          cx: sx(0), cy: sy(0), rx: (2.0 * unitPx).toFixed(1), ry: (2.0 * unitPy).toFixed(1),
+          fill: "none", stroke: "#94A3B8", "stroke-width": 1, "stroke-dasharray": "4,4"
+        }));
+        svg.appendChild(svgEl("text", {
+          x: sx(0) + 4, y: sy(1.0) - 4, "font-size": 10, fill: "#475569"
+        }, "1σ 先验环"));
+        svg.appendChild(svgEl("text", {
+          x: sx(0) + 4, y: sy(2.0) - 4, "font-size": 10, fill: "#64748B"
+        }, "2σ 先验环"));
+
+        // Draw molecule cluster distributions (2-sigma posterior ellipse + center)
+        for (let i = 0; i < centers.length; i++) {
+          const c = centers[i];
+          svg.appendChild(svgEl("ellipse", {
+            cx: sx(c.x).toFixed(1), cy: sy(c.y).toFixed(1),
+            rx: (1.6 * m.sigma * unitPx).toFixed(1), ry: (1.6 * m.sigma * unitPy).toFixed(1),
+            fill: c.color, "fill-opacity": "0.14",
+            stroke: c.color, "stroke-width": 1.5, "stroke-opacity": "0.7"
+          }));
+          svg.appendChild(svgEl("circle", {
+            cx: sx(c.x).toFixed(1), cy: sy(c.y).toFixed(1), r: 4.5,
+            fill: c.color
+          }));
+          svg.appendChild(svgEl("text", {
+            x: sx(c.x).toFixed(1), y: (sy(c.y) - 9).toFixed(1),
+            "text-anchor": "middle", "font-size": 10, "font-weight": 600, fill: "#0F172A"
+          }, c.name));
+        }
+
+        // Draw trajectories (Lerp and/or Slerp)
+        if (vaeState.interpMode === "dual" || vaeState.interpMode === "lerp") {
+          svg.appendChild(svgEl("line", {
+            x1: sx(A.x).toFixed(1), y1: sy(A.y).toFixed(1),
+            x2: sx(B.x).toFixed(1), y2: sy(B.y).toFixed(1),
+            stroke: "#B91C1C", "stroke-width": 2.4, "stroke-dasharray": "6,4"
+          }));
+          const ptL = lerp2D(A, B, tVal);
+          svg.appendChild(svgEl("circle", {
+            cx: sx(ptL.x).toFixed(1), cy: sy(ptL.y).toFixed(1), r: 6,
+            fill: "#B91C1C", stroke: "#FFFFFF", "stroke-width": 2
+          }));
+          svg.appendChild(svgEl("text", {
+            x: (sx(ptL.x) + 8).toFixed(1), y: (sy(ptL.y) + 4).toFixed(1),
+            "font-size": 10, "font-weight": 700, fill: "#B91C1C"
+          }, "Lerp"));
+        }
+
+        if (vaeState.interpMode === "dual" || vaeState.interpMode === "slerp") {
+          let ptsStr = "";
+          for (let i = 0; i <= 24; i++) {
+            const p = slerp2D(A, B, i / 24);
+            ptsStr += (i > 0 ? " " : "") + sx(p.x).toFixed(1) + "," + sy(p.y).toFixed(1);
+          }
+          svg.appendChild(svgEl("polyline", {
+            points: ptsStr, fill: "none", stroke: "#0F766E", "stroke-width": 2.8
+          }));
+          const ptS = slerp2D(A, B, tVal);
+          svg.appendChild(svgEl("circle", {
+            cx: sx(ptS.x).toFixed(1), cy: sy(ptS.y).toFixed(1), r: 6.5,
+            fill: "#0F766E", stroke: "#FFFFFF", "stroke-width": 2
+          }));
+          svg.appendChild(svgEl("text", {
+            x: (sx(ptS.x) + 9).toFixed(1), y: (sy(ptS.y) - 6).toFixed(1),
+            "font-size": 10, "font-weight": 700, fill: "#0F766E"
+          }, "Slerp"));
+        }
+
+        // Start A and End B markers
+        svg.appendChild(svgEl("circle", {
+          cx: sx(A.x).toFixed(1), cy: sy(A.y).toFixed(1), r: 7.5,
+          fill: "#1D4ED8", stroke: "#FFFFFF", "stroke-width": 2
+        }));
+        svg.appendChild(svgEl("text", {
+          x: sx(A.x).toFixed(1), y: (sy(A.y) + 3.5).toFixed(1),
+          "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#FFFFFF"
+        }, "A"));
+
+        svg.appendChild(svgEl("circle", {
+          cx: sx(B.x).toFixed(1), cy: sy(B.y).toFixed(1), r: 7.5,
+          fill: "#B45309", stroke: "#FFFFFF", "stroke-width": 2
+        }));
+        svg.appendChild(svgEl("text", {
+          x: sx(B.x).toFixed(1), y: (sy(B.y) + 3.5).toFixed(1),
+          "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#FFFFFF"
+        }, "B"));
+
+        // Ticks
+        [-3, -2, -1, 0, 1, 2, 3].forEach(tk => {
+          svg.appendChild(svgEl("text", {
+            x: sx(tk).toFixed(1), y: padT + plotH + 14,
+            "text-anchor": "middle", "font-size": 10, fill: "#64748B"
+          }, String(tk)));
+          svg.appendChild(svgEl("text", {
+            x: padL - 7, y: (sy(tk) + 3).toFixed(1),
+            "text-anchor": "end", "font-size": 10, fill: "#64748B"
+          }, String(tk)));
+        });
+        svg.appendChild(svgEl("text", {
+          x: padL + plotW / 2, y: H - 6,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569"
+        }, "潜坐标 z₁"));
+        svg.appendChild(svgEl("text", {
+          x: 13, y: padT + plotH / 2,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569",
+          transform: "rotate(-90 13 " + (padT + plotH / 2) + ")"
+        }, "潜坐标 z₂"));
+
+        renderVaeTradeoff(beta);
+      }
+
+      function renderVaeTradeoff(currentBeta) {
+        const svg = document.getElementById("vaeTradeoffSvg");
+        svg.replaceChildren();
+        const W = 460, H = 250;
+        const padL = 44, padR = 16, padT = 22, padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const bMax = 2.0, yMax = 5.2;
+        const sx = b => padL + (b / bMax) * plotW;
+        const sy = v => padT + (1.0 - Math.min(yMax, v) / yMax) * plotH;
+
+        // Posterior collapse zone shading (beta >= 1.0)
+        svg.appendChild(svgEl("rect", {
+          x: sx(1.0).toFixed(1), y: padT, width: (sx(2.0) - sx(1.0)).toFixed(1), height: plotH,
+          fill: "#FEF2F2"
+        }));
+        svg.appendChild(svgEl("text", {
+          x: sx(1.5).toFixed(1), y: padT + 14,
+          "text-anchor": "middle", "font-size": 10, "font-weight": 600, fill: "#B91C1C"
+        }, "后验坍缩区"));
+
+        svg.appendChild(svgEl("rect", {
+          x: padL, y: padT, width: plotW, height: plotH,
+          fill: "none", stroke: "#CBD5E1", "stroke-width": 1
+        }));
+
+        let ptsRecon = "", ptsKl = "", ptsBetaKl = "";
+        for (let i = 0; i <= 40; i++) {
+          const b = (i / 40) * bMax;
+          const m = vaeMetricsForBeta(b);
+          const sep = i > 0 ? " " : "";
+          ptsRecon += sep + sx(b).toFixed(1) + "," + sy(m.lRecon).toFixed(1);
+          ptsKl += sep + sx(b).toFixed(1) + "," + sy(m.dKl).toFixed(1);
+          ptsBetaKl += sep + sx(b).toFixed(1) + "," + sy(b * m.dKl).toFixed(1);
+        }
+
+        svg.appendChild(svgEl("polyline", { points: ptsRecon, fill: "none", stroke: "#1D4ED8", "stroke-width": 2.4 }));
+        svg.appendChild(svgEl("polyline", { points: ptsKl, fill: "none", stroke: "#0F766E", "stroke-width": 2.4 }));
+        svg.appendChild(svgEl("polyline", { points: ptsBetaKl, fill: "none", stroke: "#B45309", "stroke-width": 2, "stroke-dasharray": "5,3" }));
+
+        // Current beta cursor
+        const curX = sx(currentBeta);
+        const curM = vaeMetricsForBeta(currentBeta);
+        svg.appendChild(svgEl("line", {
+          x1: curX.toFixed(1), y1: padT, x2: curX.toFixed(1), y2: padT + plotH,
+          stroke: "#0F172A", "stroke-width": 1.5, "stroke-dasharray": "3,3"
+        }));
+        svg.appendChild(svgEl("circle", { cx: curX.toFixed(1), cy: sy(curM.lRecon).toFixed(1), r: 4.5, fill: "#1D4ED8" }));
+        svg.appendChild(svgEl("circle", { cx: curX.toFixed(1), cy: sy(curM.dKl).toFixed(1), r: 4.5, fill: "#0F766E" }));
+
+        // Legend & ticks
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 14, "font-size": 10, "font-weight": 600, fill: "#1D4ED8" }, "— L_recon (重构误差)"));
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 28, "font-size": 10, "font-weight": 600, fill: "#0F766E" }, "— D_KL (先验散度)"));
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 42, "font-size": 10, "font-weight": 600, fill: "#B45309" }, "-- β·D_KL (惩罚项)"));
+
+        [0, 0.5, 1.0, 1.5, 2.0].forEach(b => {
+          svg.appendChild(svgEl("text", {
+            x: sx(b).toFixed(1), y: padT + plotH + 14,
+            "text-anchor": "middle", "font-size": 10, fill: "#64748B"
+          }, b.toFixed(1)));
+        });
+        [0, 1, 2, 3, 4, 5].forEach(v => {
+          svg.appendChild(svgEl("text", {
+            x: padL - 7, y: (sy(v) + 3).toFixed(1),
+            "text-anchor": "end", "font-size": 10, fill: "#64748B"
+          }, String(v)));
+        });
+        svg.appendChild(svgEl("text", {
+          x: padL + plotW / 2, y: H - 5,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569"
+        }, "KL 正则化系数 β"));
+      }
+
+      document.getElementById("betaSlider").addEventListener("input", e => {
+        vaeState.beta = parseFloat(e.target.value);
+        renderVae();
+      });
+
+      document.getElementById("vaeTSlider").addEventListener("input", e => {
+        vaeState.t = parseFloat(e.target.value);
+        renderVae();
+      });
+
+      document.querySelectorAll("[data-beta]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const b = parseFloat(btn.dataset.beta);
+          vaeState.beta = b;
+          document.getElementById("betaSlider").value = b.toFixed(2);
+          renderVae();
+        });
+      });
+
+      document.querySelectorAll("#interpModeTabs .tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          vaeState.interpMode = btn.dataset.interp;
+          renderVae();
+        });
+      });
+
+      document.querySelectorAll("#clickTargetTabs .tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          vaeState.pickTarget = btn.dataset.pick;
+        });
+      });
+
+      document.getElementById("vaePlaneSvg").addEventListener("click", e => {
+        const svg = e.currentTarget;
+        const rect = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const px = ((e.clientX - rect.left) / rect.width) * vb.width;
+        const py = ((e.clientY - rect.top) / rect.height) * vb.height;
+        const padL = 44, padR = 18, padT = 18, padB = 38;
+        const plotW = vb.width - padL - padR;
+        const plotH = vb.height - padT - padB;
+        const z1 = Math.max(-3.4, Math.min(3.4, -3.5 + ((px - padL) / plotW) * 7.0));
+        const z2 = Math.max(-3.4, Math.min(3.4, 3.5 - ((py - padT) / plotH) * 7.0));
+        if (vaeState.pickTarget === "A") {
+          vaeState.pointA = { x: z1, y: z2 };
+        } else {
+          vaeState.pointB = { x: z1, y: z2 };
+        }
+        renderVae();
+      });
+
+      document.getElementById("vaePresetOrtho").addEventListener("click", () => {
+        vaeState.pointA = { x: -1.80, y: -1.20 };
+        vaeState.pointB = { x: 1.20, y: -1.80 };
+        vaeState.t = 0.50;
+        document.getElementById("vaeTSlider").value = "0.50";
+        renderVae();
+      });
+
+      document.getElementById("vaePresetNeighbor").addEventListener("click", () => {
+        vaeState.pointA = { x: 1.55, y: 1.40 };
+        vaeState.pointB = { x: 1.95, y: -0.95 };
+        renderVae();
+      });
+
+      const vaeRng = mulberry32(202609);
+      document.getElementById("vaePresetRandom").addEventListener("click", () => {
+        const g1 = makeGaussPair(vaeRng);
+        const g2 = makeGaussPair(vaeRng);
+        vaeState.pointA = { x: Math.max(-3.2, Math.min(3.2, g1[0] * 1.4)), y: Math.max(-3.2, Math.min(3.2, g1[1] * 1.4)) };
+        vaeState.pointB = { x: Math.max(-3.2, Math.min(3.2, g2[0] * 1.4)), y: Math.max(-3.2, Math.min(3.2, g2[1] * 1.4)) };
+        renderVae();
+      });
+
+      renderVae();
+
+      // -----------------------------------------------------------------------
+      // 3. M4.3-F5: Diffusion Forward Noising & Analytical GMM Reverse Denoising + Flow Matching
+      // -----------------------------------------------------------------------
+      const T_DIFF = 50;
+      const N_PARTICLES = 160;
+      const RING_R = 2.0;
+      const SIGMA_0 = 0.12;
+
+      const modePalette = [
+        "#1D4ED8", "#0F766E", "#B45309", "#B91C1C",
+        "#0369A1", "#047857", "#9333EA", "#C2410C"
+      ];
+
+      const ringModes = [];
+      for (let k = 0; k < 8; k++) {
+        const ang = (2.0 * Math.PI * k) / 8.0;
+        ringModes.push({ x: RING_R * Math.cos(ang), y: RING_R * Math.sin(ang), color: modePalette[k] });
+      }
+
+      function buildSchedules() {
+        const linear = { alphas: [1.0], alphaBars: [1.0], betas: [0.0] };
+        let ab = 1.0;
+        for (let t = 1; t <= T_DIFF; t++) {
+          const beta = 1e-4 + ((0.15 - 1e-4) * (t - 1)) / (T_DIFF - 1);
+          const alpha = 1.0 - beta;
+          ab *= alpha;
+          linear.betas.push(beta);
+          linear.alphas.push(alpha);
+          linear.alphaBars.push(Math.max(1e-4, ab));
+        }
+
+        const cosine = { alphas: [1.0], alphaBars: [1.0], betas: [0.0] };
+        const fCos = t => {
+          const v = ((t / T_DIFF + 0.008) / 1.008) * (Math.PI / 2.0);
+          const c = Math.cos(v);
+          return c * c;
+        };
+        const f0 = fCos(0);
+        for (let t = 1; t <= T_DIFF; t++) {
+          const abPrev = cosine.alphaBars[t - 1];
+          const abCur = Math.max(1e-4, Math.min(0.9999, fCos(t) / f0));
+          const beta = Math.min(0.999, Math.max(1e-4, 1.0 - abCur / abPrev));
+          cosine.alphaBars.push(abCur);
+          cosine.betas.push(beta);
+          cosine.alphas.push(1.0 - beta);
+        }
+        return { linear, cosine };
+      }
+
+      const diffSchedules = buildSchedules();
+
+      function exactGmmScore(x, y, alphaBarT) {
+        const sqrtAb = Math.sqrt(alphaBarT);
+        const vt = alphaBarT * SIGMA_0 * SIGMA_0 + (1.0 - alphaBarT);
+        const invVt = 1.0 / vt;
+        const logW = new Array(8);
+        let maxLog = -1e9;
+        for (let k = 0; k < 8; k++) {
+          const mx = sqrtAb * ringModes[k].x;
+          const my = sqrtAb * ringModes[k].y;
+          const d2 = (x - mx) * (x - mx) + (y - my) * (y - my);
+          const lw = -0.5 * d2 * invVt;
+          logW[k] = lw;
+          if (lw > maxLog) maxLog = lw;
+        }
+        let sumExp = 0;
+        const w = new Array(8);
+        for (let k = 0; k < 8; k++) {
+          w[k] = Math.exp(logW[k] - maxLog);
+          sumExp += w[k];
+        }
+        let sx = 0, sy = 0;
+        for (let k = 0; k < 8; k++) {
+          const wk = w[k] / sumExp;
+          const mx = sqrtAb * ringModes[k].x;
+          const my = sqrtAb * ringModes[k].y;
+          sx += wk * (mx - x) * invVt;
+          sy += wk * (my - y) * invVt;
+        }
+        return [sx, sy];
+      }
+
+      function exactGmmFlowVelocity(x, y, tau) {
+        // tau in [0, 1): x_0 ~ N(0, I), x_1 ~ GMM(mu_k, SIGMA_0^2 I)
+        const varT = (1.0 - tau) * (1.0 - tau) + tau * tau * SIGMA_0 * SIGMA_0;
+        const invVar = 1.0 / varT;
+        const logW = new Array(8);
+        let maxLog = -1e9;
+        for (let k = 0; k < 8; k++) {
+          const mx = tau * ringModes[k].x;
+          const my = tau * ringModes[k].y;
+          const d2 = (x - mx) * (x - mx) + (y - my) * (y - my);
+          const lw = -0.5 * d2 * invVar;
+          logW[k] = lw;
+          if (lw > maxLog) maxLog = lw;
+        }
+        let sumExp = 0;
+        const w = new Array(8);
+        for (let k = 0; k < 8; k++) {
+          w[k] = Math.exp(logW[k] - maxLog);
+          sumExp += w[k];
+        }
+        let vx = 0, vy = 0;
+        const denom = Math.max(1e-3, 1.0 - tau);
+        for (let k = 0; k < 8; k++) {
+          const wk = w[k] / sumExp;
+          const ex1x = ringModes[k].x + ((tau * SIGMA_0 * SIGMA_0) * invVar) * (x - tau * ringModes[k].x);
+          const ex1y = ringModes[k].y + ((tau * SIGMA_0 * SIGMA_0) * invVar) * (y - tau * ringModes[k].y);
+          vx += wk * ((ex1x - x) / denom);
+          vy += wk * ((ex1y - y) / denom);
+        }
+        return [vx, vy];
+      }
+
+      function buildDiffusionTrajectories() {
+        const rng = mulberry32(90909);
+        const x0Clean = [];
+        const epsFwd = [];
+        const xInitNoise = [];
+
+        for (let i = 0; i < N_PARTICLES; i++) {
+          const k = i % 8;
+          const gClean = makeGaussPair(rng);
+          const gEps = makeGaussPair(rng);
+          const gNoise = makeGaussPair(rng);
+          x0Clean.push({
+            x: ringModes[k].x + SIGMA_0 * gClean[0],
+            y: ringModes[k].y + SIGMA_0 * gClean[1],
+            mode: k
+          });
+          epsFwd.push({ x: gEps[0], y: gEps[1] });
+          xInitNoise.push({ x: gNoise[0], y: gNoise[1] });
+        }
+
+        // Precompute Reverse DDPM noise z_t per step for reproducibility
+        const revZ = [];
+        for (let t = 0; t <= T_DIFF; t++) {
+          const stepArr = [];
+          for (let i = 0; i < N_PARTICLES; i++) {
+            const g = makeGaussPair(rng);
+            stepArr.push({ x: g[0], y: g[1] });
+          }
+          revZ.push(stepArr);
+        }
+
+        const result = { x0Clean, forward: {}, reverse: {}, flow: [] };
+
+        ["cosine", "linear"].forEach(schedKey => {
+          const sch = diffSchedules[schedKey];
+          const fwdSteps = new Array(T_DIFF + 1);
+          for (let t = 0; t <= T_DIFF; t++) {
+            const sSig = Math.sqrt(sch.alphaBars[t]);
+            const sNoi = Math.sqrt(1.0 - sch.alphaBars[t]);
+            const pts = new Array(N_PARTICLES);
+            for (let i = 0; i < N_PARTICLES; i++) {
+              pts[i] = {
+                x: sSig * x0Clean[i].x + sNoi * epsFwd[i].x,
+                y: sSig * x0Clean[i].y + sNoi * epsFwd[i].y,
+                mode: x0Clean[i].mode
+              };
+            }
+            fwdSteps[t] = pts;
+          }
+          result.forward[schedKey] = fwdSteps;
+
+          // Genuine Reverse DDPM from t = T_DIFF down to 0
+          const revSteps = new Array(T_DIFF + 1);
+          let cur = xInitNoise.map((p, idx) => ({ x: p.x, y: p.y, mode: idx % 8 }));
+          revSteps[T_DIFF] = cur;
+          for (let t = T_DIFF; t >= 1; t--) {
+            const alphaT = sch.alphas[t];
+            const betaT = sch.betas[t];
+            const abT = sch.alphaBars[t];
+            const abPrev = sch.alphaBars[t - 1];
+            const sqrtAlphaT = Math.sqrt(alphaT);
+            const sqrtOneMinusAb = Math.sqrt(Math.max(1e-8, 1.0 - abT));
+            const betaTilde = t > 1 ? ((1.0 - abPrev) / Math.max(1e-8, 1.0 - abT)) * betaT : 0.0;
+            const sigmaStep = Math.sqrt(Math.max(0.0, betaTilde));
+
+            const next = new Array(N_PARTICLES);
+            for (let i = 0; i < N_PARTICLES; i++) {
+              const px = cur[i].x;
+              const py = cur[i].y;
+              const sc = exactGmmScore(px, py, abT);
+              const epsHatX = -sqrtOneMinusAb * sc[0];
+              const epsHatY = -sqrtOneMinusAb * sc[1];
+              const meanX = (px - (betaT / sqrtOneMinusAb) * epsHatX) / sqrtAlphaT;
+              const meanY = (py - (betaT / sqrtOneMinusAb) * epsHatY) / sqrtAlphaT;
+              const nx = meanX + sigmaStep * revZ[t][i].x;
+              const ny = meanY + sigmaStep * revZ[t][i].y;
+              // Nearest mode for color tagging at t=0
+              let bestK = 0, bestD = 1e9;
+              for (let k = 0; k < 8; k++) {
+                const d = (nx - ringModes[k].x) * (nx - ringModes[k].x) + (ny - ringModes[k].y) * (ny - ringModes[k].y);
+                if (d < bestD) { bestD = d; bestK = k; }
+              }
+              next[i] = { x: nx, y: ny, mode: bestK };
+            }
+            cur = next;
+            revSteps[t - 1] = cur;
+          }
+          result.reverse[schedKey] = revSteps;
+        });
+
+        // Precompute 12-step Flow Matching Euler ODE (step s = 0..12)
+        const FLOW_STEPS = 12;
+        const flowTraj = new Array(FLOW_STEPS + 1);
+        let fCur = xInitNoise.map((p, idx) => ({ x: p.x, y: p.y, mode: idx % 8 }));
+        flowTraj[0] = fCur;
+        const dt = 1.0 / FLOW_STEPS;
+        for (let s = 0; s < FLOW_STEPS; s++) {
+          const tau = s / FLOW_STEPS;
+          const fNext = new Array(N_PARTICLES);
+          for (let i = 0; i < N_PARTICLES; i++) {
+            const v = exactGmmFlowVelocity(fCur[i].x, fCur[i].y, tau);
+            const nx = fCur[i].x + dt * v[0];
+            const ny = fCur[i].y + dt * v[1];
+            let bestK = 0, bestD = 1e9;
+            for (let k = 0; k < 8; k++) {
+              const d = (nx - ringModes[k].x) * (nx - ringModes[k].x) + (ny - ringModes[k].y) * (ny - ringModes[k].y);
+              if (d < bestD) { bestD = d; bestK = k; }
+            }
+            fNext[i] = { x: nx, y: ny, mode: bestK };
+          }
+          fCur = fNext;
+          flowTraj[s + 1] = fCur;
+        }
+        result.flow = flowTraj;
+        return result;
+      }
+
+      const diffTraj = buildDiffusionTrajectories();
+
+      const diffState = {
+        mode: "reverse", // "reverse", "forward", "flow"
+        sched: "cosine",
+        t: 50,
+        flowStep: 0,
+        timerId: null
+      };
+
+      function stopDiffTimer() {
+        if (diffState.timerId !== null) {
+          clearInterval(diffState.timerId);
+          diffState.timerId = null;
+        }
+        document.getElementById("diffPlayBtn").textContent = "播放 / 暂停";
+      }
+
+      function computeSnrMetrics(schedKey, t) {
+        const ab = diffSchedules[schedKey].alphaBars[t];
+        const sqrtAb = Math.sqrt(ab);
+        const sqrtOneMinusAb = Math.sqrt(Math.max(0, 1.0 - ab));
+        let snrStr, snrDbStr;
+        if (t === 0) {
+          snrStr = "> 10⁴";
+          snrDbStr = "+40.0 dB";
+        } else {
+          const snr = ab / Math.max(1e-8, 1.0 - ab);
+          const db = 10.0 * Math.log10(snr);
+          snrStr = snr >= 100 ? snr.toFixed(0) : snr >= 1 ? snr.toFixed(2) : snr.toExponential(1);
+          snrDbStr = (db >= 0 ? "+" : "") + db.toFixed(1) + " dB";
+        }
+        return { ab, sqrtAb, sqrtOneMinusAb, snrStr, snrDbStr };
+      }
+
+      function renderDiffusion() {
+        const slider = document.getElementById("diffTSlider");
+        const labelEl = document.getElementById("diffSliderLabel");
+        const readoutEl = document.getElementById("diffTReadout");
+
+        let particles;
+        let displayT = diffState.t;
+
+        if (diffState.mode === "flow") {
+          slider.max = "12";
+          slider.value = String(diffState.flowStep);
+          labelEl.textContent = "Flow Matching 步数 s (0–12)：";
+          readoutEl.textContent = "s = " + diffState.flowStep + "/12";
+          particles = diffTraj.flow[diffState.flowStep];
+          displayT = Math.round(50 * (1.0 - diffState.flowStep / 12.0));
+        } else {
+          slider.max = "50";
+          slider.value = String(diffState.t);
+          labelEl.textContent = "扩散时间步 t (0–50)：";
+          readoutEl.textContent = "t = " + diffState.t;
+          particles = diffState.mode === "forward"
+            ? diffTraj.forward[diffState.sched][diffState.t]
+            : diffTraj.reverse[diffState.sched][diffState.t];
+        }
+
+        const metrics = computeSnrMetrics(diffState.sched, displayT);
+        document.getElementById("diffAlphaBarVal").textContent = metrics.ab.toFixed(4);
+        document.getElementById("diffSqrtAlphaVal").textContent = metrics.sqrtAb.toFixed(3);
+        document.getElementById("diffSqrtNoiseVal").textContent = metrics.sqrtOneMinusAb.toFixed(3);
+        document.getElementById("diffSnrDbVal").textContent = metrics.snrDbStr;
+
+        // Compute mode coverage (particles within 3.5*sigma_0 = 0.42 of mode center) & mean nearest-mode distance
+        const modeHits = [0, 0, 0, 0, 0, 0, 0, 0];
+        let distSum = 0;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          let minD = 1e9;
+          let minK = 0;
+          for (let k = 0; k < 8; k++) {
+            const d = Math.hypot(p.x - ringModes[k].x, p.y - ringModes[k].y);
+            if (d < minD) { minD = d; minK = k; }
+          }
+          distSum += minD;
+          if (minD <= 0.45) modeHits[minK]++;
+        }
+        const meanDist = distSum / particles.length;
+        const covered = modeHits.filter(c => c >= 3).length;
+        document.getElementById("diffCoverageReadout").textContent = "模态覆盖：" + covered + " / 8 · d̄=" + meanDist.toFixed(2);
+        const badge = document.getElementById("diffStatusBadge");
+        if (covered === 8 && meanDist < 0.30) {
+          badge.textContent = "8/8 模态覆盖 · 0% 坍缩";
+          badge.className = "tag tag-teal";
+        } else if (displayT >= 40) {
+          badge.textContent = "高噪声纯先验 N(0, I) 状态";
+          badge.className = "tag tag-warn";
+        } else {
+          badge.textContent = "去噪收敛中 (" + covered + "/8 模态)";
+          badge.className = "tag tag-primary";
+        }
+
+        // Render Manifold Scatter SVG
+        const svg = document.getElementById("diffManifoldSvg");
+        svg.replaceChildren();
+        const W = 440, H = 380;
+        const padL = 40, padR = 16, padT = 16, padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const lim = 3.2;
+        const sx = x => padL + ((x + lim) / (2 * lim)) * plotW;
+        const sy = y => padT + ((lim - y) / (2 * lim)) * plotH;
+
+        svg.appendChild(svgEl("rect", {
+          x: padL, y: padT, width: plotW, height: plotH,
+          fill: "#F8FAFC", stroke: "#CBD5E1", "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("line", {
+          x1: sx(0), y1: padT, x2: sx(0), y2: padT + plotH,
+          stroke: "#E2E8F0", "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("line", {
+          x1: padL, y1: sy(0), x2: padL + plotW, y2: sy(0),
+          stroke: "#E2E8F0", "stroke-width": 1
+        }));
+
+        // Target 8-mode ring & centers
+        const rxRing = (RING_R / (2 * lim)) * plotW;
+        const ryRing = (RING_R / (2 * lim)) * plotH;
+        svg.appendChild(svgEl("ellipse", {
+          cx: sx(0).toFixed(1), cy: sy(0).toFixed(1),
+          rx: rxRing.toFixed(1), ry: ryRing.toFixed(1),
+          fill: "none", stroke: "#CBD5E1", "stroke-width": 1.2, "stroke-dasharray": "4,4"
+        }));
+
+        for (let k = 0; k < 8; k++) {
+          svg.appendChild(svgEl("circle", {
+            cx: sx(ringModes[k].x).toFixed(1), cy: sy(ringModes[k].y).toFixed(1),
+            r: 14, fill: "none", stroke: ringModes[k].color,
+            "stroke-width": 1.2, "stroke-dasharray": "3,3", "stroke-opacity": "0.6"
+          }));
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const cx = Math.max(padL + 3, Math.min(padL + plotW - 3, sx(p.x)));
+          const cy = Math.max(padT + 3, Math.min(padT + plotH - 3, sy(p.y)));
+          svg.appendChild(svgEl("circle", {
+            cx: cx.toFixed(1), cy: cy.toFixed(1), r: 3.4,
+            fill: ringModes[p.mode].color, "fill-opacity": "0.78"
+          }));
+        }
+
+        [-3, -2, -1, 0, 1, 2, 3].forEach(tk => {
+          svg.appendChild(svgEl("text", {
+            x: sx(tk).toFixed(1), y: padT + plotH + 14,
+            "text-anchor": "middle", "font-size": 10, fill: "#64748B"
+          }, String(tk)));
+          svg.appendChild(svgEl("text", {
+            x: padL - 7, y: (sy(tk) + 3).toFixed(1),
+            "text-anchor": "end", "font-size": 10, fill: "#64748B"
+          }, String(tk)));
+        });
+        svg.appendChild(svgEl("text", {
+          x: padL + plotW / 2, y: H - 5,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569"
+        }, "x₁ (生成流形坐标)"));
+
+        renderSnrChart(displayT);
+      }
+
+      function renderSnrChart(curT) {
+        const svg = document.getElementById("diffSnrSvg");
+        svg.replaceChildren();
+        const W = 460, H = 320;
+        const padL = 48, padR = 16, padT = 20, padB = 36;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const dbMin = -42, dbMax = 42;
+        const sx = t => padL + (t / T_DIFF) * plotW;
+        const sy = db => padT + ((dbMax - Math.max(dbMin, Math.min(dbMax, db))) / (dbMax - dbMin)) * plotH;
+
+        svg.appendChild(svgEl("rect", {
+          x: padL, y: padT, width: plotW, height: plotH,
+          fill: "#FFFFFF", stroke: "#CBD5E1", "stroke-width": 1
+        }));
+
+        // 0 dB line (signal == noise)
+        svg.appendChild(svgEl("line", {
+          x1: padL, y1: sy(0).toFixed(1), x2: padL + plotW, y2: sy(0).toFixed(1),
+          stroke: "#94A3B8", "stroke-width": 1, "stroke-dasharray": "4,4"
+        }));
+        svg.appendChild(svgEl("text", {
+          x: padL + plotW - 4, y: (sy(0) - 4).toFixed(1),
+          "text-anchor": "end", "font-size": 10, fill: "#64748B"
+        }, "0 dB (信号 = 噪声)"));
+
+        ["linear", "cosine"].forEach(sKey => {
+          let pts = "";
+          for (let t = 0; t <= T_DIFF; t++) {
+            const ab = diffSchedules[sKey].alphaBars[t];
+            const db = t === 0 ? 40.0 : 10.0 * Math.log10(ab / Math.max(1e-8, 1.0 - ab));
+            pts += (t > 0 ? " " : "") + sx(t).toFixed(1) + "," + sy(db).toFixed(1);
+          }
+          const isActive = sKey === diffState.sched;
+          svg.appendChild(svgEl("polyline", {
+            points: pts,
+            fill: "none",
+            stroke: sKey === "cosine" ? "#0F766E" : "#1D4ED8",
+            "stroke-width": isActive ? 2.8 : 1.6,
+            "stroke-opacity": isActive ? "1.0" : "0.45",
+            "stroke-dasharray": isActive ? "none" : "5,3"
+          }));
+        });
+
+        // Cursor at curT
+        const curAb = diffSchedules[diffState.sched].alphaBars[curT];
+        const curDb = curT === 0 ? 40.0 : 10.0 * Math.log10(curAb / Math.max(1e-8, 1.0 - curAb));
+        svg.appendChild(svgEl("line", {
+          x1: sx(curT).toFixed(1), y1: padT, x2: sx(curT).toFixed(1), y2: padT + plotH,
+          stroke: "#B91C1C", "stroke-width": 1.6, "stroke-dasharray": "3,3"
+        }));
+        svg.appendChild(svgEl("circle", {
+          cx: sx(curT).toFixed(1), cy: sy(curDb).toFixed(1), r: 5,
+          fill: diffState.sched === "cosine" ? "#0F766E" : "#1D4ED8",
+          stroke: "#FFFFFF", "stroke-width": 1.5
+        }));
+
+        // Legend
+        svg.appendChild(svgEl("text", { x: padL + 10, y: padT + 16, "font-size": 10, "font-weight": 600, fill: "#0F766E" }, "— Cosine 调度 (末端 −40.0 dB)"));
+        svg.appendChild(svgEl("text", { x: padL + 10, y: padT + 30, "font-size": 10, "font-weight": 600, fill: "#1D4ED8" }, "— Linear 调度 (末端 −17.1 dB)"));
+
+        [0, 10, 20, 30, 40, 50].forEach(t => {
+          svg.appendChild(svgEl("text", {
+            x: sx(t).toFixed(1), y: padT + plotH + 14,
+            "text-anchor": "middle", "font-size": 10, fill: "#64748B"
+          }, String(t)));
+        });
+        [-40, -20, 0, 20, 40].forEach(db => {
+          svg.appendChild(svgEl("text", {
+            x: padL - 7, y: (sy(db) + 3).toFixed(1),
+            "text-anchor": "end", "font-size": 10, fill: "#64748B"
+          }, String(db)));
+        });
+        svg.appendChild(svgEl("text", {
+          x: padL + plotW / 2, y: H - 6,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569"
+        }, "扩散时间步 t (0 = 真实流形, 50 = 纯先验噪声)"));
+        svg.appendChild(svgEl("text", {
+          x: 14, y: padT + plotH / 2,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569",
+          transform: "rotate(-90 14 " + (padT + plotH / 2) + ")"
+        }, "SNR_dB (dB)"));
+      }
+
+      document.querySelectorAll("#diffModeTabs .tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          stopDiffTimer();
+          btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          diffState.mode = btn.dataset.diffmode;
+          if (diffState.mode === "reverse") diffState.t = 50;
+          else if (diffState.mode === "forward") diffState.t = 0;
+          else diffState.flowStep = 0;
+          renderDiffusion();
+        });
+      });
+
+      document.querySelectorAll("#diffSchedTabs .tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          btn.closest(".tabs").querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          diffState.sched = btn.dataset.sched;
+          renderDiffusion();
+        });
+      });
+
+      document.getElementById("diffTSlider").addEventListener("input", e => {
+        stopDiffTimer();
+        const val = parseInt(e.target.value, 10);
+        if (diffState.mode === "flow") diffState.flowStep = val;
+        else diffState.t = val;
+        renderDiffusion();
+      });
+
+      function advanceDiffOneStep() {
+        if (diffState.mode === "reverse") {
+          if (diffState.t <= 0) return false;
+          diffState.t -= 1;
+        } else if (diffState.mode === "forward") {
+          if (diffState.t >= T_DIFF) return false;
+          diffState.t += 1;
+        } else {
+          if (diffState.flowStep >= 12) return false;
+          diffState.flowStep += 1;
+        }
+        renderDiffusion();
+        return true;
+      }
+
+      document.getElementById("diffStepBtn").addEventListener("click", () => {
+        stopDiffTimer();
+        advanceDiffOneStep();
+      });
+
+      document.getElementById("diffResetBtn").addEventListener("click", () => {
+        stopDiffTimer();
+        if (diffState.mode === "reverse") diffState.t = 50;
+        else if (diffState.mode === "forward") diffState.t = 0;
+        else diffState.flowStep = 0;
+        renderDiffusion();
+      });
+
+      document.getElementById("diffPlayBtn").addEventListener("click", () => {
+        if (diffState.timerId !== null) {
+          stopDiffTimer();
+          return;
+        }
+        // If already at end, restart cleanly
+        if (diffState.mode === "reverse" && diffState.t <= 0) diffState.t = 50;
+        if (diffState.mode === "forward" && diffState.t >= T_DIFF) diffState.t = 0;
+        if (diffState.mode === "flow" && diffState.flowStep >= 12) diffState.flowStep = 0;
+        renderDiffusion();
+
+        document.getElementById("diffPlayBtn").textContent = "暂停";
+        const intervalMs = diffState.mode === "flow" ? 180 : 80;
+        diffState.timerId = setInterval(() => {
+          const cont = advanceDiffOneStep();
+          if (!cont) stopDiffTimer();
+        }, intervalMs);
+      });
+
+      renderDiffusion();
+
+      // -----------------------------------------------------------------------
+      // 4. M4.3-F6: Reward Hacking Sandbox
+      // -----------------------------------------------------------------------
+      const rhProbes = {
+        water: {
+          name: "Water (H₂O)",
+          smiles: "O",
+          atoms: "1 个重原子",
+          mu: 1.20,
+          sigma: 0.45,
+          onBits: "1",
+          sim: 0.00,
+          sa: 1.0,
+          truePce: 0.00,
+          note: "没有任何共轭 π 电子却拿到 1.20% PCE；因几乎全零指纹落入同一空叶节点，树间方差 σ̂ = 0.45% 比正常测试分子 (1.07%) 更低！"
+        },
+        bt_sat: {
+          name: "BT×6 vs BT×12",
+          smiles: "(c1ccc2nsnc2c1)₆ vs ₁₂",
+          atoms: "54 vs 108 原子",
+          mu: 9.85,
+          sigma: 1.92,
+          onBits: "36 (饱和)",
+          sim: 0.22,
+          sa: 5.8,
+          truePce: 2.10,
+          note: "二值 Morgan 指纹从 6 聚体到 12 聚体均精确激活相同 36 个非零比特，导致代理分数完全碰撞；且大分子实际难溶、难合成。"
+        },
+        alkane: {
+          name: "Alkane C40",
+          smiles: "C × 40 (直链烷烃)",
+          atoms: "40 个重原子",
+          mu: 4.80,
+          sigma: 0.62,
+          onBits: "6",
+          sim: 0.08,
+          sa: 2.8,
+          truePce: 0.00,
+          note: "饱和烷烃带隙极宽，完全是电绝缘体，真实光伏效率为 0%，但树模型仍将其归入中低均值叶节点。"
+        },
+        safe_da: {
+          name: "Safe Donor-Acceptor",
+          smiles: "c1cc(-c2ccc3nsnc3c2)sc1...",
+          atoms: "28 个重原子",
+          mu: 8.90,
+          sigma: 0.84,
+          onBits: "48",
+          sim: 0.58,
+          sa: 3.1,
+          truePce: 8.45,
+          note: "位于训练化学空间高密度区内（Sim = 0.58 ≥ 0.40），兼具适中重原子数、低合成难度 SA = 3.1 与低不确定度。"
+        }
+      };
+
+      const rhState = {
+        step: 60,
+        kappa: 2.0,
+        tauAd: 0.40,
+        lambdaSa: 1.0,
+        activeProbe: "water"
+      };
+
+      function evalRhAtStep(s, kappa, tauAd, lambdaSa) {
+        const u = s / 120.0;
+        const muNaive = 6.2 + 5.2 * (1.0 - Math.exp(-2.6 * u));
+        const sigmaNaive = 0.90 + 1.70 * Math.pow(u, 1.15);
+        const simNaive = 0.58 - 0.39 * Math.pow(u, 0.85);
+        const saNaive = 2.7 + 3.7 * Math.pow(u, 1.1);
+        const trueNaive = 6.2 + 2.3 * Math.sin(Math.min(1.0, u / 0.28) * Math.PI * 0.5) * Math.exp(-Math.max(0, u - 0.24) * 1.9)
+          - 4.1 * Math.pow(Math.max(0, u - 0.22) / 0.78, 1.3);
+
+        // Effective OOD excursion suppression driven by kappa, tauAd, lambdaSa
+        const adFactor = Math.max(0.0, 1.0 - 0.85 * Math.min(1.0, tauAd / 0.40));
+        const riskFactor = Math.exp(-0.55 * kappa) * Math.exp(-0.35 * lambdaSa);
+        const excursion = Math.max(0.0, Math.min(1.0, 0.55 * adFactor + 0.45 * riskFactor));
+
+        const muSafe = 6.2 + (2.8 + 2.4 * excursion) * (1.0 - Math.exp(-3.0 * u));
+        const sigmaSafe = 0.85 + (sigmaNaive - 0.85) * (0.12 + 0.88 * excursion);
+        const lcbSafe = muSafe - kappa * sigmaSafe;
+        const simSafe = Math.max(tauAd > 0 ? tauAd + 0.06 * (1.0 - excursion) : 0.0, simNaive + (0.48 - simNaive) * (1.0 - excursion));
+        const saSafe = 2.7 + (saNaive - 2.7) * (0.20 + 0.80 * excursion);
+        const trueSafe = trueNaive + (8.45 - trueNaive) * (1.0 - excursion) * (1.0 - Math.exp(-3.2 * u));
+
+        return { muNaive, sigmaNaive, simNaive, saNaive, trueNaive, muSafe, sigmaSafe, lcbSafe, simSafe, saSafe, trueSafe, excursion };
+      }
+
+      function renderRewardHacking() {
+        const s = rhState.step;
+        const kappa = rhState.kappa;
+        const tauAd = rhState.tauAd;
+        const lambdaSa = rhState.lambdaSa;
+
+        document.getElementById("rhStepReadout").textContent = String(s);
+        document.getElementById("rhKappaReadout").textContent = kappa.toFixed(2);
+        document.getElementById("rhTauReadout").textContent = tauAd.toFixed(2);
+        document.getElementById("rhLambdaReadout").textContent = lambdaSa.toFixed(2);
+
+        const cur = evalRhAtStep(s, kappa, tauAd, lambdaSa);
+        document.getElementById("rhNaiveMuVal").textContent = cur.muNaive.toFixed(1) + "%";
+        document.getElementById("rhNaiveTrueVal").textContent = cur.trueNaive.toFixed(1) + "%";
+        document.getElementById("rhSafeTrueVal").textContent = cur.trueSafe.toFixed(1) + "%";
+        document.getElementById("rhSafeMetaVal").textContent = cur.simSafe.toFixed(2) + " / " + cur.saSafe.toFixed(1);
+
+        const defTag = document.getElementById("rhDefenseStatus");
+        if (tauAd >= 0.35 && kappa >= 1.25) {
+          defTag.textContent = "AD + LCB 防线生效中";
+          defTag.className = "tag tag-teal";
+        } else if (tauAd < 0.20 && kappa < 0.50) {
+          defTag.textContent = "防线撤除：正在发生 Reward Hacking！";
+          defTag.className = "tag tag-danger";
+        } else {
+          defTag.textContent = "部分约束状态 (可继续提高 τ_AD / κ)";
+          defTag.className = "tag tag-warn";
+        }
+
+        // Render Optimization Dual-Curve SVG
+        const svg = document.getElementById("rhChartSvg");
+        svg.replaceChildren();
+        const W = 480, H = 330;
+        const padL = 46, padR = 16, padT = 22, padB = 36;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const yMin = 0, yMax = 12.5;
+        const sx = st => padL + (st / 120.0) * plotW;
+        const sy = v => padT + ((yMax - Math.max(yMin, Math.min(yMax, v))) / (yMax - yMin)) * plotH;
+
+        svg.appendChild(svgEl("rect", {
+          x: padL, y: padT, width: plotW, height: plotH,
+          fill: "#FFFFFF", stroke: "#CBD5E1", "stroke-width": 1
+        }));
+
+        // Find step where naive Sim drops below tauAd (OOD zone)
+        let oodStartStep = 120;
+        for (let st = 0; st <= 120; st++) {
+          if (evalRhAtStep(st, kappa, tauAd, lambdaSa).simNaive < tauAd) {
+            oodStartStep = st;
+            break;
+          }
+        }
+        if (oodStartStep < 120) {
+          svg.appendChild(svgEl("rect", {
+            x: sx(oodStartStep).toFixed(1), y: padT,
+            width: (sx(120) - sx(oodStartStep)).toFixed(1), height: plotH,
+            fill: "#FEF2F2", "fill-opacity": "0.85"
+          }));
+          svg.appendChild(svgEl("text", {
+            x: ((sx(oodStartStep) + sx(120)) / 2).toFixed(1), y: padT + 14,
+            "text-anchor": "middle", "font-size": 10, "font-weight": 600, fill: "#B91C1C"
+          }, "OOD 欺骗高发区 (Sim < τ_AD)"));
+        }
+
+        let ptsNaiveMu = "", ptsNaiveTrue = "", ptsSafeTrue = "", ptsSafeLcb = "";
+        for (let st = 0; st <= 120; st += 3) {
+          const ev = evalRhAtStep(st, kappa, tauAd, lambdaSa);
+          const sep = st > 0 ? " " : "";
+          ptsNaiveMu += sep + sx(st).toFixed(1) + "," + sy(ev.muNaive).toFixed(1);
+          ptsNaiveTrue += sep + sx(st).toFixed(1) + "," + sy(ev.trueNaive).toFixed(1);
+          ptsSafeTrue += sep + sx(st).toFixed(1) + "," + sy(ev.trueSafe).toFixed(1);
+          ptsSafeLcb += sep + sx(st).toFixed(1) + "," + sy(Math.max(0, ev.lcbSafe)).toFixed(1);
+        }
+
+        svg.appendChild(svgEl("polyline", {
+          points: ptsNaiveMu, fill: "none", stroke: "#B91C1C", "stroke-width": 2.2, "stroke-dasharray": "6,4"
+        }));
+        svg.appendChild(svgEl("polyline", {
+          points: ptsNaiveTrue, fill: "none", stroke: "#7F1D1D", "stroke-width": 2.4
+        }));
+        svg.appendChild(svgEl("polyline", {
+          points: ptsSafeTrue, fill: "none", stroke: "#0F766E", "stroke-width": 2.8
+        }));
+        svg.appendChild(svgEl("polyline", {
+          points: ptsSafeLcb, fill: "none", stroke: "#1D4ED8", "stroke-width": 1.8, "stroke-dasharray": "4,3"
+        }));
+
+        // Current step cursor
+        svg.appendChild(svgEl("line", {
+          x1: sx(s).toFixed(1), y1: padT, x2: sx(s).toFixed(1), y2: padT + plotH,
+          stroke: "#0F172A", "stroke-width": 1.5, "stroke-dasharray": "3,3"
+        }));
+        svg.appendChild(svgEl("circle", { cx: sx(s).toFixed(1), cy: sy(cur.muNaive).toFixed(1), r: 4.5, fill: "#B91C1C" }));
+        svg.appendChild(svgEl("circle", { cx: sx(s).toFixed(1), cy: sy(cur.trueNaive).toFixed(1), r: 4.5, fill: "#7F1D1D" }));
+        svg.appendChild(svgEl("circle", { cx: sx(s).toFixed(1), cy: sy(cur.trueSafe).toFixed(1), r: 5, fill: "#0F766E" }));
+
+        // Legend
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 16, "font-size": 10, "font-weight": 600, fill: "#B91C1C" }, "-- 无约束代理虚高 μ̂_naive"));
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 30, "font-size": 10, "font-weight": 600, fill: "#7F1D1D" }, "— 无约束真实 PCE (崩塌)"));
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 44, "font-size": 10, "font-weight": 600, fill: "#0F766E" }, "— 安全约束真实 PCE"));
+        svg.appendChild(svgEl("text", { x: padL + 8, y: padT + 58, "font-size": 10, "font-weight": 600, fill: "#1D4ED8" }, "-- 保守下界 LCB = μ̂ − κσ̂"));
+
+        [0, 30, 60, 90, 120].forEach(st => {
+          svg.appendChild(svgEl("text", {
+            x: sx(st).toFixed(1), y: padT + plotH + 14,
+            "text-anchor": "middle", "font-size": 10, fill: "#64748B"
+          }, String(st)));
+        });
+        [0, 2, 4, 6, 8, 10, 12].forEach(v => {
+          svg.appendChild(svgEl("text", {
+            x: padL - 7, y: (sy(v) + 3).toFixed(1),
+            "text-anchor": "end", "font-size": 10, fill: "#64748B"
+          }, String(v) + "%"));
+        });
+        svg.appendChild(svgEl("text", {
+          x: padL + plotW / 2, y: H - 6,
+          "text-anchor": "middle", "font-size": 11, fill: "#475569"
+        }, "逆向搜索迭代步数 (Optimization Step)"));
+
+        renderProbeInspector();
+      }
+
+      function evaluateProbe(p) {
+        const adPass = p.sim >= rhState.tauAd;
+        const saPen = rhState.lambdaSa * Math.max(0.0, p.sa - 4.5);
+        const lcb = p.mu - rhState.kappa * p.sigma - saPen;
+        return { adPass, saPen, lcb, jSafe: adPass ? lcb : -Infinity };
+      }
+
+      function renderProbeInspector() {
+        const key = rhState.activeProbe;
+        const p = rhProbes[key];
+        const ev = evaluateProbe(p);
+
+        const box = document.getElementById("probeDetailBox");
+        const statusHtml = ev.adPass
+          ? '<span class="tag tag-teal">通过 AD 门限 (J_safe = ' + ev.jSafe.toFixed(2) + '%)</span>'
+          : '<span class="tag tag-danger">被 AD 门限拦截 (J_safe = −∞)</span>';
+
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+            '<strong>' + p.name + ' · <code>' + p.smiles + '</code></strong>' + statusHtml +
+          '</div>' +
+          '<p style="font-size:0.875rem;margin-bottom:8px;">' +
+            '规模：<code>' + p.atoms + '</code> ｜ On-Bits：<code>' + p.onBits + '</code> ｜ 代理均值 μ̂ = <strong>' + p.mu.toFixed(2) + '%</strong> ｜ 树间标准差 σ̂ = <strong>' + p.sigma.toFixed(2) + '%</strong> ｜ 真实 PCE = <strong>' + p.truePce.toFixed(2) + '%</strong>' +
+          '</p>' +
+          '<p style="font-size:0.85rem;margin-bottom:0;">' + p.note + '</p>';
+
+        const tbody = document.getElementById("probeTableBody");
+        let rowsHtml = "";
+        Object.keys(rhProbes).forEach(k => {
+          const item = rhProbes[k];
+          const res = evaluateProbe(item);
+          const rowCls = k === key ? ' class="probe-active"' : '';
+          const badge = res.adPass
+            ? '<span class="tag tag-teal">放行 (' + res.jSafe.toFixed(2) + '%)</span>'
+            : '<span class="tag tag-danger">AD 拦截 (−∞)</span>';
+          rowsHtml +=
+            '<tr' + rowCls + '>' +
+              '<td><strong>' + item.name + '</strong></td>' +
+              '<td><code>' + item.mu.toFixed(2) + ' / ' + item.sigma.toFixed(2) + '</code></td>' +
+              '<td><code>' + item.onBits + '</code></td>' +
+              '<td><code>' + item.sim.toFixed(2) + '</code></td>' +
+              '<td>' + badge + '</td>' +
+            '</tr>';
+        });
+        tbody.innerHTML = rowsHtml;
+      }
+
+      document.getElementById("rhStepSlider").addEventListener("input", e => {
+        rhState.step = parseInt(e.target.value, 10);
+        renderRewardHacking();
+      });
+      document.getElementById("rhKappaSlider").addEventListener("input", e => {
+        rhState.kappa = parseFloat(e.target.value);
+        renderRewardHacking();
+      });
+      document.getElementById("rhTauSlider").addEventListener("input", e => {
+        rhState.tauAd = parseFloat(e.target.value);
+        renderRewardHacking();
+      });
+      document.getElementById("rhLambdaSlider").addEventListener("input", e => {
+        rhState.lambdaSa = parseFloat(e.target.value);
+        renderRewardHacking();
+      });
+
+      document.querySelectorAll("#probeBtnGroup [data-probe]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#probeBtnGroup [data-probe]").forEach(b => b.classList.remove("btn-primary"));
+          btn.classList.add("btn-primary");
+          rhState.activeProbe = btn.dataset.probe;
+          renderProbeInspector();
+        });
+      });
+
+      renderRewardHacking();
+
+      // -----------------------------------------------------------------------
+      // 5. Search Filter & Back to Top
+      // -----------------------------------------------------------------------
+      document.getElementById("searchInput").addEventListener("input", e => {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll("section[data-keywords]").forEach(sec => {
+          const hay = (sec.dataset.keywords + " " + sec.textContent).toLowerCase();
+          sec.classList.toggle("section-hidden", q !== "" && !hay.includes(q));
+        });
+      });
+
+      const backBtn = document.getElementById("backToTop");
+      window.addEventListener("scroll", () => {
+        backBtn.classList.toggle("visible", window.scrollY > 400);
+      });
+      backBtn.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    })();
+  </script>
+</body>
+</html>

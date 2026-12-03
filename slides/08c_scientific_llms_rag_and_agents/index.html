@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>08c · Scientific LLMs, RAG &amp; Research Agents — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Scientific LLMs, RAG &amp; Research Agents" data-notes="欢迎来到第八讲收官节 08c。通用大语言模型虽然博学，但如果直接放进材料科研工作流，会撞上三大致命痛点：编造文献数据（幻觉）、不了解课题组最新私有实验、以及算错物理公式与晶体密度。今天我们用三重防幻觉校验、Hybrid RAG 与 ReAct 工具智能体，彻底打通科研大模型安全落地的闭环。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 08C</div>
+        <h1 class="cover-title">Scientific LLMs, RAG &amp; Research Agents</h1>
+        <p class="cover-sub">Chinchilla Scaling, Zero-Hallucination Literature Extraction, Hybrid RAG &amp; Tool-Calling Materials Agents</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 08c_scientific_llms_rag_and_agents.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 08c Roadmap: Grounding LLMs for Materials Science" data-notes="看清今天 08c 的四段路线图：首先摸清科学大模型的四阶段训练与 Chinchilla 算力定律；其次建立 PERLA/NOMAD 式零幻觉文献抽取三重防线；第三用词法加语义的双路 Hybrid RAG 精准召回掺杂化学式；最后用 ReAct 架构把密度计算与 RDKit 反应检查外包给确定性代码。">
+      <h2 class="slide-title">Lecture 08c Roadmap: Grounding LLMs for Materials Science</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Training &amp; Scaling</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>4-stage LLM evolution</li><li>Chinchilla law: D ≈ 20N</li><li>Small-data SFT (Jablonka)</li><li>CoT test-time reasoning</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Zero-Hallucination</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>PERLA / NOMAD 3 gates</li><li>JSON Schema enforcement</li><li>Verbatim quote provenance</li><li>SQ 33.7% &amp; stoich guards</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Hybrid RAG &amp; RRF</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Pure dense misses formulas</li><li>TF-IDF exact formula match</li><li>Dense semantic synonym recall</li><li>RRF k=60 rank fusion</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">ReAct &amp; Safety</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Thought → Action → Obs</li><li>LLZO density &amp; LiCoO2</li><li>safe_tool_call guardrails</li><li>4-risk guardrail matrix</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ENGINEERING TRIAD · </span>Never trust raw LLM memory alone: combine Grounded Extraction + Hybrid RAG + Deterministic Physical Tools to eliminate hallucinations.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · How Scientific LLMs Are Trained &amp; Scaled" data-notes="进入第一部分：科学大模型是怎么练出来的？用 Chinchilla 缩放定律算清材料语料的规模天花板，看看为什么通常不必从零重训大模型。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">How Scientific LLMs Are Trained &amp; Scaled</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">From trillion-token pre-training and Chinchilla optimality to small-data chemistry SFT</p>
+        <p class="div-desc">Pre-training (D ≈ 20N) · SFT (Jablonka 2024) · RLHF / DPO · CoT Reasoning</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Training &amp; Scaling</div><div class="div-step" >02 · Zero-Hallucination</div><div class="div-step" >03 · Hybrid RAG &amp; RRF</div><div class="div-step" >04 · ReAct &amp; Safety</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="4-Stage Pipeline, Chinchilla &amp; DPO/CoT (Cells 07–10)" data-notes="现代推理大模型经历预训练、SFT、RLHF/DPO 与测试时思维链 CoT 四阶段。Cell 07 在算力 C=6e20 FLOPs 下算出最优配比为 N*=1.449B、D*=69.00B（47.6 倍）；练习 08c-1 在 C=3e21 下算出 2.99B 配 167.0B 词元，远超公开材料论文总量，因此 Jablonka 2024 的小样本 SFT 加 RAG 路线完胜从零重训。同时 Cell 10 展示 DPO 让诚实拒答概率升至 60.3%，CoT 分步草稿将密度误差从直接口算的 9.4%（4.62）压低到 0.1% 以内（5.101）。">
+      <h2 class="slide-title">4-Stage Pipeline, Chinchilla &amp; DPO/CoT (Cells 07–10)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="230" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Four-Stage Evolution of Modern Scientific LLMs</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Pre-training builds world knowledge; SFT, RLHF/DPO &amp; CoT align scientific behavior</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="78" width="144" height="136" rx="8" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="100" y="106" text-anchor="middle" font-size="12" fill="#1F4E79">1. Pre-training</text>
+<line x1="42" y1="118" x2="158" y2="118" stroke="#1F4E79" stroke-width="0.9" opacity="0.35"/>
+<text x="100" y="146" text-anchor="middle" font-size="11" fill="#262626">Trillions of tokens</text>
+<text x="100" y="170" text-anchor="middle" font-size="11" fill="#262626">Chinchilla D ≈ 20N</text>
+<line x1="174" y1="146" x2="193" y2="146" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="196" y="78" width="144" height="136" rx="8" fill="#FFFFFF" fill-opacity="1.0" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="268" y="106" text-anchor="middle" font-size="12" fill="#1F4E79">2. SFT</text>
+<line x1="210" y1="118" x2="326" y2="118" stroke="#1F4E79" stroke-width="0.9" opacity="0.35"/>
+<text x="268" y="146" text-anchor="middle" font-size="11" fill="#262626">Curated Q&amp;A pairs</text>
+<text x="268" y="170" text-anchor="middle" font-size="11" fill="#262626">Jablonka (&lt;500 ex.)</text>
+<line x1="342" y1="146" x2="361" y2="146" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="364" y="78" width="144" height="136" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="436" y="106" text-anchor="middle" font-size="12" fill="#B84A39">3. RLHF / DPO</text>
+<line x1="378" y1="118" x2="494" y2="118" stroke="#B84A39" stroke-width="0.9" opacity="0.35"/>
+<text x="436" y="146" text-anchor="middle" font-size="11" fill="#262626">Reward accuracy</text>
+<text x="436" y="170" text-anchor="middle" font-size="11" fill="#262626">Honest refusal</text>
+<line x1="510" y1="146" x2="529" y2="146" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="532" y="78" width="144" height="136" rx="8" fill="#FFFFFF" fill-opacity="1.0" stroke="#B84A39" stroke-width="1.2"/>
+<text x="604" y="106" text-anchor="middle" font-size="12" fill="#B84A39">4. Test-Time CoT</text>
+<line x1="546" y1="118" x2="662" y2="118" stroke="#B84A39" stroke-width="0.9" opacity="0.35"/>
+<text x="604" y="146" text-anchor="middle" font-size="11" fill="#262626">Step-by-step trace</text>
+<text x="604" y="170" text-anchor="middle" font-size="11" fill="#262626">Fewer logic leaps</text>
+<g filter="url(#sh)"><rect x="12" y="254" width="696" height="202" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="282" text-anchor="middle" font-size="14" fill="#B84A39">Chinchilla Scaling (C=6e20 &amp;amp; 3e21) + DPO/CoT Alignment (Cells 07, 10)</text>
+<line x1="28" y1="294" x2="692" y2="294" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="60" y1="422" x2="386" y2="422" stroke="#666666" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<line x1="60" y1="422" x2="60" y2="306" stroke="#666666" stroke-width="1.2" marker-end="url(#aSlate)"/>
+<text x="223" y="442" text-anchor="middle" font-size="10.5" fill="#666666">Model Parameters N (log scale, fixed C)</text>
+<text x="48" y="366" text-anchor="middle" font-size="10.5" fill="#666666" transform="rotate(-90 48 366)">Loss L(N, D)</text>
+<path d="M 88 320 Q 170 402 222 396 Q 290 388 368 318" fill="none" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="216" cy="396" r="5.5" fill="#B84A39"/>
+<line x1="216" y1="396" x2="216" y2="422" stroke="#B84A39" stroke-width="1.1" stroke-dasharray="3 3"/>
+<text x="223" y="330" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">C=6e20: N*=1.449B, D*=69.0B (47.6x)</text>
+<text x="223" y="348" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">08c-1 C=3e21: N*=2.99B, D*=167.0B</text>
+<rect x="412" y="308" width="276" height="128" rx="8" fill="#F8F1F0" fill-opacity="0.4" stroke="#B84A39" stroke-width="1.2"/>
+<text x="550" y="330" text-anchor="middle" font-size="11.5" fill="#B84A39">Cell 10 · DPO &amp; CoT Safeguards</text>
+<text x="550" y="352" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">DPO P(honest &gt; fab) = 60.3%</text>
+<text x="550" y="374" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Direct guess: 4.62 (9.4% err!)</text>
+<text x="550" y="396" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">CoT steps   : 5.101 (&lt;0.1% err)</text>
+<text x="550" y="418" text-anchor="middle" font-size="10" fill="#666666">SFT (Jablonka 2024) + RAG beats from-scratch</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">08c · Chinchilla Law + DPO / CoT (Cells 07, 10)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">§1.1 CELL 07–10</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code><span class="tok-kw">import</span> math, numpy <span class="tok-kw">as</span> np
+
+<span class="tok-cm"># Cell 07 (C=6.0e20) &amp; Ex 08c-1 (C=3.0e21)</span>
+<span class="tok-kw">for</span> C <span class="tok-kw">in</span> [<span class="tok-num">6.0e20</span>, <span class="tok-num">3.0e21</span>]:
+    N = np.logspace(<span class="tok-num">7.5</span>, <span class="tok-num">11.0</span>, <span class="tok-num">4000</span>)
+    D = C / (<span class="tok-num">6.0</span> * N)
+    L = <span class="tok-num">1.69</span> + <span class="tok-num">406.4</span> / (N ** <span class="tok-num">0.34</span>) + <span class="tok-num">410.7</span> / (D ** <span class="tok-num">0.28</span>)
+    i = <span class="tok-bi">int</span>(np.argmin(L))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;C={C:.0e}: N*={N[i]/1e9:.2f}B, D*={D[i]/1e9:.1f}B&quot;</span>)
+
+<span class="tok-cm"># Cell 10: DPO honest preference (beta=0.10)</span>
+p_hon = <span class="tok-num">1.0</span> / (<span class="tok-num">1.0</span> + math.exp(-<span class="tok-num">0.10</span> * (<span class="tok-num">1.8</span> - (-<span class="tok-num">2.4</span>))))
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;DPO P={p_hon:.1%} | CoT=5.101 vs Direct=4.62&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>C=6e+20: N*=1.449B, D*=69.00B (47.6 tok/param, L*=2.381)
+C=3e+21: N*=2.99B,  D*=167.0B (Ex 08c-1: 55.8 tok/param)
+DPO P(honest&gt;fab)=60.3% | CoT=5.101 vs Direct=4.62</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DATA-LIMITED SCIENCE + ALIGNMENT · </span>Chinchilla demands 47.6–55.8 tokens/param (SFT + RAG beats training from scratch), while DPO (60.3% honest) &amp; CoT (5.101 vs 4.62) curb leaps.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Zero-Hallucination Literature Extraction" data-notes="进入第二部分：如何安全地用大模型从几万篇 PDF 论文里自动抽取钙钛矿带隙与光电转化效率？核心铁律是绝对不许模型“裸奔输出”。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Zero-Hallucination Literature Extraction</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">The PERLA / NOMAD 3-gate defense: Schema + Verbatim Provenance + Physics Limits</p>
+        <p class="div-desc">JSON Schema · Verbatim Substring Quote · Shockley–Queisser 33.7% · OCR Stoichiometry Audit</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Training &amp; Scaling</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Zero-Hallucination</div><div class="div-step" >03 · Hybrid RAG &amp; RRF</div><div class="div-step" >04 · ReAct &amp; Safety</div></div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="PERLA / NOMAD Pattern: 3-Gate Audit (5 Test Records)" data-notes="看 Cells 12–13 实现的 PERLA/NOMAD 三重审计器在全部 5 条测试记录上的表现：第 1 条 24.8% 三关全过（ACCEPTED）；第 2 条 38.4% 突破 33.7% SQ 极限且引文造假；第 3 条 26.1% 虽不越界但原文无此逐字引文；第 4 条在带隙里混入带单位字符串 &#x27;1.56 eV&#x27; 触发 L1 类型拦截；第 5 条则是 PDF OCR 把 Cs0.05 错读为 Cs0.50，导致 A 位总和 1.45 被 L3 化学计量守门员拦截隔离。">
+      <h2 class="slide-title">PERLA / NOMAD Pattern: 3-Gate Audit (5 Test Records)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="194" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="36" text-anchor="middle" font-size="14" fill="#1F4E79">PERLA / NOMAD Pattern: 3 Sequential Verification Gates</text>
+<line x1="28" y1="48" x2="692" y2="48" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="66" width="204" height="118" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="130" y="92" text-anchor="middle" font-size="12" fill="#1F4E79">Gate 1: JSON Schema</text>
+<line x1="42" y1="104" x2="218" y2="104" stroke="#1F4E79" stroke-width="0.9" opacity="0.35"/>
+<text x="130" y="132" text-anchor="middle" font-size="10.8" font-family="Consolas, monospace" fill="#262626">Enforce required keys,</text>
+<text x="130" y="154" text-anchor="middle" font-size="10.8" font-family="Consolas, monospace" fill="#262626">float types (no '1.56 eV')</text>
+<line x1="234" y1="125" x2="253" y2="125" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="256" y="66" width="204" height="118" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="358" y="92" text-anchor="middle" font-size="12" fill="#1F4E79">Gate 2: Verbatim Quote</text>
+<line x1="270" y1="104" x2="446" y2="104" stroke="#1F4E79" stroke-width="0.9" opacity="0.35"/>
+<text x="358" y="132" text-anchor="middle" font-size="10.8" font-family="Consolas, monospace" fill="#262626">quote in SOURCE_TEXT</text>
+<text x="358" y="154" text-anchor="middle" font-size="10.8" font-family="Consolas, monospace" fill="#262626">&amp; str(PCE) in quote</text>
+<line x1="462" y1="125" x2="481" y2="125" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="484" y="66" width="204" height="118" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="586" y="92" text-anchor="middle" font-size="12" fill="#B84A39">Gate 3: Physics &amp; Stoich</text>
+<line x1="498" y1="104" x2="674" y2="104" stroke="#B84A39" stroke-width="0.9" opacity="0.35"/>
+<text x="586" y="132" text-anchor="middle" font-size="10.8" font-family="Consolas, monospace" fill="#262626">PCE ≤ 33.7% SQ limit</text>
+<text x="586" y="154" text-anchor="middle" font-size="10.8" font-family="Consolas, monospace" fill="#262626">|∑A_site − 1.0| ≤ 0.03</text>
+<g filter="url(#sh)"><rect x="12" y="214" width="696" height="242" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="239" text-anchor="middle" font-size="14" fill="#B84A39">Live Audit on 5 Candidate Records (Cs0.05FA0.80MA0.15PbI2.55Br0.45)</text>
+<text x="360.0" y="257" text-anchor="middle" font-size="11.5" fill="#666666">Source truth: E_g = 1.56 eV, certified PCE = 24.8% (Single-junction SQ limit = 33.7%)</text>
+<line x1="28" y1="268" x2="692" y2="268" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="278" width="664" height="28" rx="5" fill="#FFFFFF" fill-opacity="1.0" stroke="#1F4E79" stroke-width="1.0"/>
+<text x="40" y="296" font-size="10.2" font-family="Consolas, monospace" fill="#262626">#1 Valid     PCE = 24.8% | E_g = 1.56 | quote in abstract</text>
+<text x="680" y="296" text-anchor="end" font-size="10.2" font-family="Consolas, monospace" fill="#1F4E79">✓ ACCEPTED</text>
+<rect x="28" y="312" width="664" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.0"/>
+<text x="40" y="330" font-size="10.2" font-family="Consolas, monospace" fill="#262626">#2 SQ Limit  MAPbI3, PCE = 38.4% | quote = 'PCE of 38.4%'</text>
+<text x="680" y="330" text-anchor="end" font-size="10.2" font-family="Consolas, monospace" fill="#B84A39">✗ QUARANTINED (L2+L3)</text>
+<rect x="28" y="346" width="664" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.0"/>
+<text x="40" y="364" font-size="10.2" font-family="Consolas, monospace" fill="#262626">#3 Tampered  PCE = 26.1% | quote = 'achieved a PCE of 26.1%'</text>
+<text x="680" y="364" text-anchor="end" font-size="10.2" font-family="Consolas, monospace" fill="#B84A39">✗ QUARANTINED (L2 Quote)</text>
+<rect x="28" y="380" width="664" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.0"/>
+<text x="40" y="398" font-size="10.2" font-family="Consolas, monospace" fill="#262626">#4 Schema    bandgap_eV = '1.56 eV' (string breaks float!)</text>
+<text x="680" y="398" text-anchor="end" font-size="10.2" font-family="Consolas, monospace" fill="#B84A39">✗ QUARANTINED (L1 Type)</text>
+<rect x="28" y="414" width="664" height="28" rx="5" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.0"/>
+<text x="40" y="432" font-size="10.2" font-family="Consolas, monospace" fill="#262626">#5 OCR Stoich Cs0.50FA0.80MA0.15 (sum = 1.45 != 1.00)</text>
+<text x="680" y="432" text-anchor="end" font-size="10.2" font-family="Consolas, monospace" fill="#B84A39">✗ QUARANTINED (L3 Stoich)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08c · 3-Gate Extraction Audit (Cells 12–13)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§2.1 CELL 12–13</span>  </div>  <pre class="code-body" style="font-size:11.0px;"><code><span class="tok-kw">def</span> audit_extraction(rec, source_text):
+    req = {<span class="tok-st">&quot;formula&quot;</span>, <span class="tok-st">&quot;bandgap_eV&quot;</span>, <span class="tok-st">&quot;PCE_pct&quot;</span>, <span class="tok-st">&quot;quote&quot;</span>}
+    <span class="tok-kw">if</span> <span class="tok-kw">not</span> req.issubset(rec) <span class="tok-kw">or</span> <span class="tok-kw">not</span> isinstance(
+        rec[<span class="tok-st">&quot;bandgap_eV&quot;</span>], (<span class="tok-bi">int</span>, <span class="tok-bi">float</span>)
+    ):
+        <span class="tok-kw">return</span> <span class="tok-st">&quot;QUARANTINED&quot;</span>, [<span class="tok-st">&quot;L1_SCHEMA&quot;</span>]
+    errs = []
+    <span class="tok-kw">if</span> rec[<span class="tok-st">&quot;quote&quot;</span>] <span class="tok-kw">not</span> <span class="tok-kw">in</span> source_text:
+        errs.append(<span class="tok-st">&quot;L2_QUOTE&quot;</span>)
+    <span class="tok-kw">if</span> <span class="tok-kw">not</span> (<span class="tok-num">0.0</span> &lt; rec[<span class="tok-st">&quot;PCE_pct&quot;</span>] &lt;= <span class="tok-num">33.7</span>):
+        errs.append(<span class="tok-st">&quot;L3_PHYSICS&quot;</span>)
+    <span class="tok-cm"># + L3_STOICH: |sum(Cs, FA, MA) - 1.0| &lt;= 0.03</span>
+    <span class="tok-kw">return</span> (<span class="tok-st">&quot;ACCEPTED&quot;</span> <span class="tok-kw">if</span> <span class="tok-kw">not</span> errs <span class="tok-kw">else</span> <span class="tok-st">&quot;QUARANTINED&quot;</span>), errs</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Rec #1 (Valid 24.8%)   -&gt; ACCEPTED
+Rec #2 (SQ 38.4%)      -&gt; QUARANTINED (L2_QUOTE + L3_PHYSICS)
+Rec #3 (Tampered 26.1) -&gt; QUARANTINED (L2_QUOTE)
+Rec #4 (&quot;1.56 eV&quot; str) -&gt; QUARANTINED (L1_SCHEMA)
+Rec #5 (OCR Cs0.50)    -&gt; QUARANTINED (L3_STOICH sum=1.45)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">VERIFY, NEVER TRUST · </span>Every extracted record must pass all 3 gates: strict numeric Schema (#4), verbatim quote (#3), and SQ 33.7% / stoichiometry limits (#2, #5).</div>
+      </div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Domain Guardrails: Catching OCR Stoichiometry &amp; PLQY Traps" data-notes="再来看一个真实文献挖掘里防不胜防的工程坑：有时候不是 LLM 编造，而是 PDF OCR 扫描把 Cs0.05 错认成了 Cs0.50！此时引文存在、效率也在 33.7% 以内，唯独练习 08c-2 写的化学计量守恒审计发现 A 位阳离子总和等于 1.45 偏离 1.0，立刻把脏记录隔离出来等待人工复核。">
+      <h2 class="slide-title">Domain Guardrails: Catching OCR Stoichiometry &amp; PLQY Traps</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Hidden PDF/OCR Failure: A-Site Perovskite Stoichiometry Imbalance</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Paper reads Cs0.05FA0.85MA0.10PbI3, but PDF OCR misreads 0.05 → 0.50</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="82" width="102" height="58" rx="7" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.2"/>
+<text x="85" y="105" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">Cs</text>
+<text x="85" y="128" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">0.50</text>
+<text x="147" y="116" text-anchor="middle" font-size="15" fill="#666666">+</text>
+<rect x="158" y="82" width="102" height="58" rx="7" fill="#FFFFFF" fill-opacity="1.0" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="209" y="105" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">FA</text>
+<text x="209" y="128" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">0.85</text>
+<text x="271" y="116" text-anchor="middle" font-size="15" fill="#666666">+</text>
+<rect x="282" y="82" width="102" height="58" rx="7" fill="#FFFFFF" fill-opacity="1.0" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="333" y="105" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">MA</text>
+<text x="333" y="128" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">0.10</text>
+<line x1="392" y1="111" x2="430" y2="111" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="438" y="82" width="250" height="58" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="563" y="105" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">Sum = 1.45 ≠ 1.00</text>
+<text x="563" y="128" text-anchor="middle" font-size="11" fill="#B84A39">STATUS: QUARANTINED</text>
+<rect x="34" y="160" width="654" height="52" rx="7" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="361" y="191" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">True formula: 0.05 (Cs) + 0.85 (FA) + 0.10 (MA) = 1.00 ✓  (within ±0.03 tolerance)</text>
+<g filter="url(#sh)"><rect x="12" y="248" width="696" height="208" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="276" text-anchor="middle" font-size="14" fill="#1F4E79">Three Physical &amp;amp; String Invariants Beyond Plain JSON Schema</text>
+<line x1="28" y1="288" x2="692" y2="288" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="304" width="204" height="134" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="130" y="328" text-anchor="middle" font-size="12" fill="#1F4E79">1. Number-in-Quote</text>
+<text x="130" y="358" text-anchor="middle" font-size="10.5" fill="#262626">Check str(pce) in quote</text>
+<text x="130" y="380" text-anchor="middle" font-size="10.5" fill="#262626">to catch silent rounding or</text>
+<text x="130" y="402" text-anchor="middle" font-size="10.5" fill="#262626">semantic number drift.</text>
+<rect x="256" y="304" width="204" height="134" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="358" y="328" text-anchor="middle" font-size="12" fill="#B84A39">2. Charge / Site Sum</text>
+<text x="358" y="358" text-anchor="middle" font-size="10.5" fill="#262626">|sum(A_site) - 1.0| &lt;= 0.03</text>
+<text x="358" y="380" text-anchor="middle" font-size="10.5" fill="#262626">catches OCR decimal shifts</text>
+<text x="358" y="402" text-anchor="middle" font-size="10.5" fill="#262626">like 0.05 → 0.50.</text>
+<rect x="484" y="304" width="204" height="134" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="586" y="328" text-anchor="middle" font-size="12" fill="#1F4E79">3. Property Confusion</text>
+<text x="586" y="358" text-anchor="middle" font-size="10.5" fill="#262626">LLM mistakes PLQY (78.4%)</text>
+<text x="586" y="380" text-anchor="middle" font-size="10.5" fill="#262626">for PCE; caught instantly by</text>
+<text x="586" y="402" text-anchor="middle" font-size="10.5" fill="#262626">33.7% SQ physics bound.</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08c · OCR Stoichiometry Auditor</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§2.1 CELL 13 / 08c-2</span>  </div>  <pre class="code-body" style="font-size:11.6px;"><code><span class="tok-kw">import</span> re
+
+<span class="tok-kw">def</span> audit_perovskite_record(rec, source_text):
+    flags = []
+    <span class="tok-kw">if</span> <span class="tok-bi">str</span>(rec[<span class="tok-st">&quot;PCE_pct&quot;</span>]) <span class="tok-kw">not</span> <span class="tok-kw">in</span> rec[<span class="tok-st">&quot;quote&quot;</span>]:
+        flags.append(<span class="tok-st">&quot;NUMBER_NOT_IN_QUOTE&quot;</span>)
+    a_part = rec[<span class="tok-st">&quot;formula&quot;</span>].split(<span class="tok-st">&quot;Pb&quot;</span>)[<span class="tok-num">0</span>]
+    coeffs = [<span class="tok-bi">float</span>(x <span class="tok-kw">or</span> <span class="tok-num">1.0</span>) <span class="tok-kw">for</span> _, x <span class="tok-kw">in</span>
+              re.findall(r<span class="tok-st">&quot;(Cs|FA|MA)(\d*\.?\d*)&quot;</span>, a_part)]
+    <span class="tok-kw">if</span> abs(<span class="tok-bi">sum</span>(coeffs) - <span class="tok-num">1.0</span>) &gt; <span class="tok-num">0.03</span>:
+        flags.append(<span class="tok-st">f&quot;A_SITE_STOICH(sum={sum(coeffs):.2f})&quot;</span>)
+    <span class="tok-kw">return</span> (<span class="tok-st">&quot;QUARANTINED&quot;</span> <span class="tok-kw">if</span> flags <span class="tok-kw">else</span> <span class="tok-st">&quot;ACCEPTED&quot;</span>), flags
+
+<span class="tok-bi">print</span>(audit_perovskite_record(ocr_rec, SOURCE_ABSTRACT))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>(&#x27;QUARANTINED&#x27;, [&#x27;A_SITE_STOICH(sum=1.45)&#x27;])</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PHYSICAL INVARIANTS · </span>Even if a quote is verbatim, domain invariants like A-site stoichiometry (∑ = 1.0) and number-in-quote checks catch silent PDF OCR corruptions.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Hybrid RAG &amp; Reciprocal Rank Fusion" data-notes="第三部分解决大模型“不知道课题组最新实验与私有数据”的难题——检索增强生成 RAG，重点拆解为什么材料科学必须做双路混合检索。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Hybrid RAG &amp; Reciprocal Rank Fusion</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Combining exact chemical-formula lexical search with dense semantic retrieval</p>
+        <p class="div-desc">Sparse TF-IDF / BM25 · Dense Embeddings · RRF (k=60) · Grounded Context Injection</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Training &amp; Scaling</div><div class="div-step" >02 · Zero-Hallucination</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Hybrid RAG &amp; RRF</div><div class="div-step" >04 · ReAct &amp; Safety</div></div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Hybrid RAG (14 Abstracts): Lexical + Semantic + RRF" data-notes="在 14 篇材料摘要库上的对比实验非常震撼：Query A 查 Ta-LLZO 时，纯语义分数把 Ta/Al/Nb-LLZO 并列打成 1.000；而换成同义词 Query B（garnet ceramic ion conductor），纯词法 TF-IDF 在 D01 上直接得 0.0000 彻底漏检，但语义路拿到了 0.981！用 RRF(k=60) 融合后 D02 稳居第一（0.0328），Cell 20 更把无 RAG 的记忆幻觉 &#x27;1.25&#x27;（False）与有据可查的 &#x27;1.0&#x27;（True）当场区分。">
+      <h2 class="slide-title">Hybrid RAG (14 Abstracts): Lexical + Semantic + RRF</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="250" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Hybrid RAG: Sparse Lexical + Dense Semantic + RRF (k = 60)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Query: &quot;garnet solid electrolyte Li6.4La3Zr1.4Ta0.6O12 cubic phase&quot;</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="26" y="114" width="124" height="74" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="88" y="144" text-anchor="middle" font-size="12" fill="#1F4E79">User Query</text>
+<text x="88" y="166" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">Ta-LLZO garnet</text>
+<line x1="152" y1="138" x2="190" y2="110" stroke="#1F4E79" stroke-width="1.3" marker-end="url(#aNavy)"/>
+<line x1="152" y1="164" x2="190" y2="194" stroke="#B84A39" stroke-width="1.3" marker-end="url(#aCoral)"/>
+<rect x="194" y="74" width="240" height="68" rx="7" fill="#D6E4F0" fill-opacity="0.38" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="314" y="96" text-anchor="middle" font-size="11.5" fill="#1F4E79">Sparse Lexical (TF-IDF / BM25)</text>
+<text x="314" y="116" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#262626">Exact match: Li6.4La3Zr1.4Ta0.6O12</text>
+<text x="314" y="132" text-anchor="middle" font-size="9.5" fill="#666666">Distinguishes Ta-doped vs undoped LLZO</text>
+<rect x="194" y="162" width="240" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="314" y="184" text-anchor="middle" font-size="11.5" fill="#B84A39">Dense Semantic Embedding</text>
+<text x="314" y="204" text-anchor="middle" font-size="10" fill="#262626">Bridges "garnet" ↔ "LLZO" ↔ "Ia-3d"</text>
+<text x="314" y="220" text-anchor="middle" font-size="9.5" fill="#666666">Captures synonyms without exact tokens</text>
+<line x1="436" y1="108" x2="470" y2="138" stroke="#1F4E79" stroke-width="1.3" marker-end="url(#aNavy)"/>
+<line x1="436" y1="196" x2="470" y2="164" stroke="#B84A39" stroke-width="1.3" marker-end="url(#aCoral)"/>
+<rect x="474" y="98" width="218" height="106" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="583" y="122" text-anchor="middle" font-size="12" fill="#1F4E79">RRF Rank Fusion</text>
+<text x="583" y="148" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">1/(60+r_lex) + 1/(60+r_sem)</text>
+<text x="583" y="174" text-anchor="middle" font-size="10.5" fill="#262626">Top-k chunks → Grounded</text>
+<text x="583" y="191" text-anchor="middle" font-size="10.5" fill="#262626">Prompt with citations</text>
+<g filter="url(#sh)"><rect x="12" y="274" width="696" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="302" text-anchor="middle" font-size="14" fill="#B84A39">Verified on 14-Document Materials Corpus (Cells 16–20)</text>
+<line x1="28" y1="314" x2="692" y2="314" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="328" width="664" height="32" rx="5" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="40" y="348" font-size="10.2" font-family="Consolas, monospace" fill="#1F4E79">Query A · D02 #1 (RRF=0.0328)</text>
+<text x="304" y="348" font-size="10.2" fill="#262626">Ta-LLZO Li6.4La3Zr1.4Ta0.6O12 (lex=1, sem=1)</text>
+<rect x="28" y="368" width="664" height="32" rx="5" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="40" y="388" font-size="10.2" font-family="Consolas, monospace" fill="#B84A39">Query B · 'garnet ion conductor'</text>
+<text x="304" y="388" font-size="10.2" fill="#262626">D01 TF-IDF = 0.0000 (miss!) vs sem = 0.981 ✓</text>
+<rect x="28" y="408" width="664" height="32" rx="5" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.1"/>
+<text x="40" y="428" font-size="10.2" font-family="Consolas, monospace" fill="#5B84B1">Groundedness Check (Cell 20)</text>
+<text x="304" y="428" font-size="10.2" fill="#262626">Memory '1.25' in ctx? False | RAG D02 '1.0'? True</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">08c · Hybrid RRF &amp; Grounded Check (Cells 18–20)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">§3.1 CELL 18–20</span>  </div>  <pre class="code-body" style="font-size:10.8px;"><code><span class="tok-kw">def</span> run_hybrid_search(query, k_rrf=<span class="tok-num">60</span>):
+    q_vec = vec_tfidf.transform([query]).T
+    s_lex = (M_lex @ q_vec).toarray().ravel()
+    s_sem = M_sem @ semantic_vec(query)
+    r_lex = np.argsort(np.argsort(-s_lex, kind=<span class="tok-st">&quot;mergesort&quot;</span>))+<span class="tok-num">1</span>
+    r_sem = np.argsort(np.argsort(-s_sem, kind=<span class="tok-st">&quot;mergesort&quot;</span>))+<span class="tok-num">1</span>
+    rrf = <span class="tok-num">1.0</span> / (k_rrf + r_lex) + <span class="tok-num">1.0</span> / (k_rrf + r_sem)
+    <span class="tok-kw">return</span> s_lex, s_sem, r_lex, r_sem, rrf
+
+<span class="tok-cm"># Cell 20: Groundedness check vs. retrieved context</span>
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Ungrounded 1.25:&quot;</span>, <span class="tok-st">&quot;1.25&quot;</span> <span class="tok-kw">in</span> retrieved_ctx)
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;RAG D02    1.0 :&quot;</span>, <span class="tok-st">&quot;1.0&quot;</span>  <span class="tok-kw">in</span> retrieved_ctx)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Query A: D02 RRF=0.0328 (lex=1, sem=1) | Dense ties D01-D04!
+Query B: D01 TF-IDF=0.0000 (miss!) vs sem=0.981
+Cell 20: Ungrounded &#x27;1.25&#x27; -&gt; False | RAG D02 &#x27;1.0&#x27; -&gt; True</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">HYBRID RETRIEVAL &amp; GROUNDEDNESS · </span>Pure Dense ties Ta/Al/Nb-LLZO; pure TF-IDF misses Query B completely (0.0000 vs 0.981)—Hybrid RRF (k=60) + context checks eliminate memory drift.</div>
+      </div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · ReAct Agents &amp; Physical Tool Guardrails" data-notes="最后第四部分，我们赋予定向科研智能体“使用外部工具的双手”，并通过 safe_tool_call 物理边界校验器防住非法输入，彻底告别心算与边界幻觉。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">ReAct Agents &amp; Physical Tool Guardrails</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Outsourcing crystallography and kinetics to deterministic code with safe_tool_call</p>
+        <p class="div-desc">ReAct Loop · LLZO XRD &amp; LiCoO2 · safe_tool_call Boundary Shield · ChemCrow &amp; Coscientist</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Training &amp; Scaling</div><div class="div-step" >02 · Zero-Hallucination</div><div class="div-step" >03 · Hybrid RAG &amp; RRF</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · ReAct &amp; Safety</div></div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="ReAct Materials Agent: Zero Arithmetic Hallucination" data-notes="让大模型直接心算立方相 LLZO 固态电解质的理论密度，十有八九会算错小数点。在 Cell 24 的 ReAct 循环里，智能体先思考再分别调用 Pymatgen 摩尔质量工具（839.7442）、XRD 密度工具（5.1011 g/cm³）、阿伦尼乌斯倍率工具（5.2477×）以及正极 LiCoO2 法拉第比容量工具（273.8394 mAh/g），全程零心算且可审计。">
+      <h2 class="slide-title">ReAct Materials Agent: Zero Arithmetic Hallucination</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="268" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">ReAct Loop: Thought → Action → Observation (Cubic LLZO)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Query: Molar mass, ρ_XRD (Z=8, a=12.98 Å), and Arrhenius gain (300 → 350 K, Ea=0.30 eV)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="84" width="212" height="172" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="134" y="110" text-anchor="middle" font-size="12.5" fill="#1F4E79">LLM Reasoning Planner</text>
+<line x1="44" y1="122" x2="224" y2="122" stroke="#1F4E79" stroke-width="0.9" opacity="0.35"/>
+<text x="44" y="148" font-size="11" fill="#262626">1. Decompose multi-step</text>
+<text x="44" y="166" font-size="11" fill="#262626">   crystallography query</text>
+<text x="44" y="194" font-size="11" fill="#B84A39">2. Never do mental math!</text>
+<text x="44" y="222" font-size="11" fill="#262626">3. Emit typed tool args</text>
+<text x="44" y="240" font-size="11" fill="#262626">   &amp; read exact float Obs</text>
+<line x1="242" y1="106" x2="312" y2="106" stroke="#B84A39" stroke-width="1.3" marker-end="url(#aCoral)"/>
+<text x="277" y="98" text-anchor="middle" font-size="9.5" fill="#B84A39">Action</text>
+<rect x="316" y="82" width="376" height="48" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="328" y="102" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Step 1: tool_molar_mass('Li7La3Zr2O12')</text>
+<text x="328" y="120" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Obs → 839.7442 g/mol</text>
+<line x1="242" y1="166" x2="312" y2="166" stroke="#B84A39" stroke-width="1.3" marker-end="url(#aCoral)"/>
+<text x="277" y="158" text-anchor="middle" font-size="9.5" fill="#B84A39">Action</text>
+<rect x="316" y="142" width="376" height="48" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="328" y="162" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Step 2: tool_xrd_density(..., Z=8, a=12.98)</text>
+<text x="328" y="180" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Obs → 5.1011 g/cm³</text>
+<line x1="242" y1="226" x2="312" y2="226" stroke="#B84A39" stroke-width="1.3" marker-end="url(#aCoral)"/>
+<text x="277" y="218" text-anchor="middle" font-size="9.5" fill="#B84A39">Action</text>
+<rect x="316" y="202" width="376" height="48" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="328" y="222" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Step 3: tool_arrhenius_ratio(0.30, 300, 350)</text>
+<text x="328" y="240" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Obs → 5.2477 × gain</text>
+<g filter="url(#sh)"><rect x="12" y="292" width="696" height="164" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="320" text-anchor="middle" font-size="14" fill="#B84A39">Auditable Physics Executed Outside the Neural Network</text>
+<line x1="28" y1="332" x2="692" y2="332" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="346" width="322" height="94" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="189" y="370" text-anchor="middle" font-size="12" fill="#1F4E79">Crystallographic XRD Density</text>
+<text x="189" y="394" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">ρ = (Z·M) / (N_A · a³ · 10⁻²⁴)</text>
+<text x="189" y="420" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">5.101 g/cm³ (matches exp ~5.10)</text>
+<rect x="370" y="346" width="322" height="94" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="531" y="370" text-anchor="middle" font-size="12" fill="#B84A39">Arrhenius &amp; Faraday Checks</text>
+<text x="531" y="394" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">σ₂/σ₁ = exp[-(Ea/k_B)(1/T₂ - 1/T₁)]</text>
+<text x="531" y="420" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">5.25× | LiCoO₂ Q = 273.8 mAh/g</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">08c · ReAct LLZO &amp; LiCoO2 Tools (Cells 22, 24)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">§4.1 CELL 22/24</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code><span class="tok-kw">from</span> pymatgen.core <span class="tok-kw">import</span> Composition
+<span class="tok-kw">import</span> math
+
+<span class="tok-kw">def</span> tool_molar_mass(formula):
+    <span class="tok-kw">return</span> <span class="tok-bi">round</span>(Composition(formula).weight, <span class="tok-num">4</span>)
+
+<span class="tok-kw">def</span> tool_xrd_density(formula, Z, a_A):
+    M = Composition(formula).weight
+    den = <span class="tok-num">6.02214076e23</span> * (a_A ** <span class="tok-num">3</span>) * <span class="tok-num">1e-24</span>
+    <span class="tok-kw">return</span> <span class="tok-bi">round</span>((Z * M) / den, <span class="tok-num">4</span>)
+
+<span class="tok-kw">def</span> tool_arrhenius_ratio(Ea_eV, T1_K, T2_K):
+    kB = <span class="tok-num">8.617333262e-5</span>
+    <span class="tok-kw">return</span> <span class="tok-bi">round</span>(math.exp(-(Ea_eV/kB) * (<span class="tok-num">1</span>/T2_K - <span class="tok-num">1</span>/T1_K)), <span class="tok-num">4</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Step 1: molar_mass(&#x27;Li7La3Zr2O12&#x27;)      -&gt; 839.7442
+Step 2: xrd_density(..., Z=8, a=12.98)  -&gt; 5.1011 g/cm3
+Step 3: arrhenius_ratio(0.30, 300, 350) -&gt; 5.2477x
+Step 4: theoretical_capacity(&#x27;LiCoO2&#x27;,1)-&gt; 273.8394 mAh/g</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">LLM AS PLANNER · </span>LLMs are probabilistic token predictors, not calculators—ReAct delegates stoichiometry, XRD density, kinetics, and Faraday capacity to exact Python tools.</div>
+      </div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="safe_tool_call Guardrails &amp; Autonomous Chem Agents" data-notes="工具外包之后还得加一层保险：如果大模型在 JSON 参数里幻觉出晶格常数 a = -5.0 埃、负的活化能 Ea = -0.2 eV，甚至编造假元素 Li7Xx2O12 怎么办？Cell 23 实现的 safe_tool_call 会在执行前做 JSON 解析、物理边界校验与元素合法性检查，把三条非法调用优雅拦截并返回 ok=False 与清晰报错，让智能体自省重试而不是直接崩掉——这正是 ChemCrow（2024）和 Coscientist（Nature 2023）能安全驱动实验设备的关键防线。">
+      <h2 class="slide-title">safe_tool_call Guardrails &amp; Autonomous Chem Agents</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="268" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">safe_tool_call: JSON Schema &amp;amp; Physical Boundary Guardrails (Cell 23)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Intercepts unphysical parameters and hallucinated elements before deterministic tools execute</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="76" width="406" height="48" rx="6" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.2"/>
+<text x="42" y="95" font-size="10.8" font-family="Consolas, monospace" fill="#262626">xrd_density(a = -5.0 Å, Z = 8)</text>
+<text x="42" y="114" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">BLOCKED: require Z &gt; 0 and a &gt; 0.5 Å</text>
+<line x1="436" y1="100" x2="470" y2="164" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="28" y="136" width="406" height="48" rx="6" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.2"/>
+<text x="42" y="155" font-size="10.8" font-family="Consolas, monospace" fill="#262626">arrhenius_ratio(Ea = -0.2 eV)</text>
+<text x="42" y="174" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">BLOCKED: require Ea &gt; 0 eV and T &gt; 0 K</text>
+<line x1="436" y1="160" x2="470" y2="164" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="28" y="196" width="406" height="48" rx="6" fill="#F8F1F0" fill-opacity="0.42" stroke="#B84A39" stroke-width="1.2"/>
+<text x="42" y="215" font-size="10.8" font-family="Consolas, monospace" fill="#262626">molar_mass('Li7Xx2O12')</text>
+<text x="42" y="234" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">BLOCKED: unknown/fake element 'Xx'</text>
+<line x1="436" y1="220" x2="470" y2="164" stroke="#B84A39" stroke-width="1.2" marker-end="url(#aCoral)"/>
+<rect x="474" y="76" width="218" height="176" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="583" y="104" text-anchor="middle" font-size="12.5" fill="#1F4E79">safe_tool_call Shield</text>
+<line x1="490" y1="116" x2="676" y2="116" stroke="#1F4E79" stroke-width="0.9" opacity="0.35"/>
+<text x="583" y="140" text-anchor="middle" font-size="10.5" fill="#262626">1. JSON args parse &amp; types</text>
+<text x="583" y="162" text-anchor="middle" font-size="10.5" fill="#262626">2. Physical domain bounds</text>
+<text x="583" y="184" text-anchor="middle" font-size="10.5" fill="#262626">3. Valid element registry</text>
+<text x="583" y="216" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">returns ok=False + error</text>
+<text x="583" y="236" text-anchor="middle" font-size="10" fill="#666666">Agent retries cleanly, no crash!</text>
+<g filter="url(#sh)"><rect x="12" y="292" width="696" height="164" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="320" text-anchor="middle" font-size="14" fill="#B84A39">Landmark Autonomous Chemistry Agents Cited in Lecture 08c (Cell 21)</text>
+<line x1="28" y1="332" x2="692" y2="332" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="346" width="322" height="94" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="189" y="370" text-anchor="middle" font-size="12" fill="#1F4E79">ChemCrow (Nat. Mach. Intell. 2024)</text>
+<text x="189" y="394" text-anchor="middle" font-size="11" fill="#262626">Bran et al.: GPT-4 + 18 RDKit &amp; safety tools</text>
+<text x="189" y="418" text-anchor="middle" font-size="10.5" fill="#666666">Designed organocatalysts &amp; chromophores</text>
+<rect x="370" y="346" width="322" height="94" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="531" y="370" text-anchor="middle" font-size="12" fill="#B84A39">Coscientist (Nature 2023)</text>
+<text x="531" y="394" text-anchor="middle" font-size="11" fill="#262626">Boiko et al.: GPT-4 + liquid-handling robotics</text>
+<text x="531" y="418" text-anchor="middle" font-size="10.5" fill="#666666">Autonomously optimized Suzuki &amp; Sonogashira</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08c · safe_tool_call Boundary Guard (Cell 23)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§4.1 CELL 23</span>  </div>  <pre class="code-body" style="font-size:10.6px;"><code><span class="tok-kw">def</span> safe_tool_call(tool_name: <span class="tok-bi">str</span>, args_json: <span class="tok-bi">str</span>):
+    try:
+        args = json.loads(args_json)
+        <span class="tok-kw">if</span> tool_name == <span class="tok-st">&quot;xrd_density&quot;</span>:
+            <span class="tok-kw">if</span> <span class="tok-bi">int</span>(args[<span class="tok-st">&quot;Z&quot;</span>]) &lt;= <span class="tok-num">0</span> <span class="tok-kw">or</span> <span class="tok-bi">float</span>(args[<span class="tok-st">&quot;a_angstrom&quot;</span>]) &lt;= <span class="tok-num">0.5</span>:
+                raise ValueError(<span class="tok-st">&quot;Require Z &gt; 0 &amp; a &gt; 0.5 A&quot;</span>)
+            res = tool_xrd_density(...)
+        <span class="tok-kw">elif</span> tool_name == <span class="tok-st">&quot;arrhenius_ratio&quot;</span>:
+            <span class="tok-kw">if</span> <span class="tok-bi">float</span>(args[<span class="tok-st">&quot;Ea_eV&quot;</span>]) &lt;= <span class="tok-num">0</span> <span class="tok-kw">or</span> <span class="tok-bi">float</span>(args[<span class="tok-st">&quot;T1_K&quot;</span>]) &lt;= <span class="tok-num">0</span>:
+                raise ValueError(<span class="tok-st">&quot;Require Ea &gt; 0 &amp; T &gt; 0 K&quot;</span>)
+            res = tool_arrhenius_ratio(...)
+        <span class="tok-kw">elif</span> tool_name == <span class="tok-st">&quot;molar_mass&quot;</span>:
+            res = tool_molar_mass(args[<span class="tok-st">&quot;formula&quot;</span>])
+        <span class="tok-kw">return</span> {<span class="tok-st">&quot;ok&quot;</span>: <span class="tok-kw">True</span>, <span class="tok-st">&quot;value&quot;</span>: <span class="tok-bi">round</span>(res, <span class="tok-num">4</span>)}
+    except Exception <span class="tok-kw">as</span> exc:
+        <span class="tok-kw">return</span> {<span class="tok-st">&quot;ok&quot;</span>: <span class="tok-kw">False</span>, <span class="tok-st">&quot;error&quot;</span>: <span class="tok-bi">str</span>(exc)}</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>xrd_density(a=-5.0)     -&gt; ok=False: Z&gt;0 &amp; a&gt;0.5 A
+arrhenius_ratio(Ea=-0.2)-&gt; ok=False: Ea&gt;0 &amp; T&gt;0 K
+molar_mass(&quot;Li7Xx2O12&quot;) -&gt; ok=False: invalid element &#x27;Xx&#x27; </pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PHYSICAL BOUNDARY GUARDRAILS · </span>Always wrap scientific tools with JSON schema checks, physical bounds (a &gt; 0.5 Å, Ea &gt; 0), and valid-element guards—just like ChemCrow &amp; Coscientist.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Failure Modes &amp; Guardrails for Scientific LLMs" data-notes="在第八讲收尾前，请把左侧这张“材料大模型四大翻车现场与工程解药”对照表牢记于心：文献幻觉靠 Hybrid RAG 加逐字引文溯源封堵；物理与 OCR 漂移靠肖克利-奎伊瑟极限与化学计量守恒拦截；心算出错靠 ReAct 外包工具与 safe_tool_call 边界检查解决；而实验安全与知识截止则必须依托私有向量库和人类化学家的最终复核。">
+      <h2 class="slide-title">Failure Modes &amp; Guardrails for Scientific LLMs</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Four Critical Scientific LLM Failure Modes &amp;amp; Engineering Fixes</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Never deploy an ungrounded general-purpose LLM directly into lab or publication workflows</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="80" width="266" height="74" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="161" y="108" text-anchor="middle" font-size="12" fill="#B84A39">1. Fabricated Literature</text>
+<text x="161" y="132" text-anchor="middle" font-size="10.5" fill="#262626">Hallucinates DOIs, authors &amp; PCEs</text>
+<line x1="298" y1="117" x2="342" y2="117" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="348" y="80" width="344" height="74" rx="7" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520" y="108" text-anchor="middle" font-size="11.5" fill="#1F4E79">Engineering Mitigation</text>
+<text x="520" y="132" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">Hybrid RAG (RRF) + Verbatim Quote Check</text>
+<rect x="28" y="172" width="266" height="74" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="161" y="200" text-anchor="middle" font-size="12" fill="#B84A39">2. Physics / Unit Drift</text>
+<text x="161" y="224" text-anchor="middle" font-size="10.5" fill="#262626">PLQY (78%) confused with PCE; OCR 1.45</text>
+<line x1="298" y1="209" x2="342" y2="209" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="348" y="172" width="344" height="74" rx="7" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520" y="200" text-anchor="middle" font-size="11.5" fill="#1F4E79">Engineering Mitigation</text>
+<text x="520" y="224" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">SQ 33.7% Limit + A-Site Stoich Guard (±0.03)</text>
+<rect x="28" y="264" width="266" height="74" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="161" y="292" text-anchor="middle" font-size="12" fill="#B84A39">3. Mental Arithmetic Errors</text>
+<text x="161" y="316" text-anchor="middle" font-size="10.5" fill="#262626">Wrong molar mass, ρ_XRD or log scale</text>
+<line x1="298" y1="301" x2="342" y2="301" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="348" y="264" width="344" height="74" rx="7" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520" y="292" text-anchor="middle" font-size="11.5" fill="#1F4E79">Engineering Mitigation</text>
+<text x="520" y="316" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">ReAct Tool Calls (pymatgen, RDKit, SciPy)</text>
+<rect x="28" y="356" width="266" height="74" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="161" y="384" text-anchor="middle" font-size="12" fill="#B84A39">4. Data Cutoff &amp; Lab Safety</text>
+<text x="161" y="408" text-anchor="middle" font-size="10.5" fill="#262626">Misses 2025 papers or toxic reagents</text>
+<line x1="298" y1="393" x2="342" y2="393" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="348" y="356" width="344" height="74" rx="7" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520" y="384" text-anchor="middle" font-size="11.5" fill="#1F4E79">Engineering Mitigation</text>
+<text x="520" y="408" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">Private Vector DB + Human/ChemCrow Safety</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">08c · Unified Scientific LLM Guardrail</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">§4.1 CELL 13/23</span>  </div>  <pre class="code-body" style="font-size:11.8px;"><code><span class="tok-kw">def</span> verify_agent_claim(claim, rag_docs):
+    issues = []
+    <span class="tok-kw">if</span> <span class="tok-kw">not</span> any(claim[<span class="tok-st">&quot;quote&quot;</span>] <span class="tok-kw">in</span> d <span class="tok-kw">for</span> d <span class="tok-kw">in</span> rag_docs):
+        issues.append(<span class="tok-st">&quot;Quote missing from RAG docs&quot;</span>)
+    <span class="tok-kw">if</span> claim.get(<span class="tok-st">&quot;PCE_pct&quot;</span>, <span class="tok-num">0</span>) &gt; <span class="tok-num">33.7</span>:
+        issues.append(<span class="tok-st">f&quot;PCE={claim[&#x27;PCE_pct&#x27;]}% &gt; SQ 33.7%&quot;</span>)
+    <span class="tok-kw">if</span> <span class="tok-kw">not</span> claim.get(<span class="tok-st">&quot;tool_verified&quot;</span>, <span class="tok-kw">False</span>):
+        issues.append(<span class="tok-st">&quot;Calculation bypassed tool call&quot;</span>)
+    <span class="tok-kw">if</span> issues:
+        msg = <span class="tok-st">&quot;\n  - &quot;</span>.join(issues)
+        raise ValueError(<span class="tok-st">&quot;GUARDRAIL REJECTED:\n  - &quot;</span> + msg)</code></pre>  <div class="code-out is-err"><div class="code-out-label">TRACEBACK</div><pre>ValueError: GUARDRAIL REJECTED:
+  - Quote missing from RAG docs
+  - PCE=38.4% &gt; SQ 33.7%</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">HUMAN-IN-THE-LOOP · </span>Scientific LLMs accelerate discovery only when gated by RAG provenance, physical conservation laws, deterministic tools, and lab safety review.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 08c &amp; Module 08" data-notes="至此，我们圆满走完了第八讲“离散序列模型与大语言模型”的全部旅程：从 08a 的分词与 NLL 探针，到 08b 的注意力与 ReactionTransformer，再到 08c 的 Chinchilla/DPO/CoT、5 条文献审计、14 篇摘要 Hybrid RAG 与 ReAct + safe_tool_call 智能体（Cell 24 已演示 LiCoO2 273.8 mAh/g）。请完成练习 08c-1 算力求解、08c-2 OCR 钙钛矿 A 位化学计量审计、08c-3 LLZO 理论密度（5.1128）与 2099.33 毫克配料计算，以及 08d 第 9–10 题后，开启第九讲《变分自编码器与扩散生成模型》！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 08c &amp; Module 08</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · TRAINING</div>
+          <div class="card-heading" style="color:#1F4E79;">Scaling &amp; Alignment</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Pre-train → SFT → DPO → CoT</li><li>Chinchilla C=6e20: 1.449B/69B</li><li>DPO (60.3%) &amp; CoT (5.101 vs 4.62)</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · EXTRACTION</div>
+          <div class="card-heading" style="color:#B84A39;">Zero-Hallucination</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>JSON Schema + units check</li><li>Verbatim quote in source text</li><li>5-record SQ &amp; OCR stoich audit</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · RETRIEVAL</div>
+          <div class="card-heading" style="color:#1F4E79;">Hybrid RAG (14 Docs)</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>TF-IDF catches exact formulas</li><li>Dense rescues Query B (0.981)</li><li>RRF (k=60) + grounded check</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · AGENTS</div>
+          <div class="card-heading" style="color:#B84A39;">ReAct &amp; Guardrails</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>LLZO 5.101 &amp; LiCoO2 273.8 (C24)</li><li>safe_tool_call blocks a&lt;0, Ea&lt;0</li><li>Ex 08c-2 OCR &amp; 08c-3 batching</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT MODULE · 09A</span>
+        <span class="next-text">09a_autoencoders_and_molecular_vae.ipynb — Continuous Latent Spaces, Autoencoders &amp; Molecular Variational Autoencoders</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete 08c-1 (Chinchilla C=3e21), 08c-2 (OCR perovskite A-site audit), and 08c-3 (LLZO density 5.1128 g/cm3 &amp; 2099.33 mg batching), plus 08d Exercises 9–10.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 08c Scientific LLMs, RAG &amp; Agents</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

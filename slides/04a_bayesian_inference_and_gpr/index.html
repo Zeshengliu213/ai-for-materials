@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04a · Bayesian Inference &amp; Gaussian Processes — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Bayesian Inference &amp; Gaussian Processes" data-notes="欢迎来到第四讲第一节 04a《贝叶斯推断与高斯过程回归》。前三讲的模型只输出孤零零的点预测，而真实材料实验每测一次都要耗费几天与昂贵试剂。今天我们从贝叶斯定理出发，构建自带不确定度误差棒的小样本神器——高斯过程回归（GPR）。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 04A</div>
+        <h1 class="cover-title">Bayesian Inference &amp; Gaussian Processes</h1>
+        <p class="cover-sub">Sequential Belief Updating, Kernel Smoothness &amp; Native Uncertainty Quantification</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 04a_bayesian_inference_and_gpr.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 04a Roadmap: From Prior Beliefs to Calibrated Uncertainty" data-notes="04a 节分为四个部分：第一部分用贝叶斯定理打破稀有材料初筛的假阳性陷阱，并诊断 GaussianNB 因特征共线性导致的过度自信；第二部分理解高斯过程先验、Cholesky 解析解与相变折角核函数；第三部分对比不加 WhiteKernel 的崩溃与长度尺度失调；第四部分实战 17 维 GPR 原生适用域报警。">
+      <h2 class="slide-title">Lecture 04a Roadmap: From Prior Beliefs to Calibrated Uncertainty</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Bayes &amp; Naive Bayes</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Small-data σ(x) need</li><li>Sequential re-test math</li><li>GaussianNB AUC = 0.881</li><li>Collinearity overconfidence</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">GP &amp; Kernels</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Distribution over curves</li><li>Cholesky posterior solve</li><li>Phase kink: Matérn vs RBF</li><li>+ WhiteKernel noise floor</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Exact GPR &amp; MLE</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>No-WhiteKernel overfit</li><li>LML noise &amp; ℓ tuning</li><li>ℓ=0.15 / 1.2 / 8.0 traps</li><li>O(n³) budget &amp; limits</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">17D AD &amp; Pitfalls</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>8,438×17 AqSolDB clean set</li><li>Corr(σ, 1-NN) r = 0.972</li><li>C8-BTBT &amp; Rubrene alerts</li><li>Ex 04a-1..3 calibration</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Quantify prediction confidence μ(x) ± 1.96σ(x) natively so small-data models know what they do not know.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Small Data, Bayes&#x27; Theorem &amp; GaussianNB" data-notes="第一部分解决三个核心问题：为什么材料小样本实验迫切需要不确定度误差棒？如何用贝叶斯序贯复测打破基础概率陷阱？以及为什么 GaussianNB 排序很准却会产生极端自信的概率？">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Small Data, Bayes&#x27; Theorem &amp; GaussianNB</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Sequential belief updating and fast probabilistic baseline screening</p>
+        <p class="div-desc">Why σ(x) matters · P(H|D) = P(D|H)P(H)/P(D) · Base-rate neglect · GaussianNB collinearity trap</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Bayes &amp; Naive Bayes</div><div class="div-step" >02 · GP &amp; Kernels</div><div class="div-step" >03 · Exact GPR &amp; MLE</div><div class="div-step" >04 · 17D AD &amp; Pitfalls</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Why Materials Experiments Demand Uncertainty σ(x)" data-notes="随机森林和 XGBoost 只吐出一个冷冰冰的点预测，遇到从未见过的新材料照样盲目自信。而在 2016 年《自然·通讯》形状记忆合金研究中，Xue 等人仅凭 22 个初始实验点，靠带不确定度估计的代理模型再补测 36 次，就找到了热滞后低至 1.84 K 的创纪录合金。右边以有机半导体 C8-BTBT 为例，GPR 一行 predict 就直接算出 -7.68 ± 1.83 与 95% 置信区间并自动预警越界。">
+      <h2 class="slide-title">Why Materials Experiments Demand Uncertainty σ(x)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="226" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Point-Only Models (RF / XGBoost / SVM): Confident Even When Blind</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Outputs single point μ(x) with zero σ(x) warning outside training support</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="371.0" y="78" width="307.0" height="128" fill="#F8F1F0" fill-opacity="0.55"/>
+<line x1="371.0" y1="78" x2="371.0" y2="206" stroke="#B84A39" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="217.5" y="94" text-anchor="middle" font-size="11" fill="#1F4E79">Training Support (N = 4)</text>
+<text x="524.5" y="94" text-anchor="middle" font-size="11" fill="#B84A39">Blind Extrapolation Zone (No σ!)</text>
+<line x1="64" y1="206" x2="678" y2="206" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="206" x2="64" y2="78" stroke="#262626" stroke-width="1.2"/>
+<path d="M 94.7,171.8 L 104.2,169.3 L 113.8,166.9 L 123.3,164.4 L 132.8,162.0 L 142.3,159.5 L 151.9,157.1 L 161.4,154.6 L 170.9,152.2 L 180.4,149.8 L 190.0,147.3 L 199.5,144.9 L 209.0,142.4 L 218.6,140.0 L 228.1,137.5 L 237.6,135.1 L 247.1,132.6 L 256.7,130.2 L 266.2,127.8 L 275.7,125.3 L 285.3,122.9 L 294.8,120.4 L 304.3,118.0 L 313.8,115.5 L 323.4,113.1 L 332.9,110.7 L 342.4,108.2 L 351.9,105.8 L 361.5,103.3 L 371.0,100.9" fill="none" stroke="#1F4E79" stroke-width="2.0"/>
+<path d="M 371.0,100.9 L 380.5,98.4 L 390.1,96.0 L 399.6,93.5 L 409.1,91.1 L 418.6,88.7 L 428.2,86.2 L 437.7,84.4 L 447.2,84.4 L 456.7,84.4 L 466.3,84.4 L 475.8,84.4 L 485.3,84.4 L 494.9,84.4 L 504.4,84.4 L 513.9,84.4 L 523.4,84.4 L 533.0,84.4 L 542.5,84.4 L 552.0,84.4 L 561.6,84.4 L 571.1,84.4 L 580.6,84.4 L 590.1,84.4 L 599.7,84.4 L 609.2,84.4 L 618.7,84.4 L 628.2,84.4 L 637.8,84.4 L 647.3,84.4" fill="none" stroke="#B84A39" stroke-width="2.0" stroke-dasharray="6 4"/>
+<circle cx="137.7" cy="165.5" r="4.8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.0"/>
+<circle cx="199.1" cy="139.9" r="4.8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.0"/>
+<circle cx="266.6" cy="124.1" r="4.8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.0"/>
+<circle cx="334.2" cy="114.3" r="4.8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="2.0"/>
+<circle cx="579.8" cy="84.4" r="5" fill="#B84A39"/>
+<line x1="499.8" y1="112.4" x2="572.8" y2="88.4" stroke="#B84A39" stroke-width="1.4" marker-end="url(#aCoral)"/>
+<text x="493.8" y="120.4" text-anchor="end" font-size="11.5" fill="#B84A39">Point prediction only — zero warning!</text>
+<g filter="url(#sh)"><rect x="12" y="248" width="696" height="210" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="273" text-anchor="middle" font-size="14" fill="#B84A39">Bayesian Surrogate (Xue et al., Nat. Commun. 2016): Small-Data Breakthrough</text>
+<text x="360.0" y="291" text-anchor="middle" font-size="11.5" fill="#666666">Uncertainty-guided sequential design on NiTi shape memory alloys</text>
+<line x1="28" y1="302" x2="692" y2="302" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="318" width="198" height="106" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="131" y="346" text-anchor="middle" font-size="13.5" fill="#1F4E79">22 Initial Alloys</text>
+<line x1="50" y1="358" x2="212" y2="358" stroke="#CBD5E1" stroke-width="1"/>
+<text x="131" y="382" text-anchor="middle" font-size="12" fill="#262626">Tiny starting lab set</text>
+<text x="131" y="404" text-anchor="middle" font-size="11.5" fill="#666666">High cost per synthesis</text>
+<rect x="260" y="318" width="198" height="106" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="359" y="346" text-anchor="middle" font-size="13.5" fill="#B84A39">GPR Surrogate</text>
+<line x1="278" y1="358" x2="440" y2="358" stroke="#CBD5E1" stroke-width="1"/>
+<text x="359" y="382" text-anchor="middle" font-size="12" fill="#262626">Predicts μ(x) ± σ(x)</text>
+<text x="359" y="404" text-anchor="middle" font-size="11.5" fill="#666666">Flags unexplored regions</text>
+<rect x="488" y="318" width="198" height="106" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="587" y="346" text-anchor="middle" font-size="13.5" fill="#1F4E79">36 New Alloys</text>
+<line x1="506" y1="358" x2="668" y2="358" stroke="#CBD5E1" stroke-width="1"/>
+<text x="587" y="382" text-anchor="middle" font-size="12" fill="#262626">Record 1.84 K hysteresis</text>
+<text x="587" y="404" text-anchor="middle" font-size="11.5" fill="#666666">Discovered in small budget</text>
+<line x1="232" y1="371" x2="254" y2="371" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<line x1="460" y1="371" x2="482" y2="371" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aCoral)"/>
+<text x="360" y="446" text-anchor="middle" font-size="11.5" fill="#666666">Knowing σ(x) turns sparse experiments into targeted discovery</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04a · Point Prediction vs. Probabilistic Output</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">MOTIVATION</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Point-only (RF/XGB/SVM): outputs mu, no sigma!</span>
+<span class="tok-cm"># y_hat = model.predict(X_c8btbt) -&gt; scalar only</span>
+
+<span class="tok-cm"># GPR natively returns mean AND uncertainty std:</span>
+mu, std = gpr_17.predict(X_c8btbt, return_std=<span class="tok-kw">True</span>)
+lo = mu[<span class="tok-num">0</span>] - <span class="tok-num">1.96</span> * std[<span class="tok-num">0</span>]
+hi = mu[<span class="tok-num">0</span>] + <span class="tok-num">1.96</span> * std[<span class="tok-num">0</span>]
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;C8-BTBT: {mu[0]:+.2f} ± {std[0]:.2f}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;95% CI : [{lo:.2f}, {hi:.2f}] (ALERT! OOD)&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>C8-BTBT: logS = -7.68 ± 1.83
+95% CI : [-11.27, -4.09] (ALERT! OOD)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SMALL-DATA NEED · </span>When each synthesis costs days and reagents, knowing σ(x) is just as valuable as predicting μ(x).</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Bayes&#x27; Theorem &amp; Sequential Belief Updating" data-notes="贝叶斯定理的精髓就是“把昨天的后验当成今天的先验”。当好材料先验占比只有 2% 时，即便仪器灵敏度高达 90%、误报率仅 8%，测出一次阳性时真阳性概率其实只有 18.7%，超过八成是假警报！但只要独立复测两次、三次，后验置信度就会飙升到 72.1% 和 96.7%。">
+      <h2 class="slide-title">Bayes&#x27; Theorem &amp; Sequential Belief Updating</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="178" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Bayes&#x27; Theorem: Yesterday&#x27;s Posterior = Today&#x27;s Prior</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Quantitatively updates belief as independent experimental evidence arrives</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="110" y="72" width="500" height="44" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="360" y="100" text-anchor="middle" font-size="16" font-family="Consolas, monospace" fill="#262626">P(H | D)  =  [ P(D | H) · P(H) ]  /  P(D)</text>
+<rect x="48" y="128" width="188" height="46" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="142" y="148" text-anchor="middle" font-size="12" fill="#1F4E79">Prior  P(H)</text>
+<text x="142" y="166" text-anchor="middle" font-size="11" fill="#666666">Initial belief (2%)</text>
+<rect x="266" y="128" width="188" height="46" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="148" text-anchor="middle" font-size="12" fill="#B84A39">Likelihood  P(D|H)</text>
+<text x="360" y="166" text-anchor="middle" font-size="11" fill="#666666">Assay sensitivity (90%)</text>
+<rect x="484" y="128" width="188" height="46" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="578" y="148" text-anchor="middle" font-size="12" fill="#1F4E79">Posterior  P(H|D)</text>
+<text x="578" y="166" text-anchor="middle" font-size="11" fill="#666666">Updated certainty</text>
+<g filter="url(#sh)"><rect x="12" y="202" width="696" height="254" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="227" text-anchor="middle" font-size="14" fill="#B84A39">Sequential Re-Testing Beats Base-Rate Neglect</text>
+<text x="360.0" y="245" text-anchor="middle" font-size="11.5" fill="#666666">Prior = 2.0% · Sensitivity = 90% · False Positive Rate = 8%</text>
+<line x1="28" y1="256" x2="692" y2="256" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="276" width="144" height="128" rx="9" fill="#FFFFFF" fill-opacity="0.48" stroke="#666666" stroke-width="1.4"/>
+<text x="100" y="298" text-anchor="middle" font-size="11" fill="#666666">Start</text>
+<text x="100" y="318" text-anchor="middle" font-size="12.5" fill="#666666">Prior</text>
+<text x="100" y="362" text-anchor="middle" font-size="24" font-family="Consolas, monospace" fill="#666666">2.0%</text>
+<text x="100" y="388" text-anchor="middle" font-size="11" fill="#262626">Rare true hit</text>
+<line x1="173" y1="340" x2="196" y2="340" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<text x="186" y="328" text-anchor="middle" font-size="10.5" fill="#B84A39">(+)</text>
+<rect x="200" y="276" width="144" height="128" rx="9" fill="#F8F1F0" fill-opacity="0.48" stroke="#B84A39" stroke-width="1.4"/>
+<text x="272" y="298" text-anchor="middle" font-size="11" fill="#666666">Step 1</text>
+<text x="272" y="318" text-anchor="middle" font-size="12.5" fill="#B84A39">After 1st (+)</text>
+<text x="272" y="362" text-anchor="middle" font-size="24" font-family="Consolas, monospace" fill="#B84A39">18.7%</text>
+<text x="272" y="388" text-anchor="middle" font-size="11" fill="#262626">81% false alarm!</text>
+<line x1="345" y1="340" x2="368" y2="340" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<text x="358" y="328" text-anchor="middle" font-size="10.5" fill="#1F4E79">(+)</text>
+<rect x="372" y="276" width="144" height="128" rx="9" fill="#FFFFFF" fill-opacity="0.48" stroke="#5B84B1" stroke-width="1.4"/>
+<text x="444" y="298" text-anchor="middle" font-size="11" fill="#666666">Step 2</text>
+<text x="444" y="318" text-anchor="middle" font-size="12.5" fill="#5B84B1">After 2nd (+)</text>
+<text x="444" y="362" text-anchor="middle" font-size="24" font-family="Consolas, monospace" fill="#5B84B1">72.1%</text>
+<text x="444" y="388" text-anchor="middle" font-size="11" fill="#262626">Crossing 70%</text>
+<line x1="517" y1="340" x2="540" y2="340" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<text x="530" y="328" text-anchor="middle" font-size="10.5" fill="#1F4E79">(+)</text>
+<rect x="544" y="276" width="144" height="128" rx="9" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="616" y="298" text-anchor="middle" font-size="11" fill="#666666">Step 3</text>
+<text x="616" y="318" text-anchor="middle" font-size="12.5" fill="#1F4E79">After 3rd (+)</text>
+<text x="616" y="362" text-anchor="middle" font-size="24" font-family="Consolas, monospace" fill="#1F4E79">96.7%</text>
+<text x="616" y="388" text-anchor="middle" font-size="11" fill="#262626">High confidence ✓</text>
+<text x="360" y="438" text-anchor="middle" font-size="12" fill="#B84A39">Never trust a single positive hit when base rate is tiny—re-test sequentially!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04a · Sequential Bayesian Update Loop</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 08</span>  </div>  <pre class="code-body" style="font-size:12.5px;"><code><span class="tok-cm"># Rare active material prior = 2%</span>
+<span class="tok-cm"># Assay sensitivity = 90%, false positive = 8%</span>
+prior, sens, fpr = <span class="tok-num">0.02</span>, <span class="tok-num">0.90</span>, <span class="tok-num">0.08</span>
+p = prior
+
+<span class="tok-kw">for</span> step <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">1</span>, <span class="tok-num">4</span>):
+    p = (sens * p) / (sens * p + fpr * (<span class="tok-num">1</span> - p))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;Test {step} (+) -&gt; Posterior = {p:.1%}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Test 1 (+) -&gt; Posterior = 18.7%
+Test 2 (+) -&gt; Posterior = 72.1%
+Test 3 (+) -&gt; Posterior = 96.7%</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">BASE-RATE TRAP · </span>When true hits are rare (2%), one positive screen yields only 18.7% certainty—independent re-tests rapidly drive confidence above 96%.</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Gaussian Naïve Bayes: Fast Screening vs. Overconfidence" data-notes="把贝叶斯公式推广到 17 维特征，假设给定类别下各特征条件独立且服从高斯分布，就得到 GaussianNB。对 8,438 个单组分 AqSolDB 分子做难溶物初筛，毫秒级训练就拿到 0.881 的 ROC-AUC 和 0.809 准确率！但看右侧诊断直方图，竟有 87.1% 的概率堆在 0.0 和 1.0 两端！因为 MolWt、HeavyAtomCount 和 LabuteASA 高度正相关，朴素独立假设把同一份分子大小证据重复计票了四五次——排序能用，概率绝对不能轻信。">
+      <h2 class="slide-title">Gaussian Naïve Bayes: Fast Screening vs. Overconfidence</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="136" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Data Hygiene: AqSolDB Single-Component Matrix (8,438 × 17)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Drop multi-component salts (&#x27;.&#x27; in SMILES) &amp; define y_bin = (logS &lt; −4.0)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="70" width="198" height="58" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="127" y="94" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#CBD5E1">solubility.csv</text>
+<text x="127" y="114" text-anchor="middle" font-size="11" fill="#666666">9,482 records</text>
+<rect x="260" y="70" width="198" height="58" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="359" y="94" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">Filter '.' &amp; NaN</text>
+<text x="359" y="114" text-anchor="middle" font-size="11" fill="#666666">Drop 1,044 salts</text>
+<rect x="492" y="70" width="198" height="58" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="591" y="94" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">8,438 × 17 Matrix</text>
+<text x="591" y="114" text-anchor="middle" font-size="11" fill="#666666">29.5% y_bin=1</text>
+<line x1="228" y1="99" x2="254" y2="99" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<line x1="460" y1="99" x2="486" y2="99" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<g filter="url(#sh)"><rect x="12" y="158" width="338" height="300" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="181.0" y="183" text-anchor="middle" font-size="14" fill="#1F4E79">Ranking Power: AUC = 0.881</text>
+<text x="181.0" y="201" text-anchor="middle" font-size="11.5" fill="#666666">Acc = 0.809 · Class likelihoods P(x_j | y)</text>
+<line x1="28" y1="212" x2="334" y2="212" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<path d="M 54.0,386.8 L 56.0,385.8 L 57.9,384.7 L 59.9,383.5 L 61.9,382.3 L 63.9,380.9 L 65.8,379.5 L 67.8,377.9 L 69.8,376.3 L 71.7,374.5 L 73.7,372.7 L 75.7,370.7 L 77.7,368.7 L 79.6,366.5 L 81.6,364.2 L 83.6,361.9 L 85.5,359.4 L 87.5,356.9 L 89.5,354.2 L 91.5,351.5 L 93.4,348.7 L 95.4,345.8 L 97.4,342.9 L 99.3,339.9 L 101.3,336.9 L 103.3,333.9 L 105.3,330.9 L 107.2,327.8 L 109.2,324.8 L 111.2,321.8 L 113.1,318.8 L 115.1,315.9 L 117.1,313.0 L 119.1,310.3 L 121.0,307.6 L 123.0,305.1 L 125.0,302.7 L 126.9,300.4 L 128.9,298.3 L 130.9,296.4 L 132.8,294.6 L 134.8,293.1 L 136.8,291.7 L 138.8,290.6 L 140.7,289.6 L 142.7,288.9 L 144.7,288.5 L 146.6,288.2 L 148.6,288.2 L 150.6,288.5 L 152.6,288.9 L 154.5,289.6 L 156.5,290.5 L 158.5,291.7 L 160.4,293.0 L 162.4,294.6 L 164.4,296.3 L 166.4,298.3 L 168.3,300.4 L 170.3,302.6 L 172.3,305.0 L 174.2,307.6 L 176.2,310.2 L 178.2,313.0 L 180.2,315.8 L 182.1,318.7 L 184.1,321.7 L 186.1,324.7 L 188.0,327.7 L 190.0,330.8 L 192.0,333.8 L 194.0,336.9 L 195.9,339.9 L 197.9,342.8 L 199.9,345.8 L 201.8,348.6 L 203.8,351.4 L 205.8,354.2 L 207.8,356.8 L 209.7,359.4 L 211.7,361.8 L 213.7,364.2 L 215.6,366.5 L 217.6,368.6 L 219.6,370.7 L 221.6,372.6 L 223.5,374.5 L 225.5,376.3 L 227.5,377.9 L 229.4,379.4 L 231.4,380.9 L 233.4,382.2 L 235.4,383.5 L 237.3,384.7 L 239.3,385.7 L 241.3,386.7 L 243.2,387.7 L 245.2,388.5 L 247.2,389.3 L 249.2,390.0 L 251.1,390.6 L 253.1,391.2 L 255.1,391.7 L 257.0,392.2 L 259.0,392.7 L 261.0,393.0 L 262.9,393.4 L 264.9,393.7 L 266.9,394.0 L 268.9,394.2 L 270.8,394.5 L 272.8,394.7 L 274.8,394.8 L 276.7,395.0 L 278.7,395.1 L 280.7,395.2 L 282.7,395.3 L 284.6,395.4 L 286.6,395.5 L 288.6,395.6 L 290.5,395.6 L 292.5,395.7 L 294.5,395.7 L 296.5,395.8 L 298.4,395.8 L 300.4,395.8 L 302.4,395.9 L 304.3,395.9 L 306.3,395.9 L 308.3,395.9 L 310.3,395.9 L 312.2,395.9 L 314.2,396.0 L 316.2,396.0 L 318.1,396.0 L 320.1,396.0 L 322.1,396.0 L 324.1,396.0 L 326.0,396.0 L 328.0,396.0 L 328.0,396 L 54.0,396 Z" fill="url(#gNavy)"/>
+<path d="M 54.0,393.6 L 56.0,393.5 L 57.9,393.3 L 59.9,393.1 L 61.9,392.9 L 63.9,392.7 L 65.8,392.4 L 67.8,392.2 L 69.8,392.0 L 71.7,391.7 L 73.7,391.4 L 75.7,391.1 L 77.7,390.8 L 79.6,390.5 L 81.6,390.1 L 83.6,389.8 L 85.5,389.4 L 87.5,389.0 L 89.5,388.6 L 91.5,388.2 L 93.4,387.7 L 95.4,387.3 L 97.4,386.8 L 99.3,386.3 L 101.3,385.7 L 103.3,385.2 L 105.3,384.6 L 107.2,384.0 L 109.2,383.4 L 111.2,382.8 L 113.1,382.2 L 115.1,381.5 L 117.1,380.8 L 119.1,380.1 L 121.0,379.4 L 123.0,378.6 L 125.0,377.8 L 126.9,377.0 L 128.9,376.2 L 130.9,375.4 L 132.8,374.5 L 134.8,373.7 L 136.8,372.8 L 138.8,371.9 L 140.7,370.9 L 142.7,370.0 L 144.7,369.0 L 146.6,368.1 L 148.6,367.1 L 150.6,366.1 L 152.6,365.1 L 154.5,364.1 L 156.5,363.0 L 158.5,362.0 L 160.4,361.0 L 162.4,359.9 L 164.4,358.9 L 166.4,357.8 L 168.3,356.8 L 170.3,355.7 L 172.3,354.7 L 174.2,353.6 L 176.2,352.6 L 178.2,351.6 L 180.2,350.6 L 182.1,349.6 L 184.1,348.6 L 186.1,347.6 L 188.0,346.6 L 190.0,345.7 L 192.0,344.8 L 194.0,343.9 L 195.9,343.0 L 197.9,342.2 L 199.9,341.3 L 201.8,340.6 L 203.8,339.8 L 205.8,339.1 L 207.8,338.4 L 209.7,337.7 L 211.7,337.1 L 213.7,336.5 L 215.6,336.0 L 217.6,335.4 L 219.6,335.0 L 221.6,334.6 L 223.5,334.2 L 225.5,333.8 L 227.5,333.6 L 229.4,333.3 L 231.4,333.1 L 233.4,333.0 L 235.4,332.9 L 237.3,332.8 L 239.3,332.8 L 241.3,332.8 L 243.2,332.9 L 245.2,333.0 L 247.2,333.2 L 249.2,333.4 L 251.1,333.7 L 253.1,334.0 L 255.1,334.4 L 257.0,334.8 L 259.0,335.2 L 261.0,335.7 L 262.9,336.3 L 264.9,336.8 L 266.9,337.4 L 268.9,338.1 L 270.8,338.8 L 272.8,339.5 L 274.8,340.2 L 276.7,341.0 L 278.7,341.8 L 280.7,342.6 L 282.7,343.5 L 284.6,344.4 L 286.6,345.3 L 288.6,346.2 L 290.5,347.2 L 292.5,348.2 L 294.5,349.1 L 296.5,350.1 L 298.4,351.2 L 300.4,352.2 L 302.4,353.2 L 304.3,354.2 L 306.3,355.3 L 308.3,356.3 L 310.3,357.4 L 312.2,358.4 L 314.2,359.5 L 316.2,360.5 L 318.1,361.6 L 320.1,362.6 L 322.1,363.6 L 324.1,364.6 L 326.0,365.7 L 328.0,366.7 L 328.0,396 L 54.0,396 Z" fill="url(#gCoral)"/>
+<path d="M 54.0,386.8 L 56.0,385.8 L 57.9,384.7 L 59.9,383.5 L 61.9,382.3 L 63.9,380.9 L 65.8,379.5 L 67.8,377.9 L 69.8,376.3 L 71.7,374.5 L 73.7,372.7 L 75.7,370.7 L 77.7,368.7 L 79.6,366.5 L 81.6,364.2 L 83.6,361.9 L 85.5,359.4 L 87.5,356.9 L 89.5,354.2 L 91.5,351.5 L 93.4,348.7 L 95.4,345.8 L 97.4,342.9 L 99.3,339.9 L 101.3,336.9 L 103.3,333.9 L 105.3,330.9 L 107.2,327.8 L 109.2,324.8 L 111.2,321.8 L 113.1,318.8 L 115.1,315.9 L 117.1,313.0 L 119.1,310.3 L 121.0,307.6 L 123.0,305.1 L 125.0,302.7 L 126.9,300.4 L 128.9,298.3 L 130.9,296.4 L 132.8,294.6 L 134.8,293.1 L 136.8,291.7 L 138.8,290.6 L 140.7,289.6 L 142.7,288.9 L 144.7,288.5 L 146.6,288.2 L 148.6,288.2 L 150.6,288.5 L 152.6,288.9 L 154.5,289.6 L 156.5,290.5 L 158.5,291.7 L 160.4,293.0 L 162.4,294.6 L 164.4,296.3 L 166.4,298.3 L 168.3,300.4 L 170.3,302.6 L 172.3,305.0 L 174.2,307.6 L 176.2,310.2 L 178.2,313.0 L 180.2,315.8 L 182.1,318.7 L 184.1,321.7 L 186.1,324.7 L 188.0,327.7 L 190.0,330.8 L 192.0,333.8 L 194.0,336.9 L 195.9,339.9 L 197.9,342.8 L 199.9,345.8 L 201.8,348.6 L 203.8,351.4 L 205.8,354.2 L 207.8,356.8 L 209.7,359.4 L 211.7,361.8 L 213.7,364.2 L 215.6,366.5 L 217.6,368.6 L 219.6,370.7 L 221.6,372.6 L 223.5,374.5 L 225.5,376.3 L 227.5,377.9 L 229.4,379.4 L 231.4,380.9 L 233.4,382.2 L 235.4,383.5 L 237.3,384.7 L 239.3,385.7 L 241.3,386.7 L 243.2,387.7 L 245.2,388.5 L 247.2,389.3 L 249.2,390.0 L 251.1,390.6 L 253.1,391.2 L 255.1,391.7 L 257.0,392.2 L 259.0,392.7 L 261.0,393.0 L 262.9,393.4 L 264.9,393.7 L 266.9,394.0 L 268.9,394.2 L 270.8,394.5 L 272.8,394.7 L 274.8,394.8 L 276.7,395.0 L 278.7,395.1 L 280.7,395.2 L 282.7,395.3 L 284.6,395.4 L 286.6,395.5 L 288.6,395.6 L 290.5,395.6 L 292.5,395.7 L 294.5,395.7 L 296.5,395.8 L 298.4,395.8 L 300.4,395.8 L 302.4,395.9 L 304.3,395.9 L 306.3,395.9 L 308.3,395.9 L 310.3,395.9 L 312.2,395.9 L 314.2,396.0 L 316.2,396.0 L 318.1,396.0 L 320.1,396.0 L 322.1,396.0 L 324.1,396.0 L 326.0,396.0 L 328.0,396.0" fill="none" stroke="#1F4E79" stroke-width="2.1"/>
+<path d="M 54.0,393.6 L 56.0,393.5 L 57.9,393.3 L 59.9,393.1 L 61.9,392.9 L 63.9,392.7 L 65.8,392.4 L 67.8,392.2 L 69.8,392.0 L 71.7,391.7 L 73.7,391.4 L 75.7,391.1 L 77.7,390.8 L 79.6,390.5 L 81.6,390.1 L 83.6,389.8 L 85.5,389.4 L 87.5,389.0 L 89.5,388.6 L 91.5,388.2 L 93.4,387.7 L 95.4,387.3 L 97.4,386.8 L 99.3,386.3 L 101.3,385.7 L 103.3,385.2 L 105.3,384.6 L 107.2,384.0 L 109.2,383.4 L 111.2,382.8 L 113.1,382.2 L 115.1,381.5 L 117.1,380.8 L 119.1,380.1 L 121.0,379.4 L 123.0,378.6 L 125.0,377.8 L 126.9,377.0 L 128.9,376.2 L 130.9,375.4 L 132.8,374.5 L 134.8,373.7 L 136.8,372.8 L 138.8,371.9 L 140.7,370.9 L 142.7,370.0 L 144.7,369.0 L 146.6,368.1 L 148.6,367.1 L 150.6,366.1 L 152.6,365.1 L 154.5,364.1 L 156.5,363.0 L 158.5,362.0 L 160.4,361.0 L 162.4,359.9 L 164.4,358.9 L 166.4,357.8 L 168.3,356.8 L 170.3,355.7 L 172.3,354.7 L 174.2,353.6 L 176.2,352.6 L 178.2,351.6 L 180.2,350.6 L 182.1,349.6 L 184.1,348.6 L 186.1,347.6 L 188.0,346.6 L 190.0,345.7 L 192.0,344.8 L 194.0,343.9 L 195.9,343.0 L 197.9,342.2 L 199.9,341.3 L 201.8,340.6 L 203.8,339.8 L 205.8,339.1 L 207.8,338.4 L 209.7,337.7 L 211.7,337.1 L 213.7,336.5 L 215.6,336.0 L 217.6,335.4 L 219.6,335.0 L 221.6,334.6 L 223.5,334.2 L 225.5,333.8 L 227.5,333.6 L 229.4,333.3 L 231.4,333.1 L 233.4,333.0 L 235.4,332.9 L 237.3,332.8 L 239.3,332.8 L 241.3,332.8 L 243.2,332.9 L 245.2,333.0 L 247.2,333.2 L 249.2,333.4 L 251.1,333.7 L 253.1,334.0 L 255.1,334.4 L 257.0,334.8 L 259.0,335.2 L 261.0,335.7 L 262.9,336.3 L 264.9,336.8 L 266.9,337.4 L 268.9,338.1 L 270.8,338.8 L 272.8,339.5 L 274.8,340.2 L 276.7,341.0 L 278.7,341.8 L 280.7,342.6 L 282.7,343.5 L 284.6,344.4 L 286.6,345.3 L 288.6,346.2 L 290.5,347.2 L 292.5,348.2 L 294.5,349.1 L 296.5,350.1 L 298.4,351.2 L 300.4,352.2 L 302.4,353.2 L 304.3,354.2 L 306.3,355.3 L 308.3,356.3 L 310.3,357.4 L 312.2,358.4 L 314.2,359.5 L 316.2,360.5 L 318.1,361.6 L 320.1,362.6 L 322.1,363.6 L 324.1,364.6 L 326.0,365.7 L 328.0,366.7" fill="none" stroke="#B84A39" stroke-width="2.1"/>
+<line x1="54" y1="396" x2="328" y2="396" stroke="#262626" stroke-width="1.2"/>
+<line x1="54" y1="396" x2="54" y2="246" stroke="#262626" stroke-width="1.2"/>
+<text x="54.0" y="411" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">-2</text>
+<text x="108.8" y="411" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="163.6" y="411" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="218.4" y="411" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="273.2" y="411" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="328.0" y="411" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="191.0" y="432" text-anchor="middle" font-size="11" fill="#262626">MolLogP P(x|y=0) vs P(x|y=1)</text>
+<text x="200" y="246" font-size="10.5" fill="#1F4E79">Soluble (y=0)</text>
+<text x="200" y="262" font-size="10.5" fill="#B84A39">Insoluble (y=1)</text>
+<g filter="url(#sh)"><rect x="366" y="158" width="342" height="300" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="537.0" y="183" text-anchor="middle" font-size="14" fill="#B84A39">Collinearity Trap: 87.1% Extremes!</text>
+<text x="537.0" y="201" text-anchor="middle" font-size="11.5" fill="#666666">Correlated size features push P(y=1|x) to 0.0 &amp; 1.0</text>
+<line x1="382" y1="212" x2="692" y2="212" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="414" y1="388" x2="686" y2="388" stroke="#262626" stroke-width="1.2"/>
+<line x1="414" y1="388" x2="414" y2="240" stroke="#262626" stroke-width="1.2"/>
+<rect x="416.0" y="254.0" width="23.2" height="134.0" rx="2" fill="#B84A39" fill-opacity="0.85"/>
+<text x="427.6" y="249.0" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#B84A39">1138</text>
+<rect x="443.2" y="383.1" width="23.2" height="4.9" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="470.4" y="385.4" width="23.2" height="2.6" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="497.6" y="385.4" width="23.2" height="2.6" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="524.8" y="386.8" width="23.2" height="1.2" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="552.0" y="386.1" width="23.2" height="1.9" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="579.2" y="386.0" width="23.2" height="2.0" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="606.4" y="385.8" width="23.2" height="2.2" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="633.6" y="385.9" width="23.2" height="2.1" rx="2" fill="#5B84B1" fill-opacity="0.55"/>
+<rect x="660.8" y="342.8" width="23.2" height="45.2" rx="2" fill="#B84A39" fill-opacity="0.85"/>
+<text x="672.4" y="337.8" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#B84A39">384</text>
+<text x="414.0" y="403" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">0.0</text>
+<text x="550.0" y="403" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">0.5</text>
+<text x="686.0" y="403" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">1.0</text>
+<text x="550.0" y="422" text-anchor="middle" font-size="11" fill="#262626">Predicted P(logS &lt; −4 | x)</text>
+<text x="550.0" y="442" text-anchor="middle" font-size="10.5" fill="#B84A39">MolWt, HeavyAtom, LabuteASA double-counted!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04a · GaussianNB &amp; Collinearity Diagnostic</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELLS 10–12</span>  </div>  <pre class="code-body" style="font-size:11.6px;"><code>s = df_raw[<span class="tok-st">&quot;SMILES&quot;</span>]
+df = df_raw[~s.<span class="tok-bi">str</span>.contains(r<span class="tok-st">&quot;\.&quot;</span>, na=<span class="tok-kw">False</span>)]
+df = df.dropna(subset=fcols + [<span class="tok-st">&quot;Solubility&quot;</span>])
+y_bin = (df[<span class="tok-st">&quot;Solubility&quot;</span>].values &lt; -<span class="tok-num">4.0</span>).astype(<span class="tok-bi">int</span>)
+Xb_tr, Xb_te, yb_tr, yb_te = train_test_split(
+    df[fcols].values, y_bin, test_size=<span class="tok-num">0.2</span>,
+    stratify=y_bin, random_state=<span class="tok-num">42</span>,
+)
+gnb = GaussianNB().fit(Xb_tr, yb_tr)
+prob_te = gnb.predict_proba(Xb_te)[:, <span class="tok-num">1</span>]
+auc = roc_auc_score(yb_te, prob_te)
+acc = accuracy_score(yb_te, (prob_te &gt;= <span class="tok-num">0.5</span>))
+ext = np.mean((prob_te &lt; <span class="tok-num">0.05</span>) | (prob_te &gt; <span class="tok-num">0.95</span>))
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;AUC={auc:.3f} Acc={acc:.3f} Ext={ext:.1%}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Shape (8438, 17) | AUC=0.881 | Acc=0.809
+Extreme P (&lt;0.05 or &gt;0.95): 87.1% (overconfident!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">COLLINEARITY TRAP · </span>GaussianNB scores AUC = 0.881 in milliseconds, yet 87.1% of predicted probabilities pile near 0 or 1 by double-counting correlated descriptors.</div>
+      </div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Gaussian Process Priors &amp; Kernel Functions" data-notes="为了同时保留不确定性框架又严格刻画输入点之间的相关性，第二部分正式请出高斯过程回归（GPR）：用 Cholesky 分解算出稳健后验，并用 Matérn 核刻画真实材料相变。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Gaussian Process Priors &amp; Kernel Functions</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Cholesky posterior conditioning and encoding non-smooth material phase transitions</p>
+        <p class="div-desc">GP prior f(x) ~ GP(0, k) · cho_factor / cho_solve · Phase-kink Matérn(1.5) vs RBF · WhiteKernel</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Bayes &amp; Naive Bayes</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · GP &amp; Kernels</div><div class="div-step" >03 · Exact GPR &amp; MLE</div><div class="div-step" >04 · 17D AD &amp; Pitfalls</div></div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="GP Prior to Posterior: Cholesky Conditioning &amp; Variance" data-notes="高斯过程把所有可能曲线看成联合高斯分布。工程上我们不用不稳定的直接求逆 np.linalg.inv，而是用 scipy.linalg 的 cho_factor 和 cho_solve 做 Cholesky 分解来求解后验均值和方差。看运行结果：在已测点 x=2.0 处香肠带收窄到 0.135；在空白窗口 x=5.2 处鼓起到 0.949；到了 x=12.0 远方外推区，标准差自动退回先验最大值 1.000 报警。">
+      <h2 class="slide-title">GP Prior to Posterior: Cholesky Conditioning &amp; Variance</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="122" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="36" text-anchor="middle" font-size="14" fill="#1F4E79">GP Prior f(x) ~ GP(0, k): Infinite Family of Smooth Curves Before Data</text>
+<line x1="28" y1="48" x2="692" y2="48" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="66" y="64.8" width="594" height="46.3" fill="#D6E4F0" fill-opacity="0.35"/>
+<line x1="66" y1="88" x2="660" y2="88" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M 66.0,111.2 L 69.7,111.6 L 73.5,111.6 L 77.2,111.6 L 80.9,111.6 L 84.7,111.6 L 88.4,111.6 L 92.2,111.6 L 95.9,111.6 L 99.6,111.6 L 103.4,111.6 L 107.1,111.6 L 110.8,111.6 L 114.6,111.6 L 118.3,111.6 L 122.0,111.6 L 125.8,110.4 L 129.5,108.6 L 133.2,106.7 L 137.0,104.8 L 140.7,102.9 L 144.5,101.1 L 148.2,99.3 L 151.9,97.6 L 155.7,95.9 L 159.4,94.4 L 163.1,93.0 L 166.9,91.8 L 170.6,90.6 L 174.3,89.6 L 178.1,88.8 L 181.8,88.1 L 185.5,87.5 L 189.3,87.0 L 193.0,86.6 L 196.8,86.4 L 200.5,86.3 L 204.2,86.2 L 208.0,86.3 L 211.7,86.4 L 215.4,86.6 L 219.2,86.8 L 222.9,87.1 L 226.6,87.4 L 230.4,87.7 L 234.1,88.0 L 237.8,88.3 L 241.6,88.6 L 245.3,88.8 L 249.1,89.1 L 252.8,89.3 L 256.5,89.4 L 260.3,89.6 L 264.0,89.7 L 267.7,89.7 L 271.5,89.8 L 275.2,89.8 L 278.9,89.7 L 282.7,89.7 L 286.4,89.6 L 290.2,89.5 L 293.9,89.4 L 297.6,89.3 L 301.4,89.2 L 305.1,89.1 L 308.8,89.0 L 312.6,88.8 L 316.3,88.7 L 320.0,88.6 L 323.8,88.5 L 327.5,88.4 L 331.2,88.3 L 335.0,88.3 L 338.7,88.2 L 342.5,88.2 L 346.2,88.2 L 349.9,88.2 L 353.7,88.3 L 357.4,88.3 L 361.1,88.4 L 364.9,88.6 L 368.6,88.7 L 372.3,88.8 L 376.1,89.0 L 379.8,89.1 L 383.5,89.2 L 387.3,89.2 L 391.0,89.2 L 394.8,89.2 L 398.5,89.0 L 402.2,88.8 L 406.0,88.4 L 409.7,88.0 L 413.4,87.4 L 417.2,86.8 L 420.9,86.0 L 424.6,85.2 L 428.4,84.2 L 432.1,83.3 L 435.8,82.2 L 439.6,81.2 L 443.3,80.2 L 447.1,79.2 L 450.8,78.2 L 454.5,77.4 L 458.3,76.6 L 462.0,76.0 L 465.7,75.4 L 469.5,75.1 L 473.2,74.9 L 476.9,74.8 L 480.7,75.0 L 484.4,75.2 L 488.2,75.6 L 491.9,76.2 L 495.6,76.8 L 499.4,77.6 L 503.1,78.4 L 506.8,79.2 L 510.6,80.1 L 514.3,81.0 L 518.0,81.9 L 521.8,82.7 L 525.5,83.4 L 529.2,84.1 L 533.0,84.7 L 536.7,85.2 L 540.5,85.7 L 544.2,86.0 L 547.9,86.3 L 551.7,86.5 L 555.4,86.6 L 559.1,86.7 L 562.9,86.7 L 566.6,86.8 L 570.3,86.8 L 574.1,86.8 L 577.8,86.8 L 581.5,86.8 L 585.3,86.8 L 589.0,86.8 L 592.8,86.9 L 596.5,86.9 L 600.2,87.0 L 604.0,87.1 L 607.7,87.1 L 611.4,87.2 L 615.2,87.2 L 618.9,87.2 L 622.6,87.2 L 626.4,87.2 L 630.1,87.1 L 633.8,87.1 L 637.6,87.0 L 641.3,86.9 L 645.1,86.7 L 648.8,86.6 L 652.5,86.5 L 656.3,86.3 L 660.0,86.2" fill="none" stroke="#5B84B1" stroke-width="1.2" opacity="0.78"/>
+<path d="M 66.0,86.3 L 69.7,85.9 L 73.5,85.6 L 77.2,85.3 L 80.9,85.0 L 84.7,84.7 L 88.4,84.3 L 92.2,83.9 L 95.9,83.5 L 99.6,83.0 L 103.4,82.4 L 107.1,81.7 L 110.8,81.0 L 114.6,80.2 L 118.3,79.4 L 122.0,78.5 L 125.8,77.6 L 129.5,76.7 L 133.2,75.7 L 137.0,74.8 L 140.7,74.0 L 144.5,73.2 L 148.2,72.4 L 151.9,71.8 L 155.7,71.2 L 159.4,70.6 L 163.1,70.2 L 166.9,69.9 L 170.6,69.6 L 174.3,69.5 L 178.1,69.4 L 181.8,69.4 L 185.5,69.5 L 189.3,69.7 L 193.0,70.0 L 196.8,70.4 L 200.5,70.9 L 204.2,71.4 L 208.0,72.1 L 211.7,72.8 L 215.4,73.6 L 219.2,74.5 L 222.9,75.5 L 226.6,76.5 L 230.4,77.6 L 234.1,78.7 L 237.8,79.8 L 241.6,80.9 L 245.3,82.0 L 249.1,83.0 L 252.8,84.0 L 256.5,84.8 L 260.3,85.6 L 264.0,86.3 L 267.7,86.8 L 271.5,87.1 L 275.2,87.4 L 278.9,87.5 L 282.7,87.5 L 286.4,87.3 L 290.2,87.1 L 293.9,86.8 L 297.6,86.5 L 301.4,86.1 L 305.1,85.8 L 308.8,85.4 L 312.6,85.1 L 316.3,84.9 L 320.0,84.7 L 323.8,84.5 L 327.5,84.5 L 331.2,84.6 L 335.0,84.7 L 338.7,84.9 L 342.5,85.1 L 346.2,85.5 L 349.9,85.9 L 353.7,86.4 L 357.4,86.9 L 361.1,87.5 L 364.9,88.1 L 368.6,88.8 L 372.3,89.5 L 376.1,90.3 L 379.8,91.0 L 383.5,91.8 L 387.3,92.6 L 391.0,93.5 L 394.8,94.3 L 398.5,95.0 L 402.2,95.8 L 406.0,96.5 L 409.7,97.1 L 413.4,97.7 L 417.2,98.2 L 420.9,98.5 L 424.6,98.8 L 428.4,99.0 L 432.1,99.1 L 435.8,99.0 L 439.6,98.8 L 443.3,98.6 L 447.1,98.2 L 450.8,97.7 L 454.5,97.1 L 458.3,96.4 L 462.0,95.6 L 465.7,94.8 L 469.5,93.8 L 473.2,92.9 L 476.9,91.9 L 480.7,90.8 L 484.4,89.8 L 488.2,88.8 L 491.9,87.8 L 495.6,86.9 L 499.4,86.0 L 503.1,85.2 L 506.8,84.5 L 510.6,83.9 L 514.3,83.4 L 518.0,83.0 L 521.8,82.7 L 525.5,82.5 L 529.2,82.4 L 533.0,82.3 L 536.7,82.4 L 540.5,82.5 L 544.2,82.6 L 547.9,82.7 L 551.7,82.9 L 555.4,83.0 L 559.1,83.2 L 562.9,83.3 L 566.6,83.4 L 570.3,83.5 L 574.1,83.6 L 577.8,83.6 L 581.5,83.7 L 585.3,83.8 L 589.0,83.9 L 592.8,84.1 L 596.5,84.3 L 600.2,84.6 L 604.0,85.0 L 607.7,85.4 L 611.4,86.0 L 615.2,86.6 L 618.9,87.3 L 622.6,88.1 L 626.4,89.0 L 630.1,90.0 L 633.8,91.0 L 637.6,92.1 L 641.3,93.2 L 645.1,94.3 L 648.8,95.4 L 652.5,96.5 L 656.3,97.6 L 660.0,98.7" fill="none" stroke="#D9887A" stroke-width="1.2" opacity="0.78"/>
+<path d="M 66.0,97.9 L 69.7,97.5 L 73.5,97.0 L 77.2,96.6 L 80.9,96.2 L 84.7,95.8 L 88.4,95.4 L 92.2,95.0 L 95.9,94.6 L 99.6,94.3 L 103.4,93.9 L 107.1,93.5 L 110.8,93.2 L 114.6,92.9 L 118.3,92.5 L 122.0,92.3 L 125.8,92.0 L 129.5,91.8 L 133.2,91.6 L 137.0,91.4 L 140.7,91.3 L 144.5,91.1 L 148.2,91.0 L 151.9,90.9 L 155.7,90.8 L 159.4,90.7 L 163.1,90.6 L 166.9,90.5 L 170.6,90.3 L 174.3,90.1 L 178.1,90.0 L 181.8,89.7 L 185.5,89.5 L 189.3,89.3 L 193.0,89.1 L 196.8,88.9 L 200.5,88.7 L 204.2,88.6 L 208.0,88.5 L 211.7,88.5 L 215.4,88.6 L 219.2,88.7 L 222.9,88.9 L 226.6,89.2 L 230.4,89.6 L 234.1,90.0 L 237.8,90.5 L 241.6,91.0 L 245.3,91.5 L 249.1,92.0 L 252.8,92.5 L 256.5,92.9 L 260.3,93.2 L 264.0,93.4 L 267.7,93.4 L 271.5,93.4 L 275.2,93.2 L 278.9,92.8 L 282.7,92.3 L 286.4,91.6 L 290.2,90.8 L 293.9,89.9 L 297.6,88.9 L 301.4,87.8 L 305.1,86.6 L 308.8,85.5 L 312.6,84.4 L 316.3,83.2 L 320.0,82.2 L 323.8,81.2 L 327.5,80.4 L 331.2,79.6 L 335.0,79.0 L 338.7,78.5 L 342.5,78.2 L 346.2,78.0 L 349.9,77.9 L 353.7,78.0 L 357.4,78.3 L 361.1,78.6 L 364.9,79.1 L 368.6,79.7 L 372.3,80.4 L 376.1,81.2 L 379.8,82.0 L 383.5,82.9 L 387.3,83.9 L 391.0,84.8 L 394.8,85.8 L 398.5,86.8 L 402.2,87.8 L 406.0,88.7 L 409.7,89.7 L 413.4,90.6 L 417.2,91.4 L 420.9,92.2 L 424.6,93.0 L 428.4,93.7 L 432.1,94.3 L 435.8,94.9 L 439.6,95.4 L 443.3,95.9 L 447.1,96.3 L 450.8,96.6 L 454.5,96.8 L 458.3,96.9 L 462.0,97.0 L 465.7,96.9 L 469.5,96.8 L 473.2,96.5 L 476.9,96.2 L 480.7,95.7 L 484.4,95.2 L 488.2,94.5 L 491.9,93.7 L 495.6,92.9 L 499.4,92.0 L 503.1,91.0 L 506.8,90.0 L 510.6,88.9 L 514.3,87.8 L 518.0,86.8 L 521.8,85.7 L 525.5,84.7 L 529.2,83.7 L 533.0,82.8 L 536.7,82.0 L 540.5,81.3 L 544.2,80.6 L 547.9,80.1 L 551.7,79.7 L 555.4,79.4 L 559.1,79.2 L 562.9,79.2 L 566.6,79.3 L 570.3,79.5 L 574.1,79.9 L 577.8,80.5 L 581.5,81.2 L 585.3,82.1 L 589.0,83.1 L 592.8,84.3 L 596.5,85.6 L 600.2,87.1 L 604.0,88.7 L 607.7,90.4 L 611.4,92.2 L 615.2,94.2 L 618.9,96.1 L 622.6,98.1 L 626.4,100.1 L 630.1,102.1 L 633.8,104.0 L 637.6,105.9 L 641.3,107.5 L 645.1,109.1 L 648.8,110.4 L 652.5,111.6 L 656.3,111.6 L 660.0,111.6" fill="none" stroke="#5B84B1" stroke-width="1.2" opacity="0.78"/>
+<path d="M 66.0,103.7 L 69.7,103.3 L 73.5,102.9 L 77.2,102.4 L 80.9,101.9 L 84.7,101.4 L 88.4,100.8 L 92.2,100.3 L 95.9,99.7 L 99.6,99.1 L 103.4,98.5 L 107.1,97.8 L 110.8,97.1 L 114.6,96.4 L 118.3,95.7 L 122.0,94.9 L 125.8,94.0 L 129.5,93.1 L 133.2,92.1 L 137.0,91.0 L 140.7,89.9 L 144.5,88.8 L 148.2,87.6 L 151.9,86.4 L 155.7,85.1 L 159.4,83.9 L 163.1,82.7 L 166.9,81.5 L 170.6,80.4 L 174.3,79.4 L 178.1,78.4 L 181.8,77.6 L 185.5,76.9 L 189.3,76.4 L 193.0,76.0 L 196.8,75.7 L 200.5,75.5 L 204.2,75.5 L 208.0,75.6 L 211.7,75.8 L 215.4,76.1 L 219.2,76.4 L 222.9,76.8 L 226.6,77.2 L 230.4,77.6 L 234.1,77.9 L 237.8,78.2 L 241.6,78.5 L 245.3,78.7 L 249.1,78.8 L 252.8,78.8 L 256.5,78.8 L 260.3,78.7 L 264.0,78.6 L 267.7,78.4 L 271.5,78.2 L 275.2,78.0 L 278.9,77.8 L 282.7,77.5 L 286.4,77.4 L 290.2,77.2 L 293.9,77.1 L 297.6,77.1 L 301.4,77.1 L 305.1,77.2 L 308.8,77.4 L 312.6,77.6 L 316.3,77.9 L 320.0,78.2 L 323.8,78.7 L 327.5,79.2 L 331.2,79.7 L 335.0,80.4 L 338.7,81.1 L 342.5,81.9 L 346.2,82.7 L 349.9,83.6 L 353.7,84.6 L 357.4,85.7 L 361.1,86.8 L 364.9,87.9 L 368.6,89.1 L 372.3,90.3 L 376.1,91.5 L 379.8,92.6 L 383.5,93.7 L 387.3,94.8 L 391.0,95.8 L 394.8,96.7 L 398.5,97.4 L 402.2,98.1 L 406.0,98.5 L 409.7,98.8 L 413.4,99.0 L 417.2,98.9 L 420.9,98.7 L 424.6,98.4 L 428.4,97.8 L 432.1,97.2 L 435.8,96.4 L 439.6,95.5 L 443.3,94.5 L 447.1,93.5 L 450.8,92.4 L 454.5,91.4 L 458.3,90.4 L 462.0,89.4 L 465.7,88.4 L 469.5,87.6 L 473.2,86.8 L 476.9,86.1 L 480.7,85.5 L 484.4,85.1 L 488.2,84.7 L 491.9,84.4 L 495.6,84.1 L 499.4,83.9 L 503.1,83.8 L 506.8,83.7 L 510.6,83.7 L 514.3,83.6 L 518.0,83.5 L 521.8,83.4 L 525.5,83.3 L 529.2,83.1 L 533.0,82.8 L 536.7,82.4 L 540.5,82.0 L 544.2,81.5 L 547.9,80.9 L 551.7,80.3 L 555.4,79.6 L 559.1,78.9 L 562.9,78.1 L 566.6,77.3 L 570.3,76.5 L 574.1,75.7 L 577.8,75.0 L 581.5,74.4 L 585.3,73.9 L 589.0,73.4 L 592.8,73.1 L 596.5,72.9 L 600.2,72.8 L 604.0,72.9 L 607.7,73.1 L 611.4,73.5 L 615.2,74.0 L 618.9,74.5 L 622.6,75.2 L 626.4,75.9 L 630.1,76.7 L 633.8,77.5 L 637.6,78.4 L 641.3,79.2 L 645.1,80.0 L 648.8,80.8 L 652.5,81.5 L 656.3,82.2 L 660.0,82.8" fill="none" stroke="#D9887A" stroke-width="1.2" opacity="0.78"/>
+<text x="654" y="68" text-anchor="end" font-size="10.5" fill="#1F4E79">±1.96σ prior = ±1.96 everywhere</text>
+<line x1="360" y1="132" x2="360" y2="152" stroke="#B84A39" stroke-width="1.7" marker-end="url(#aCoral)"/>
+<text x="372" y="146" font-size="11" fill="#B84A39">Condition via Cholesky (cho_factor / cho_solve)</text>
+<g filter="url(#sh)"><rect x="12" y="156" width="696" height="302" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="181" text-anchor="middle" font-size="14" fill="#1F4E79">GP Posterior μ(x) ± 1.96σ(x): The Uncertainty Sausage</text>
+<text x="360.0" y="199" text-anchor="middle" font-size="11.5" fill="#666666">Variance pinches at measured data, bulges in gaps, and reverts to prior far away</text>
+<line x1="28" y1="210" x2="692" y2="210" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="66" y1="316" x2="660" y2="316" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="66" y1="405.0" x2="660" y2="405.0" stroke="#262626" stroke-width="1.2"/>
+<line x1="66" y1="405.0" x2="66" y2="227.0" stroke="#262626" stroke-width="1.2"/>
+<path d="M 66.0,255.7 69.7,257.7 73.5,259.8 77.2,261.8 80.9,263.8 84.7,265.8 88.4,267.6 92.2,269.2 95.9,270.6 99.6,271.6 103.4,272.3 107.1,272.5 110.8,272.1 114.6,271.3 118.3,270.2 122.0,269.0 125.8,267.9 129.5,267.0 133.2,266.4 137.0,266.2 140.7,266.4 144.5,266.9 148.2,267.8 151.9,268.8 155.7,270.1 159.4,271.6 163.1,273.2 166.9,274.9 170.6,276.9 174.3,279.0 178.1,281.4 181.8,283.9 185.5,286.7 189.3,289.6 193.0,292.5 196.8,295.2 200.5,297.6 204.2,299.5 208.0,300.6 211.7,300.9 215.4,300.6 219.2,299.6 222.9,298.1 226.6,296.1 230.4,293.8 234.1,291.2 237.8,288.3 241.6,285.3 245.3,282.1 249.1,278.9 252.8,275.7 256.5,272.5 260.3,269.3 264.0,266.2 267.7,263.3 271.5,260.5 275.2,257.8 278.9,255.3 282.7,252.9 286.4,250.7 290.2,248.7 293.9,246.8 297.6,245.1 301.4,243.6 305.1,242.2 308.8,241.0 312.6,239.9 316.3,239.0 320.0,238.3 323.8,237.7 327.5,237.3 331.2,237.1 335.0,237.1 338.7,237.4 342.5,237.8 346.2,238.4 349.9,239.3 353.7,240.5 357.4,241.8 361.1,243.4 364.9,245.2 368.6,247.2 372.3,249.4 376.1,251.7 379.8,254.2 383.5,256.7 387.3,259.2 391.0,261.7 394.8,263.9 398.5,265.9 402.2,267.5 406.0,268.4 409.7,268.7 413.4,268.4 417.2,267.8 420.9,267.2 424.6,266.8 428.4,266.7 432.1,267.0 435.8,267.7 439.6,268.9 443.3,270.2 447.1,271.7 450.8,273.0 454.5,273.9 458.3,274.1 462.0,273.5 465.7,272.3 469.5,270.6 473.2,268.6 476.9,266.4 480.7,264.1 484.4,261.6 488.2,259.2 491.9,256.8 495.6,254.5 499.4,252.3 503.1,250.2 506.8,248.3 510.6,246.6 514.3,245.0 518.0,243.6 521.8,242.4 525.5,241.3 529.2,240.4 533.0,239.7 536.7,239.1 540.5,238.6 544.2,238.2 547.9,238.0 551.7,237.8 555.4,237.7 559.1,237.6 562.9,237.6 566.6,237.6 570.3,237.6 574.1,237.7 577.8,237.7 581.5,237.8 585.3,237.9 589.0,238.0 592.8,238.0 596.5,238.1 600.2,238.1 604.0,238.2 607.7,238.2 611.4,238.3 615.2,238.3 618.9,238.3 622.6,238.4 626.4,238.4 630.1,238.4 633.8,238.4 637.6,238.4 641.3,238.4 645.1,238.4 648.8,238.4 652.5,238.5 656.3,238.5 660.0,238.5 L 660.0,393.5 656.3,393.5 652.5,393.5 648.8,393.5 645.1,393.5 641.3,393.5 637.6,393.5 633.8,393.5 630.1,393.5 626.4,393.4 622.6,393.4 618.9,393.4 615.2,393.3 611.4,393.3 607.7,393.2 604.0,393.2 600.2,393.1 596.5,393.0 592.8,392.9 589.0,392.7 585.3,392.5 581.5,392.3 577.8,392.0 574.1,391.7 570.3,391.3 566.6,390.8 562.9,390.2 559.1,389.5 555.4,388.7 551.7,387.7 547.9,386.6 544.2,385.3 540.5,383.7 536.7,382.0 533.0,380.0 529.2,377.8 525.5,375.2 521.8,372.4 518.0,369.3 514.3,365.9 510.6,362.1 506.8,358.1 503.1,353.8 499.4,349.3 495.6,344.5 491.9,339.5 488.2,334.4 484.4,329.2 480.7,324.0 476.9,318.8 473.2,313.8 469.5,309.0 465.7,304.6 462.0,300.8 458.3,297.7 454.5,295.5 450.8,294.1 447.1,293.4 443.3,293.0 439.6,292.8 435.8,292.5 432.1,292.2 428.4,291.6 424.6,291.0 420.9,290.4 417.2,289.8 413.4,289.6 409.7,290.0 406.0,291.2 402.2,293.5 398.5,296.5 394.8,300.3 391.0,304.6 387.3,309.3 383.5,314.3 379.8,319.4 376.1,324.6 372.3,329.8 368.6,335.0 364.9,340.0 361.1,344.9 357.4,349.7 353.7,354.2 349.9,358.5 346.2,362.5 342.5,366.3 338.7,369.7 335.0,372.9 331.2,375.9 327.5,378.6 323.8,381.0 320.0,383.1 316.3,385.1 312.6,386.7 308.8,388.2 305.1,389.4 301.4,390.4 297.6,391.1 293.9,391.6 290.2,391.9 286.4,391.9 282.7,391.6 278.9,391.0 275.2,390.0 271.5,388.8 267.7,387.2 264.0,385.3 260.3,383.0 256.5,380.3 252.8,377.3 249.1,373.9 245.3,370.2 241.6,366.2 237.8,361.9 234.1,357.3 230.4,352.6 226.6,347.8 222.9,342.9 219.2,338.1 215.4,333.4 211.7,329.0 208.0,324.9 204.2,321.4 200.5,318.3 196.8,315.6 193.0,313.2 189.3,310.8 185.5,308.4 181.8,306.0 178.1,303.6 174.3,301.1 170.6,298.7 166.9,296.4 163.1,294.4 159.4,292.6 155.7,291.1 151.9,290.0 148.2,289.2 144.5,288.7 140.7,288.5 137.0,288.4 133.2,288.5 129.5,288.7 125.8,289.1 122.0,289.7 118.3,290.6 114.6,291.9 110.8,293.9 107.1,296.6 103.4,300.0 99.6,304.1 95.9,308.6 92.2,313.5 88.4,318.7 84.7,324.0 80.9,329.4 77.2,334.8 73.5,340.1 69.7,345.3 66.0,350.2 Z" fill="#D6E4F0" fill-opacity="0.65"/>
+<path d="M 66.0,303.0 L 69.7,301.5 L 73.5,299.9 L 77.2,298.3 L 80.9,296.6 L 84.7,294.9 L 88.4,293.1 L 92.2,291.4 L 95.9,289.6 L 99.6,287.8 L 103.4,286.2 L 107.1,284.5 L 110.8,283.0 L 114.6,281.6 L 118.3,280.4 L 122.0,279.4 L 125.8,278.5 L 129.5,277.9 L 133.2,277.5 L 137.0,277.3 L 140.7,277.4 L 144.5,277.8 L 148.2,278.5 L 151.9,279.4 L 155.7,280.6 L 159.4,282.1 L 163.1,283.8 L 166.9,285.7 L 170.6,287.8 L 174.3,290.0 L 178.1,292.5 L 181.8,295.0 L 185.5,297.6 L 189.3,300.2 L 193.0,302.8 L 196.8,305.4 L 200.5,308.0 L 204.2,310.4 L 208.0,312.8 L 211.7,315.0 L 215.4,317.0 L 219.2,318.8 L 222.9,320.5 L 226.6,322.0 L 230.4,323.2 L 234.1,324.3 L 237.8,325.1 L 241.6,325.7 L 245.3,326.2 L 249.1,326.4 L 252.8,326.5 L 256.5,326.4 L 260.3,326.1 L 264.0,325.7 L 267.7,325.2 L 271.5,324.6 L 275.2,323.9 L 278.9,323.1 L 282.7,322.2 L 286.4,321.3 L 290.2,320.3 L 293.9,319.2 L 297.6,318.1 L 301.4,317.0 L 305.1,315.8 L 308.8,314.6 L 312.6,313.3 L 316.3,312.0 L 320.0,310.7 L 323.8,309.3 L 327.5,307.9 L 331.2,306.5 L 335.0,305.0 L 338.7,303.5 L 342.5,302.0 L 346.2,300.5 L 349.9,298.9 L 353.7,297.3 L 357.4,295.8 L 361.1,294.2 L 364.9,292.6 L 368.6,291.1 L 372.3,289.6 L 376.1,288.2 L 379.8,286.8 L 383.5,285.5 L 387.3,284.3 L 391.0,283.1 L 394.8,282.1 L 398.5,281.2 L 402.2,280.5 L 406.0,279.8 L 409.7,279.4 L 413.4,279.0 L 417.2,278.8 L 420.9,278.8 L 424.6,278.9 L 428.4,279.2 L 432.1,279.6 L 435.8,280.1 L 439.6,280.8 L 443.3,281.6 L 447.1,282.5 L 450.8,283.6 L 454.5,284.7 L 458.3,285.9 L 462.0,287.1 L 465.7,288.5 L 469.5,289.8 L 473.2,291.2 L 476.9,292.6 L 480.7,294.0 L 484.4,295.4 L 488.2,296.8 L 491.9,298.2 L 495.6,299.5 L 499.4,300.8 L 503.1,302.0 L 506.8,303.2 L 510.6,304.3 L 514.3,305.4 L 518.0,306.4 L 521.8,307.4 L 525.5,308.3 L 529.2,309.1 L 533.0,309.8 L 536.7,310.5 L 540.5,311.2 L 544.2,311.8 L 547.9,312.3 L 551.7,312.8 L 555.4,313.2 L 559.1,313.6 L 562.9,313.9 L 566.6,314.2 L 570.3,314.4 L 574.1,314.7 L 577.8,314.9 L 581.5,315.0 L 585.3,315.2 L 589.0,315.3 L 592.8,315.4 L 596.5,315.5 L 600.2,315.6 L 604.0,315.7 L 607.7,315.7 L 611.4,315.8 L 615.2,315.8 L 618.9,315.9 L 622.6,315.9 L 626.4,315.9 L 630.1,315.9 L 633.8,315.9 L 637.6,316.0 L 641.3,316.0 L 645.1,316.0 L 648.8,316.0 L 652.5,316.0 L 656.3,316.0 L 660.0,316.0" fill="none" stroke="#1F4E79" stroke-width="2.3"/>
+<circle cx="111.7" cy="282.7" r="4.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.4"/>
+<circle cx="157.4" cy="280.0" r="4.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.4"/>
+<circle cx="203.1" cy="310.4" r="4.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.4"/>
+<circle cx="408.7" cy="278.9" r="4.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.4"/>
+<circle cx="454.4" cy="284.4" r="4.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.4"/>
+<line x1="157.4" y1="270.8" x2="157.4" y2="291.7" stroke="#1F4E79" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="157.4" y="264" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">x=2.0: σ=0.135</text>
+<line x1="303.6" y1="242.7" x2="303.6" y2="389.8" stroke="#B84A39" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="303.6" y="234" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">x=5.2: σ=0.949</text>
+<line x1="614.3" y1="238.3" x2="614.3" y2="393.3" stroke="#B84A39" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="592.0" y="234" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">x=12.0: σ=1.000</text>
+<text x="66.0" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="157.4" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="248.8" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="340.2" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="431.5" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="522.9" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="614.3" y="421.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">12</text>
+<text x="363.0" y="446" text-anchor="middle" font-size="11.5" fill="#262626">Design coordinate x (observed vs. gap vs. far extrapolation)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04a · Cholesky GPR Posterior (Cell 18)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 18</span>  </div>  <pre class="code-body" style="font-size:11.8px;"><code><span class="tok-kw">from</span> scipy.linalg <span class="tok-kw">import</span> cho_factor, cho_solve
+
+K = rbf_k(x_obs, x_obs) + <span class="tok-num">0.02</span> * np.eye(<span class="tok-num">5</span>)
+c_fac = cho_factor(K, lower=<span class="tok-kw">True</span>)
+alpha = cho_solve(c_fac, y_obs)
+
+xq = np.array([<span class="tok-num">2.0</span>, <span class="tok-num">5.2</span>, <span class="tok-num">12.0</span>])
+ks = rbf_k(xq, x_obs)
+V = cho_solve(c_fac, ks.T)
+mu_q = ks @ alpha
+var_q = np.maximum(<span class="tok-num">1.0</span> - np.<span class="tok-bi">sum</span>(ks * V.T, <span class="tok-num">1</span>), <span class="tok-num">0.0</span>)
+std_q = np.sqrt(var_q)
+<span class="tok-kw">for</span> x, m, s <span class="tok-kw">in</span> <span class="tok-bi">zip</span>(xq, mu_q, std_q):
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;x={x:4.1f} | mu={m:+.3f} | s={s:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>x= 2.0 | mu=+0.878 | s=0.135  (observed)
+x= 5.2 | mu=-0.007 | s=0.949  (blank gap)
+x=12.0 | mu=+0.005 | s=1.000  (extrapol.)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CHOLESKY SOLVE · </span>Using cho_factor / cho_solve avoids unstable matrix inversion; conditioning pinches σ(x) at data and inflates it in gaps and OOD regions.</div>
+      </div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Kernels k(x, x&#x27;): Phase-Transition Kinks &amp; WhiteKernel" data-notes="核函数决定了材料性质曲面的光滑性格。很多教材默认教 RBF 核，但它在 x=5.0 处出现晶体相变折角时往往会过度平滑。左上方 Cell 25 的实测对比清楚表明：在带相变折角的曲线上，Matérn (ν=1.5) 拿到了最低的真实 RMSE 0.049，既胜过太粗糙的 ν=0.5（0.077），也胜过过度光滑的 RBF（0.053）。因此材料科学默认首选 ConstantKernel 乘 Matérn 1.5 再加上 WhiteKernel。">
+      <h2 class="slide-title">Kernels k(x, x&#x27;): Phase-Transition Kinks &amp; WhiteKernel</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="224" height="274" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="124.0" y="33" text-anchor="middle" font-size="14" fill="#666666">Matérn (ν=0.5)</text>
+<text x="124.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Rough; noisy band</text>
+<line x1="28" y1="62" x2="220" y2="62" stroke="#666666" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="136" width="180" height="102" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<line x1="124.0" y1="136" x2="124.0" y2="238" stroke="#B84A39" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="128.0" y="148" font-size="9.5" fill="#B84A39">kink x=5</text>
+<path d="M 34.0,163.5 35.1,164.5 36.3,165.7 37.4,166.9 38.5,168.3 39.7,169.9 40.8,171.9 41.9,174.5 43.1,179.1 44.2,173.5 45.3,170.6 46.5,168.6 47.6,167.1 48.7,166.1 49.8,165.5 51.0,165.5 52.1,166.0 53.2,167.9 54.4,167.3 55.5,164.4 56.6,162.8 57.8,161.8 58.9,161.4 60.0,161.4 61.2,161.8 62.3,162.8 63.4,164.6 64.6,169.4 65.7,164.9 66.8,163.2 68.0,162.4 69.1,162.2 70.2,162.4 71.4,163.0 72.5,164.2 73.6,165.9 74.8,168.9 75.9,169.4 77.0,165.9 78.2,163.8 79.3,162.4 80.4,161.5 81.5,161.0 82.7,161.0 83.8,161.5 84.9,162.8 86.1,166.4 87.2,162.0 88.3,159.1 89.5,157.1 90.6,155.7 91.7,154.7 92.9,154.2 94.0,154.1 95.1,154.7 96.3,156.3 97.4,156.7 98.5,152.3 99.7,149.6 100.8,147.5 101.9,145.9 103.1,144.8 104.2,144.1 105.3,143.9 106.5,144.6 107.6,147.1 108.7,143.9 109.8,141.4 111.0,139.8 112.1,138.9 113.2,138.3 114.4,138.3 115.5,138.7 116.6,139.7 117.8,141.7 118.9,143.6 120.0,140.6 121.2,139.4 122.3,138.9 123.4,138.9 124.6,139.4 125.7,140.3 126.8,141.7 128.0,143.9 129.1,147.8 130.2,147.5 131.4,147.3 132.5,148.2 133.6,149.6 134.8,151.5 135.9,153.9 137.0,156.7 138.2,160.1 139.3,164.5 140.4,169.0 141.5,165.4 142.7,163.7 143.8,162.9 144.9,162.5 146.1,162.6 147.2,163.1 148.3,164.2 149.5,165.9 150.6,169.2 151.7,168.7 152.9,167.4 154.0,167.2 155.1,167.7 156.3,168.6 157.4,169.9 158.5,171.7 159.7,174.1 160.8,177.4 161.9,182.1 163.1,178.5 164.2,177.2 165.3,176.8 166.5,176.9 167.6,177.4 168.7,178.4 169.8,179.9 171.0,182.0 172.1,185.6 173.2,186.1 174.4,184.9 175.5,184.9 176.6,185.5 177.8,186.7 178.9,188.3 180.0,190.3 181.2,192.9 182.3,196.4 183.4,202.7 184.6,199.3 185.7,198.9 186.8,199.4 188.0,200.4 189.1,201.9 190.2,203.8 191.4,206.3 192.5,209.3 193.6,213.7 194.8,215.2 195.9,213.5 197.0,213.2 198.2,213.5 199.3,214.3 200.4,215.6 201.5,217.3 202.7,219.6 203.8,222.7 204.9,228.6 206.1,223.6 207.2,220.7 208.3,218.4 209.5,216.4 210.6,214.7 211.7,213.1 212.9,211.7 214.0,210.3 L 214.0,236.4 212.9,236.4 211.7,236.4 210.6,236.4 209.5,236.4 208.3,236.4 207.2,236.4 206.1,236.0 204.9,231.5 203.8,235.0 202.7,235.8 201.5,235.7 200.4,235.1 199.3,234.0 198.2,232.5 197.0,230.5 195.9,227.9 194.8,223.9 193.6,222.6 192.5,223.8 191.4,223.6 190.2,222.9 189.1,221.6 188.0,219.9 186.8,217.8 185.7,215.1 184.6,211.5 183.4,204.9 182.3,208.3 181.2,208.9 180.0,208.6 178.9,207.7 177.8,206.4 176.6,204.6 175.5,202.4 174.4,199.5 173.2,195.4 172.1,193.8 171.0,196.1 169.8,197.1 168.7,197.3 167.6,197.1 166.5,196.4 165.3,195.3 164.2,193.6 163.1,191.2 161.9,186.4 160.8,188.9 159.7,189.8 158.5,189.8 157.4,189.3 156.3,188.3 155.1,186.8 154.0,184.9 152.9,182.4 151.7,178.7 150.6,176.6 149.5,179.7 148.3,181.2 147.2,182.0 146.1,182.2 144.9,182.1 143.8,181.5 142.7,180.3 141.5,178.4 140.4,174.6 139.3,175.5 138.2,175.6 137.0,174.7 135.9,173.2 134.8,171.3 133.6,168.9 132.5,166.0 131.4,162.5 130.2,158.0 129.1,154.3 128.0,157.3 126.8,158.5 125.7,159.0 124.6,159.0 123.4,158.5 122.3,157.6 121.2,156.2 120.0,154.0 118.9,150.1 117.8,152.2 116.6,154.9 115.5,156.5 114.4,157.5 113.2,158.1 112.1,158.2 111.0,157.8 109.8,156.9 108.7,154.9 107.6,152.7 106.5,157.6 105.3,160.5 104.2,162.7 103.1,164.4 101.9,165.6 100.8,166.3 99.7,166.6 98.5,166.1 97.4,164.1 96.3,166.3 95.1,169.6 94.0,171.8 92.9,173.3 91.7,174.4 90.6,175.1 89.5,175.2 88.3,174.8 87.2,173.5 86.1,170.7 84.9,175.4 83.8,177.9 82.7,179.5 81.5,180.6 80.4,181.2 79.3,181.4 78.2,181.0 77.0,180.0 75.9,177.6 74.8,178.3 73.6,180.6 72.5,181.7 71.4,182.1 70.2,182.1 69.1,181.6 68.0,180.7 66.8,179.2 65.7,176.9 64.6,171.7 63.4,176.8 62.3,178.9 61.2,180.2 60.0,180.8 58.9,181.1 57.8,180.9 56.6,180.2 55.5,178.8 54.4,176.2 53.2,176.6 52.1,180.4 51.0,182.8 49.8,184.6 48.7,185.8 47.6,186.6 46.5,187.0 45.3,186.8 44.2,185.8 43.1,182.0 41.9,186.9 40.8,189.6 39.7,191.6 38.5,193.3 37.4,194.8 36.3,196.2 35.1,197.4 34.0,198.5 Z" fill="#D6E4F0" fill-opacity="0.55"/>
+<path d="M 34.0,187.8 L 35.1,186.9 L 36.3,185.9 L 37.4,185.0 L 38.5,184.1 L 39.7,183.2 L 40.8,182.3 L 41.9,181.5 L 43.1,180.7 L 44.2,179.9 L 45.3,179.2 L 46.5,178.5 L 47.6,177.9 L 48.7,177.3 L 49.8,176.8 L 51.0,176.3 L 52.1,175.9 L 53.2,175.5 L 54.4,175.2 L 55.5,174.9 L 56.6,174.6 L 57.8,174.4 L 58.9,174.3 L 60.0,174.1 L 61.2,174.0 L 62.3,173.9 L 63.4,173.8 L 64.6,173.7 L 65.7,173.7 L 66.8,173.6 L 68.0,173.5 L 69.1,173.4 L 70.2,173.3 L 71.4,173.2 L 72.5,173.0 L 73.6,172.8 L 74.8,172.6 L 75.9,172.3 L 77.0,172.0 L 78.2,171.7 L 79.3,171.3 L 80.4,170.8 L 81.5,170.3 L 82.7,169.8 L 83.8,169.2 L 84.9,168.5 L 86.1,167.8 L 87.2,167.1 L 88.3,166.3 L 89.5,165.5 L 90.6,164.6 L 91.7,163.7 L 92.9,162.8 L 94.0,161.9 L 95.1,161.0 L 96.3,160.0 L 97.4,159.1 L 98.5,158.1 L 99.7,157.2 L 100.8,156.3 L 101.9,155.4 L 103.1,154.5 L 104.2,153.6 L 105.3,152.8 L 106.5,152.0 L 107.6,151.3 L 108.7,150.6 L 109.8,150.0 L 111.0,149.3 L 112.1,148.8 L 113.2,148.3 L 114.4,147.8 L 115.5,147.4 L 116.6,147.1 L 117.8,146.8 L 118.9,146.5 L 120.0,146.3 L 121.2,146.1 L 122.3,145.9 L 123.4,145.8 L 124.6,146.5 L 125.7,148.0 L 126.8,149.6 L 128.0,151.1 L 129.1,152.7 L 130.2,154.3 L 131.4,155.8 L 132.5,157.3 L 133.6,158.8 L 134.8,160.3 L 135.9,161.8 L 137.0,163.2 L 138.2,164.6 L 139.3,165.9 L 140.4,167.2 L 141.5,168.5 L 142.7,169.7 L 143.8,170.8 L 144.9,171.9 L 146.1,173.0 L 147.2,174.0 L 148.3,174.9 L 149.5,175.8 L 150.6,176.7 L 151.7,177.5 L 152.9,178.3 L 154.0,179.1 L 155.1,179.8 L 156.3,180.6 L 157.4,181.2 L 158.5,181.9 L 159.7,182.6 L 160.8,183.3 L 161.9,184.0 L 163.1,184.7 L 164.2,185.4 L 165.3,186.1 L 166.5,186.9 L 167.6,187.7 L 168.7,188.5 L 169.8,189.4 L 171.0,190.3 L 172.1,191.3 L 173.2,192.3 L 174.4,193.3 L 175.5,194.4 L 176.6,195.6 L 177.8,196.8 L 178.9,198.0 L 180.0,199.3 L 181.2,200.6 L 182.3,202.0 L 183.4,203.4 L 184.6,204.9 L 185.7,206.4 L 186.8,207.9 L 188.0,209.4 L 189.1,211.0 L 190.2,212.5 L 191.4,214.1 L 192.5,215.6 L 193.6,217.2 L 194.8,218.7 L 195.9,220.3 L 197.0,221.8 L 198.2,223.2 L 199.3,224.7 L 200.4,226.1 L 201.5,227.4 L 202.7,228.7 L 203.8,230.0 L 204.9,231.2 L 206.1,232.4 L 207.2,233.5 L 208.3,234.6 L 209.5,235.6 L 210.6,236.6 L 211.7,237.6 L 212.9,238.5 L 214.0,239.3" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 2"/>
+<path d="M 34.0,181.0 L 35.1,181.0 L 36.3,180.9 L 37.4,180.9 L 38.5,180.8 L 39.7,180.8 L 40.8,180.7 L 41.9,180.7 L 43.1,180.6 L 44.2,179.7 L 45.3,178.7 L 46.5,177.8 L 47.6,176.9 L 48.7,176.0 L 49.8,175.0 L 51.0,174.1 L 52.1,173.2 L 53.2,172.3 L 54.4,171.8 L 55.5,171.6 L 56.6,171.5 L 57.8,171.4 L 58.9,171.2 L 60.0,171.1 L 61.2,171.0 L 62.3,170.8 L 63.4,170.7 L 64.6,170.6 L 65.7,170.9 L 66.8,171.2 L 68.0,171.6 L 69.1,171.9 L 70.2,172.2 L 71.4,172.6 L 72.5,172.9 L 73.6,173.3 L 74.8,173.6 L 75.9,173.5 L 77.0,173.0 L 78.2,172.4 L 79.3,171.9 L 80.4,171.3 L 81.5,170.8 L 82.7,170.2 L 83.8,169.7 L 84.9,169.1 L 86.1,168.6 L 87.2,167.8 L 88.3,167.0 L 89.5,166.2 L 90.6,165.4 L 91.7,164.6 L 92.9,163.7 L 94.0,162.9 L 95.1,162.1 L 96.3,161.3 L 97.4,160.4 L 98.5,159.2 L 99.7,158.1 L 100.8,156.9 L 101.9,155.7 L 103.1,154.6 L 104.2,153.4 L 105.3,152.2 L 106.5,151.1 L 107.6,149.9 L 108.7,149.4 L 109.8,149.1 L 111.0,148.8 L 112.1,148.5 L 113.2,148.2 L 114.4,147.9 L 115.5,147.6 L 116.6,147.3 L 117.8,146.9 L 118.9,146.8 L 120.0,147.3 L 121.2,147.8 L 122.3,148.3 L 123.4,148.7 L 124.6,149.2 L 125.7,149.7 L 126.8,150.1 L 128.0,150.6 L 129.1,151.1 L 130.2,152.8 L 131.4,154.9 L 132.5,157.1 L 133.6,159.2 L 134.8,161.4 L 135.9,163.6 L 137.0,165.7 L 138.2,167.9 L 139.3,170.0 L 140.4,171.8 L 141.5,171.9 L 142.7,172.0 L 143.8,172.2 L 144.9,172.3 L 146.1,172.4 L 147.2,172.5 L 148.3,172.7 L 149.5,172.8 L 150.6,172.9 L 151.7,173.7 L 152.9,174.9 L 154.0,176.1 L 155.1,177.2 L 156.3,178.4 L 157.4,179.6 L 158.5,180.8 L 159.7,181.9 L 160.8,183.1 L 161.9,184.2 L 163.1,184.8 L 164.2,185.4 L 165.3,186.0 L 166.5,186.6 L 167.6,187.2 L 168.7,187.8 L 169.8,188.5 L 171.0,189.1 L 172.1,189.7 L 173.2,190.7 L 174.4,192.2 L 175.5,193.6 L 176.6,195.1 L 177.8,196.5 L 178.9,198.0 L 180.0,199.4 L 181.2,200.9 L 182.3,202.4 L 183.4,203.8 L 184.6,205.4 L 185.7,207.0 L 186.8,208.6 L 188.0,210.2 L 189.1,211.8 L 190.2,213.4 L 191.4,215.0 L 192.5,216.6 L 193.6,218.1 L 194.8,219.5 L 195.9,220.7 L 197.0,221.9 L 198.2,223.0 L 199.3,224.2 L 200.4,225.4 L 201.5,226.5 L 202.7,227.7 L 203.8,228.9 L 204.9,230.0 L 206.1,229.8 L 207.2,229.5 L 208.3,229.2 L 209.5,228.9 L 210.6,228.7 L 211.7,228.4 L 212.9,228.1 L 214.0,227.8" fill="none" stroke="#666666" stroke-width="1.9"/>
+<circle cx="43.0" cy="180.6" r="2.6" fill="#262626"/>
+<circle cx="53.8" cy="171.8" r="2.6" fill="#262626"/>
+<circle cx="64.6" cy="170.6" r="2.6" fill="#262626"/>
+<circle cx="75.4" cy="173.8" r="2.6" fill="#262626"/>
+<circle cx="86.2" cy="168.5" r="2.6" fill="#262626"/>
+<circle cx="97.0" cy="160.8" r="2.6" fill="#262626"/>
+<circle cx="107.8" cy="149.7" r="2.6" fill="#262626"/>
+<circle cx="118.6" cy="146.7" r="2.6" fill="#262626"/>
+<circle cx="129.4" cy="151.2" r="2.6" fill="#262626"/>
+<circle cx="140.2" cy="171.8" r="2.6" fill="#262626"/>
+<circle cx="151.0" cy="173.0" r="2.6" fill="#262626"/>
+<circle cx="161.8" cy="184.2" r="2.6" fill="#262626"/>
+<circle cx="172.6" cy="189.9" r="2.6" fill="#262626"/>
+<circle cx="183.4" cy="203.8" r="2.6" fill="#262626"/>
+<circle cx="194.2" cy="219.0" r="2.6" fill="#262626"/>
+<circle cx="205.0" cy="230.1" r="2.6" fill="#262626"/>
+<text x="124" y="254" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">RMSE = 0.078</text>
+<text x="124" y="272" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">LML = -4.52</text>
+<g filter="url(#sh)"><rect x="248" y="8" width="224" height="274" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Matérn (ν=1.5) ★</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Best on x=5.0 kink!</text>
+<line x1="264" y1="62" x2="456" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="270" y="136" width="180" height="102" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<line x1="360.0" y1="136" x2="360.0" y2="238" stroke="#B84A39" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="364.0" y="148" font-size="9.5" fill="#B84A39">kink x=5</text>
+<path d="M 270.0,171.7 271.1,172.2 272.3,172.8 273.4,173.2 274.5,173.5 275.7,173.7 276.8,173.7 277.9,173.6 279.1,173.2 280.2,172.6 281.3,171.9 282.5,171.0 283.6,170.2 284.7,169.4 285.8,168.7 287.0,168.0 288.1,167.4 289.2,166.8 290.4,166.3 291.5,165.8 292.6,165.4 293.8,165.1 294.9,164.9 296.0,164.7 297.2,164.7 298.3,164.8 299.4,164.9 300.6,165.0 301.7,165.1 302.8,165.3 304.0,165.4 305.1,165.6 306.2,165.8 307.4,166.0 308.5,166.2 309.6,166.4 310.8,166.4 311.9,166.4 313.0,166.2 314.2,165.9 315.3,165.6 316.4,165.2 317.5,164.7 318.7,164.3 319.8,163.7 320.9,163.2 322.1,162.5 323.2,161.8 324.3,161.0 325.5,160.1 326.6,159.2 327.7,158.4 328.9,157.5 330.0,156.5 331.1,155.6 332.3,154.6 333.4,153.6 334.5,152.5 335.7,151.3 336.8,150.1 337.9,149.0 339.1,147.9 340.2,146.9 341.3,146.0 342.5,145.1 343.6,144.2 344.7,143.4 345.8,142.7 347.0,142.0 348.1,141.5 349.2,141.0 350.4,140.7 351.5,140.5 352.6,140.4 353.8,140.5 354.9,140.6 356.0,140.7 357.2,141.0 358.3,141.4 359.4,141.9 360.6,142.6 361.7,143.4 362.8,144.5 364.0,145.6 365.1,146.9 366.2,148.3 367.4,149.7 368.5,151.3 369.6,152.9 370.8,154.6 371.9,156.3 373.0,158.0 374.2,159.6 375.3,161.0 376.4,162.3 377.5,163.3 378.7,164.2 379.8,164.9 380.9,165.6 382.1,166.2 383.2,166.8 384.3,167.4 385.5,168.0 386.6,168.6 387.7,169.3 388.9,169.9 390.0,170.7 391.1,171.4 392.3,172.3 393.4,173.2 394.5,174.1 395.7,175.0 396.8,175.9 397.9,176.8 399.1,177.5 400.2,178.3 401.3,179.0 402.5,179.8 403.6,180.5 404.7,181.4 405.8,182.3 407.0,183.3 408.1,184.3 409.2,185.4 410.4,186.4 411.5,187.6 412.6,188.8 413.8,190.2 414.9,191.6 416.0,193.0 417.2,194.6 418.3,196.1 419.4,197.7 420.6,199.2 421.7,200.8 422.8,202.3 424.0,203.9 425.1,205.4 426.2,207.0 427.4,208.6 428.5,210.2 429.6,211.7 430.8,213.1 431.9,214.5 433.0,215.8 434.2,217.0 435.3,218.2 436.4,219.3 437.5,220.4 438.7,221.4 439.8,222.3 440.9,222.9 442.1,223.3 443.2,223.5 444.3,223.4 445.5,223.1 446.6,222.6 447.7,222.0 448.9,221.2 450.0,220.4 L 450.0,236.4 448.9,236.4 447.7,236.4 446.6,236.4 445.5,236.4 444.3,236.4 443.2,236.4 442.1,236.4 440.9,236.2 439.8,235.1 438.7,234.2 437.5,233.2 436.4,232.1 435.3,231.0 434.2,229.8 433.0,228.5 431.9,227.1 430.8,225.7 429.6,224.2 428.5,222.8 427.4,221.3 426.2,219.8 425.1,218.2 424.0,216.6 422.8,215.0 421.7,213.4 420.6,211.7 419.4,210.1 418.3,208.6 417.2,207.1 416.0,205.7 414.9,204.3 413.8,202.9 412.6,201.6 411.5,200.2 410.4,199.0 409.2,197.8 408.1,196.7 407.0,195.8 405.8,194.9 404.7,194.1 403.6,193.3 402.5,192.5 401.3,191.7 400.2,190.9 399.1,190.0 397.9,189.2 396.8,188.4 395.7,187.6 394.5,186.7 393.4,185.9 392.3,185.0 391.1,184.2 390.0,183.3 388.9,182.5 387.7,181.7 386.6,181.1 385.5,180.5 384.3,180.0 383.2,179.5 382.1,179.0 380.9,178.3 379.8,177.6 378.7,176.8 377.5,175.8 376.4,174.7 375.3,173.5 374.2,172.1 373.0,170.6 371.9,169.0 370.8,167.4 369.6,165.7 368.5,164.0 367.4,162.3 366.2,160.7 365.1,159.3 364.0,158.1 362.8,157.1 361.7,156.2 360.6,155.4 359.4,154.7 358.3,154.1 357.2,153.6 356.0,153.2 354.9,153.0 353.8,152.9 352.6,153.0 351.5,153.2 350.4,153.4 349.2,153.8 348.1,154.2 347.0,154.7 345.8,155.2 344.7,155.9 343.6,156.7 342.5,157.6 341.3,158.6 340.2,159.6 339.1,160.7 337.9,161.8 336.8,162.9 335.7,163.9 334.5,165.0 333.4,166.0 332.3,167.1 331.1,168.1 330.0,169.2 328.9,170.2 327.7,171.1 326.6,172.0 325.5,172.8 324.3,173.6 323.2,174.3 322.1,175.0 320.9,175.7 319.8,176.3 318.7,177.0 317.5,177.5 316.4,178.0 315.3,178.3 314.2,178.6 313.0,178.7 311.9,178.8 310.8,178.9 309.6,178.9 308.5,178.9 307.4,178.8 306.2,178.6 305.1,178.4 304.0,178.1 302.8,177.8 301.7,177.6 300.6,177.4 299.4,177.3 298.3,177.3 297.2,177.4 296.0,177.5 294.9,177.7 293.8,177.9 292.6,178.1 291.5,178.4 290.4,178.8 289.2,179.3 288.1,180.0 287.0,180.7 285.8,181.4 284.7,182.2 283.6,183.0 282.5,183.8 281.3,184.6 280.2,185.5 279.1,186.4 277.9,187.5 276.8,188.7 275.7,190.1 274.5,191.5 273.4,193.0 272.3,194.6 271.1,196.2 270.0,197.8 Z" fill="#F8F1F0" fill-opacity="0.55"/>
+<path d="M 270.0,187.8 L 271.1,186.9 L 272.3,185.9 L 273.4,185.0 L 274.5,184.1 L 275.7,183.2 L 276.8,182.3 L 277.9,181.5 L 279.1,180.7 L 280.2,179.9 L 281.3,179.2 L 282.5,178.5 L 283.6,177.9 L 284.7,177.3 L 285.8,176.8 L 287.0,176.3 L 288.1,175.9 L 289.2,175.5 L 290.4,175.2 L 291.5,174.9 L 292.6,174.6 L 293.8,174.4 L 294.9,174.3 L 296.0,174.1 L 297.2,174.0 L 298.3,173.9 L 299.4,173.8 L 300.6,173.7 L 301.7,173.7 L 302.8,173.6 L 304.0,173.5 L 305.1,173.4 L 306.2,173.3 L 307.4,173.2 L 308.5,173.0 L 309.6,172.8 L 310.8,172.6 L 311.9,172.3 L 313.0,172.0 L 314.2,171.7 L 315.3,171.3 L 316.4,170.8 L 317.5,170.3 L 318.7,169.8 L 319.8,169.2 L 320.9,168.5 L 322.1,167.8 L 323.2,167.1 L 324.3,166.3 L 325.5,165.5 L 326.6,164.6 L 327.7,163.7 L 328.9,162.8 L 330.0,161.9 L 331.1,161.0 L 332.3,160.0 L 333.4,159.1 L 334.5,158.1 L 335.7,157.2 L 336.8,156.3 L 337.9,155.4 L 339.1,154.5 L 340.2,153.6 L 341.3,152.8 L 342.5,152.0 L 343.6,151.3 L 344.7,150.6 L 345.8,150.0 L 347.0,149.3 L 348.1,148.8 L 349.2,148.3 L 350.4,147.8 L 351.5,147.4 L 352.6,147.1 L 353.8,146.8 L 354.9,146.5 L 356.0,146.3 L 357.2,146.1 L 358.3,145.9 L 359.4,145.8 L 360.6,146.5 L 361.7,148.0 L 362.8,149.6 L 364.0,151.1 L 365.1,152.7 L 366.2,154.3 L 367.4,155.8 L 368.5,157.3 L 369.6,158.8 L 370.8,160.3 L 371.9,161.8 L 373.0,163.2 L 374.2,164.6 L 375.3,165.9 L 376.4,167.2 L 377.5,168.5 L 378.7,169.7 L 379.8,170.8 L 380.9,171.9 L 382.1,173.0 L 383.2,174.0 L 384.3,174.9 L 385.5,175.8 L 386.6,176.7 L 387.7,177.5 L 388.9,178.3 L 390.0,179.1 L 391.1,179.8 L 392.3,180.6 L 393.4,181.2 L 394.5,181.9 L 395.7,182.6 L 396.8,183.3 L 397.9,184.0 L 399.1,184.7 L 400.2,185.4 L 401.3,186.1 L 402.5,186.9 L 403.6,187.7 L 404.7,188.5 L 405.8,189.4 L 407.0,190.3 L 408.1,191.3 L 409.2,192.3 L 410.4,193.3 L 411.5,194.4 L 412.6,195.6 L 413.8,196.8 L 414.9,198.0 L 416.0,199.3 L 417.2,200.6 L 418.3,202.0 L 419.4,203.4 L 420.6,204.9 L 421.7,206.4 L 422.8,207.9 L 424.0,209.4 L 425.1,211.0 L 426.2,212.5 L 427.4,214.1 L 428.5,215.6 L 429.6,217.2 L 430.8,218.7 L 431.9,220.3 L 433.0,221.8 L 434.2,223.2 L 435.3,224.7 L 436.4,226.1 L 437.5,227.4 L 438.7,228.7 L 439.8,230.0 L 440.9,231.2 L 442.1,232.4 L 443.2,233.5 L 444.3,234.6 L 445.5,235.6 L 446.6,236.6 L 447.7,237.6 L 448.9,238.5 L 450.0,239.3" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 2"/>
+<path d="M 270.0,184.7 L 271.1,184.2 L 272.3,183.7 L 273.4,183.1 L 274.5,182.5 L 275.7,181.9 L 276.8,181.2 L 277.9,180.5 L 279.1,179.8 L 280.2,179.0 L 281.3,178.2 L 282.5,177.4 L 283.6,176.6 L 284.7,175.8 L 285.8,175.1 L 287.0,174.3 L 288.1,173.7 L 289.2,173.1 L 290.4,172.5 L 291.5,172.1 L 292.6,171.7 L 293.8,171.5 L 294.9,171.3 L 296.0,171.1 L 297.2,171.1 L 298.3,171.0 L 299.4,171.1 L 300.6,171.2 L 301.7,171.4 L 302.8,171.5 L 304.0,171.8 L 305.1,172.0 L 306.2,172.2 L 307.4,172.4 L 308.5,172.5 L 309.6,172.6 L 310.8,172.7 L 311.9,172.6 L 313.0,172.5 L 314.2,172.2 L 315.3,171.9 L 316.4,171.6 L 317.5,171.1 L 318.7,170.6 L 319.8,170.0 L 320.9,169.4 L 322.1,168.7 L 323.2,168.0 L 324.3,167.3 L 325.5,166.5 L 326.6,165.6 L 327.7,164.7 L 328.9,163.8 L 330.0,162.9 L 331.1,161.9 L 332.3,160.9 L 333.4,159.8 L 334.5,158.7 L 335.7,157.6 L 336.8,156.5 L 337.9,155.4 L 339.1,154.3 L 340.2,153.3 L 341.3,152.3 L 342.5,151.3 L 343.6,150.5 L 344.7,149.7 L 345.8,149.0 L 347.0,148.3 L 348.1,147.8 L 349.2,147.4 L 350.4,147.1 L 351.5,146.8 L 352.6,146.7 L 353.8,146.7 L 354.9,146.8 L 356.0,147.0 L 357.2,147.3 L 358.3,147.7 L 359.4,148.3 L 360.6,149.0 L 361.7,149.8 L 362.8,150.8 L 364.0,151.9 L 365.1,153.1 L 366.2,154.5 L 367.4,156.0 L 368.5,157.6 L 369.6,159.3 L 370.8,161.0 L 371.9,162.7 L 373.0,164.3 L 374.2,165.8 L 375.3,167.2 L 376.4,168.5 L 377.5,169.6 L 378.7,170.5 L 379.8,171.3 L 380.9,172.0 L 382.1,172.6 L 383.2,173.1 L 384.3,173.7 L 385.5,174.2 L 386.6,174.8 L 387.7,175.5 L 388.9,176.2 L 390.0,177.0 L 391.1,177.8 L 392.3,178.7 L 393.4,179.5 L 394.5,180.4 L 395.7,181.3 L 396.8,182.1 L 397.9,183.0 L 399.1,183.8 L 400.2,184.6 L 401.3,185.4 L 402.5,186.1 L 403.6,186.9 L 404.7,187.8 L 405.8,188.6 L 407.0,189.5 L 408.1,190.5 L 409.2,191.6 L 410.4,192.7 L 411.5,193.9 L 412.6,195.2 L 413.8,196.5 L 414.9,197.9 L 416.0,199.4 L 417.2,200.8 L 418.3,202.4 L 419.4,203.9 L 420.6,205.5 L 421.7,207.1 L 422.8,208.7 L 424.0,210.2 L 425.1,211.8 L 426.2,213.4 L 427.4,215.0 L 428.5,216.5 L 429.6,218.0 L 430.8,219.4 L 431.9,220.8 L 433.0,222.1 L 434.2,223.4 L 435.3,224.6 L 436.4,225.7 L 437.5,226.8 L 438.7,227.8 L 439.8,228.7 L 440.9,229.6 L 442.1,230.3 L 443.2,231.0 L 444.3,231.6 L 445.5,232.1 L 446.6,232.5 L 447.7,232.9 L 448.9,233.2 L 450.0,233.4" fill="none" stroke="#B84A39" stroke-width="1.9"/>
+<circle cx="279.0" cy="180.6" r="2.6" fill="#262626"/>
+<circle cx="289.8" cy="171.8" r="2.6" fill="#262626"/>
+<circle cx="300.6" cy="170.6" r="2.6" fill="#262626"/>
+<circle cx="311.4" cy="173.8" r="2.6" fill="#262626"/>
+<circle cx="322.2" cy="168.5" r="2.6" fill="#262626"/>
+<circle cx="333.0" cy="160.8" r="2.6" fill="#262626"/>
+<circle cx="343.8" cy="149.7" r="2.6" fill="#262626"/>
+<circle cx="354.6" cy="146.7" r="2.6" fill="#262626"/>
+<circle cx="365.4" cy="151.2" r="2.6" fill="#262626"/>
+<circle cx="376.2" cy="171.8" r="2.6" fill="#262626"/>
+<circle cx="387.0" cy="173.0" r="2.6" fill="#262626"/>
+<circle cx="397.8" cy="184.2" r="2.6" fill="#262626"/>
+<circle cx="408.6" cy="189.9" r="2.6" fill="#262626"/>
+<circle cx="419.4" cy="203.8" r="2.6" fill="#262626"/>
+<circle cx="430.2" cy="219.0" r="2.6" fill="#262626"/>
+<circle cx="441.0" cy="230.1" r="2.6" fill="#262626"/>
+<text x="360" y="254" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">RMSE = 0.049</text>
+<text x="360" y="272" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">LML = -1.05</text>
+<g filter="url(#sh)"><rect x="484" y="8" width="224" height="274" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="596.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">RBF Kernel</text>
+<text x="596.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Oversmooths kink</text>
+<line x1="500" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="506" y="136" width="180" height="102" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<line x1="596.0" y1="136" x2="596.0" y2="238" stroke="#B84A39" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="600.0" y="148" font-size="9.5" fill="#B84A39">kink x=5</text>
+<path d="M 506.0,174.9 507.1,174.9 508.3,174.8 509.4,174.6 510.5,174.3 511.7,174.0 512.8,173.5 513.9,173.0 515.1,172.4 516.2,171.7 517.3,171.0 518.5,170.3 519.6,169.6 520.7,168.9 521.8,168.2 523.0,167.6 524.1,167.0 525.2,166.5 526.4,166.0 527.5,165.7 528.6,165.3 529.8,165.1 530.9,164.9 532.0,164.8 533.2,164.8 534.3,164.7 535.4,164.8 536.6,164.9 537.7,165.0 538.8,165.1 540.0,165.2 541.1,165.4 542.2,165.5 543.4,165.6 544.5,165.7 545.6,165.8 546.8,165.8 547.9,165.8 549.0,165.8 550.2,165.7 551.3,165.5 552.4,165.3 553.5,165.0 554.7,164.6 555.8,164.1 556.9,163.6 558.1,163.0 559.2,162.3 560.3,161.5 561.5,160.6 562.6,159.7 563.7,158.7 564.9,157.7 566.0,156.6 567.1,155.5 568.3,154.4 569.4,153.2 570.5,152.0 571.7,150.8 572.8,149.6 573.9,148.5 575.1,147.4 576.2,146.3 577.3,145.3 578.5,144.4 579.6,143.5 580.7,142.7 581.8,142.0 583.0,141.4 584.1,141.0 585.2,140.6 586.4,140.3 587.5,140.2 588.6,140.2 589.8,140.3 590.9,140.6 592.0,140.9 593.2,141.4 594.3,142.0 595.4,142.7 596.6,143.5 597.7,144.4 598.8,145.4 600.0,146.5 601.1,147.6 602.2,148.8 603.4,150.0 604.5,151.3 605.6,152.6 606.8,153.9 607.9,155.2 609.0,156.5 610.2,157.8 611.3,159.1 612.4,160.3 613.5,161.5 614.7,162.7 615.8,163.8 616.9,164.9 618.1,165.9 619.2,166.9 620.3,167.9 621.5,168.8 622.6,169.6 623.7,170.4 624.9,171.1 626.0,171.9 627.1,172.5 628.3,173.2 629.4,173.9 630.5,174.5 631.7,175.1 632.8,175.8 633.9,176.4 635.1,177.1 636.2,177.8 637.3,178.5 638.5,179.3 639.6,180.1 640.7,180.9 641.8,181.8 643.0,182.8 644.1,183.8 645.2,184.9 646.4,186.1 647.5,187.3 648.6,188.5 649.8,189.9 650.9,191.2 652.0,192.7 653.2,194.1 654.3,195.7 655.4,197.2 656.6,198.8 657.7,200.4 658.8,202.0 660.0,203.6 661.1,205.2 662.2,206.8 663.4,208.4 664.5,209.9 665.6,211.5 666.8,213.0 667.9,214.4 669.0,215.7 670.2,217.0 671.3,218.2 672.4,219.3 673.5,220.3 674.7,221.1 675.8,221.7 676.9,222.2 678.1,222.5 679.2,222.6 680.3,222.4 681.5,222.1 682.6,221.6 683.7,220.8 684.9,219.9 686.0,218.8 L 686.0,236.4 684.9,236.4 683.7,236.4 682.6,236.4 681.5,236.4 680.3,236.4 679.2,236.4 678.1,236.4 676.9,236.4 675.8,235.8 674.7,234.8 673.5,233.7 672.4,232.6 671.3,231.4 670.2,230.2 669.0,228.9 667.9,227.6 666.8,226.2 665.6,224.7 664.5,223.2 663.4,221.6 662.2,220.0 661.1,218.4 660.0,216.8 658.8,215.1 657.7,213.5 656.6,211.9 655.4,210.3 654.3,208.7 653.2,207.1 652.0,205.7 650.9,204.2 649.8,202.8 648.6,201.5 647.5,200.2 646.4,199.0 645.2,197.9 644.1,196.8 643.0,195.8 641.8,194.8 640.7,193.9 639.6,193.0 638.5,192.2 637.3,191.4 636.2,190.7 635.1,190.0 633.9,189.4 632.8,188.7 631.7,188.1 630.5,187.4 629.4,186.8 628.3,186.1 627.1,185.5 626.0,184.8 624.9,184.1 623.7,183.3 622.6,182.5 621.5,181.7 620.3,180.8 619.2,179.8 618.1,178.9 616.9,177.8 615.8,176.7 614.7,175.6 613.5,174.4 612.4,173.2 611.3,172.0 610.2,170.7 609.0,169.4 607.9,168.1 606.8,166.8 605.6,165.5 604.5,164.2 603.4,162.9 602.2,161.7 601.1,160.5 600.0,159.4 598.8,158.3 597.7,157.3 596.6,156.4 595.4,155.6 594.3,154.9 593.2,154.3 592.0,153.9 590.9,153.5 589.8,153.2 588.6,153.1 587.5,153.1 586.4,153.3 585.2,153.5 584.1,153.9 583.0,154.3 581.8,154.9 580.7,155.6 579.6,156.4 578.5,157.3 577.3,158.2 576.2,159.2 575.1,160.3 573.9,161.4 572.8,162.6 571.7,163.7 570.5,164.9 569.4,166.1 568.3,167.3 567.1,168.4 566.0,169.5 564.9,170.6 563.7,171.7 562.6,172.6 561.5,173.6 560.3,174.4 559.2,175.2 558.1,175.9 556.9,176.5 555.8,177.1 554.7,177.5 553.5,177.9 552.4,178.2 551.3,178.5 550.2,178.6 549.0,178.7 547.9,178.8 546.8,178.8 545.6,178.7 544.5,178.7 543.4,178.6 542.2,178.4 541.1,178.3 540.0,178.2 538.8,178.1 537.7,178.0 536.6,177.9 535.4,177.9 534.3,177.9 533.2,177.9 532.0,178.0 530.9,178.1 529.8,178.3 528.6,178.6 527.5,178.9 526.4,179.3 525.2,179.7 524.1,180.2 523.0,180.7 521.8,181.4 520.7,182.1 519.6,182.9 518.5,183.7 517.3,184.7 516.2,185.8 515.1,187.0 513.9,188.3 512.8,189.7 511.7,191.2 510.5,192.8 509.4,194.5 508.3,196.3 507.1,198.2 506.0,200.2 Z" fill="#D6E4F0" fill-opacity="0.55"/>
+<path d="M 506.0,187.8 L 507.1,186.9 L 508.3,185.9 L 509.4,185.0 L 510.5,184.1 L 511.7,183.2 L 512.8,182.3 L 513.9,181.5 L 515.1,180.7 L 516.2,179.9 L 517.3,179.2 L 518.5,178.5 L 519.6,177.9 L 520.7,177.3 L 521.8,176.8 L 523.0,176.3 L 524.1,175.9 L 525.2,175.5 L 526.4,175.2 L 527.5,174.9 L 528.6,174.6 L 529.8,174.4 L 530.9,174.3 L 532.0,174.1 L 533.2,174.0 L 534.3,173.9 L 535.4,173.8 L 536.6,173.7 L 537.7,173.7 L 538.8,173.6 L 540.0,173.5 L 541.1,173.4 L 542.2,173.3 L 543.4,173.2 L 544.5,173.0 L 545.6,172.8 L 546.8,172.6 L 547.9,172.3 L 549.0,172.0 L 550.2,171.7 L 551.3,171.3 L 552.4,170.8 L 553.5,170.3 L 554.7,169.8 L 555.8,169.2 L 556.9,168.5 L 558.1,167.8 L 559.2,167.1 L 560.3,166.3 L 561.5,165.5 L 562.6,164.6 L 563.7,163.7 L 564.9,162.8 L 566.0,161.9 L 567.1,161.0 L 568.3,160.0 L 569.4,159.1 L 570.5,158.1 L 571.7,157.2 L 572.8,156.3 L 573.9,155.4 L 575.1,154.5 L 576.2,153.6 L 577.3,152.8 L 578.5,152.0 L 579.6,151.3 L 580.7,150.6 L 581.8,150.0 L 583.0,149.3 L 584.1,148.8 L 585.2,148.3 L 586.4,147.8 L 587.5,147.4 L 588.6,147.1 L 589.8,146.8 L 590.9,146.5 L 592.0,146.3 L 593.2,146.1 L 594.3,145.9 L 595.4,145.8 L 596.6,146.5 L 597.7,148.0 L 598.8,149.6 L 600.0,151.1 L 601.1,152.7 L 602.2,154.3 L 603.4,155.8 L 604.5,157.3 L 605.6,158.8 L 606.8,160.3 L 607.9,161.8 L 609.0,163.2 L 610.2,164.6 L 611.3,165.9 L 612.4,167.2 L 613.5,168.5 L 614.7,169.7 L 615.8,170.8 L 616.9,171.9 L 618.1,173.0 L 619.2,174.0 L 620.3,174.9 L 621.5,175.8 L 622.6,176.7 L 623.7,177.5 L 624.9,178.3 L 626.0,179.1 L 627.1,179.8 L 628.3,180.6 L 629.4,181.2 L 630.5,181.9 L 631.7,182.6 L 632.8,183.3 L 633.9,184.0 L 635.1,184.7 L 636.2,185.4 L 637.3,186.1 L 638.5,186.9 L 639.6,187.7 L 640.7,188.5 L 641.8,189.4 L 643.0,190.3 L 644.1,191.3 L 645.2,192.3 L 646.4,193.3 L 647.5,194.4 L 648.6,195.6 L 649.8,196.8 L 650.9,198.0 L 652.0,199.3 L 653.2,200.6 L 654.3,202.0 L 655.4,203.4 L 656.6,204.9 L 657.7,206.4 L 658.8,207.9 L 660.0,209.4 L 661.1,211.0 L 662.2,212.5 L 663.4,214.1 L 664.5,215.6 L 665.6,217.2 L 666.8,218.7 L 667.9,220.3 L 669.0,221.8 L 670.2,223.2 L 671.3,224.7 L 672.4,226.1 L 673.5,227.4 L 674.7,228.7 L 675.8,230.0 L 676.9,231.2 L 678.1,232.4 L 679.2,233.5 L 680.3,234.6 L 681.5,235.6 L 682.6,236.6 L 683.7,237.6 L 684.9,238.5 L 686.0,239.3" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 2"/>
+<path d="M 506.0,187.5 L 507.1,186.6 L 508.3,185.6 L 509.4,184.6 L 510.5,183.6 L 511.7,182.6 L 512.8,181.6 L 513.9,180.6 L 515.1,179.7 L 516.2,178.7 L 517.3,177.9 L 518.5,177.0 L 519.6,176.2 L 520.7,175.5 L 521.8,174.8 L 523.0,174.2 L 524.1,173.6 L 525.2,173.1 L 526.4,172.6 L 527.5,172.3 L 528.6,172.0 L 529.8,171.7 L 530.9,171.5 L 532.0,171.4 L 533.2,171.3 L 534.3,171.3 L 535.4,171.3 L 536.6,171.4 L 537.7,171.5 L 538.8,171.6 L 540.0,171.7 L 541.1,171.8 L 542.2,172.0 L 543.4,172.1 L 544.5,172.2 L 545.6,172.3 L 546.8,172.3 L 547.9,172.3 L 549.0,172.3 L 550.2,172.1 L 551.3,172.0 L 552.4,171.7 L 553.5,171.4 L 554.7,171.0 L 555.8,170.6 L 556.9,170.0 L 558.1,169.4 L 559.2,168.7 L 560.3,167.9 L 561.5,167.1 L 562.6,166.2 L 563.7,165.2 L 564.9,164.2 L 566.0,163.1 L 567.1,162.0 L 568.3,160.8 L 569.4,159.6 L 570.5,158.5 L 571.7,157.3 L 572.8,156.1 L 573.9,155.0 L 575.1,153.8 L 576.2,152.8 L 577.3,151.8 L 578.5,150.8 L 579.6,149.9 L 580.7,149.2 L 581.8,148.5 L 583.0,147.9 L 584.1,147.4 L 585.2,147.0 L 586.4,146.8 L 587.5,146.7 L 588.6,146.7 L 589.8,146.8 L 590.9,147.0 L 592.0,147.4 L 593.2,147.9 L 594.3,148.5 L 595.4,149.2 L 596.6,150.0 L 597.7,150.9 L 598.8,151.9 L 600.0,152.9 L 601.1,154.1 L 602.2,155.2 L 603.4,156.5 L 604.5,157.7 L 605.6,159.0 L 606.8,160.3 L 607.9,161.6 L 609.0,162.9 L 610.2,164.2 L 611.3,165.5 L 612.4,166.8 L 613.5,168.0 L 614.7,169.1 L 615.8,170.3 L 616.9,171.4 L 618.1,172.4 L 619.2,173.4 L 620.3,174.3 L 621.5,175.2 L 622.6,176.0 L 623.7,176.8 L 624.9,177.6 L 626.0,178.3 L 627.1,179.0 L 628.3,179.7 L 629.4,180.3 L 630.5,181.0 L 631.7,181.6 L 632.8,182.2 L 633.9,182.9 L 635.1,183.5 L 636.2,184.2 L 637.3,185.0 L 638.5,185.7 L 639.6,186.5 L 640.7,187.4 L 641.8,188.3 L 643.0,189.3 L 644.1,190.3 L 645.2,191.4 L 646.4,192.5 L 647.5,193.7 L 648.6,195.0 L 649.8,196.3 L 650.9,197.7 L 652.0,199.2 L 653.2,200.6 L 654.3,202.2 L 655.4,203.7 L 656.6,205.3 L 657.7,206.9 L 658.8,208.5 L 660.0,210.2 L 661.1,211.8 L 662.2,213.4 L 663.4,215.0 L 664.5,216.6 L 665.6,218.1 L 666.8,219.6 L 667.9,221.0 L 669.0,222.3 L 670.2,223.6 L 671.3,224.8 L 672.4,226.0 L 673.5,227.0 L 674.7,227.9 L 675.8,228.8 L 676.9,229.5 L 678.1,230.1 L 679.2,230.6 L 680.3,231.0 L 681.5,231.3 L 682.6,231.5 L 683.7,231.6 L 684.9,231.6 L 686.0,231.4" fill="none" stroke="#1F4E79" stroke-width="1.9"/>
+<circle cx="515.0" cy="180.6" r="2.6" fill="#262626"/>
+<circle cx="525.8" cy="171.8" r="2.6" fill="#262626"/>
+<circle cx="536.6" cy="170.6" r="2.6" fill="#262626"/>
+<circle cx="547.4" cy="173.8" r="2.6" fill="#262626"/>
+<circle cx="558.2" cy="168.5" r="2.6" fill="#262626"/>
+<circle cx="569.0" cy="160.8" r="2.6" fill="#262626"/>
+<circle cx="579.8" cy="149.7" r="2.6" fill="#262626"/>
+<circle cx="590.6" cy="146.7" r="2.6" fill="#262626"/>
+<circle cx="601.4" cy="151.2" r="2.6" fill="#262626"/>
+<circle cx="612.2" cy="171.8" r="2.6" fill="#262626"/>
+<circle cx="623.0" cy="173.0" r="2.6" fill="#262626"/>
+<circle cx="633.8" cy="184.2" r="2.6" fill="#262626"/>
+<circle cx="644.6" cy="189.9" r="2.6" fill="#262626"/>
+<circle cx="655.4" cy="203.8" r="2.6" fill="#262626"/>
+<circle cx="666.2" cy="219.0" r="2.6" fill="#262626"/>
+<circle cx="677.0" cy="230.1" r="2.6" fill="#262626"/>
+<text x="596" y="254" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">RMSE = 0.053</text>
+<text x="596" y="272" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">LML = -0.58</text>
+<g filter="url(#sh)"><rect x="12" y="296" width="696" height="162" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="324" text-anchor="middle" font-size="14" fill="#1F4E79">Kernel Similarity Matrix K (X = [1.0, 2.0, 5.0], ℓ = 1.0) &amp;amp; Materials Default</text>
+<line x1="28" y1="336" x2="692" y2="336" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="131.0" y="358" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">x=1</text>
+<text x="217.0" y="358" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">x=2</text>
+<text x="303.0" y="358" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">x=5</text>
+<text x="78" y="381" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">x=1</text>
+<rect x="90" y="366" width="82" height="22" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="131.0" y="381" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">1.000</text>
+<rect x="176" y="366" width="82" height="22" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="217.0" y="381" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">0.607</text>
+<rect x="262" y="366" width="82" height="22" rx="4" fill="#FFFFFF" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="303.0" y="381" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">0.000</text>
+<text x="78" y="407" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">x=2</text>
+<rect x="90" y="392" width="82" height="22" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="131.0" y="407" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">0.607</text>
+<rect x="176" y="392" width="82" height="22" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="217.0" y="407" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">1.000</text>
+<rect x="262" y="392" width="82" height="22" rx="4" fill="#FFFFFF" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="303.0" y="407" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.011</text>
+<text x="78" y="433" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">x=5</text>
+<rect x="90" y="418" width="82" height="22" rx="4" fill="#FFFFFF" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="131.0" y="433" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">0.000</text>
+<rect x="176" y="418" width="82" height="22" rx="4" fill="#FFFFFF" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="217.0" y="433" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.011</text>
+<rect x="262" y="418" width="82" height="22" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="303.0" y="433" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">1.000</text>
+<line x1="360" y1="402" x2="394" y2="402" stroke="#666666" stroke-width="1.5" marker-end="url(#aSlate)"/>
+<rect x="402" y="352" width="288" height="92" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="546" y="376" text-anchor="middle" font-size="12" fill="#B84A39">Recommended Materials Kernel</text>
+<text x="546" y="398" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">C(1.0)*Matern(ν=1.5) + WhiteKernel</text>
+<text x="546" y="420" text-anchor="middle" font-size="10.5" fill="#262626">Captures phase kinks &amp; lab noise σ_n²</text>
+<text x="546" y="436" text-anchor="middle" font-size="10.5" fill="#666666">x=1 &amp; 2 share (0.607); 1 &amp; 5 decouple (0.000)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04a · Non-Smooth Phase Kink (x=5.0, Cell 25)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 25</span>  </div>  <pre class="code-body" style="font-size:11.6px;"><code>W = WhiteKernel(<span class="tok-num">0.02</span>)
+kernels = [
+    (<span class="tok-st">&quot;Matern 0.5&quot;</span>, C(<span class="tok-num">1.0</span>)*Matern(<span class="tok-num">1.0</span>, nu=<span class="tok-num">0.5</span>)+W),
+    (<span class="tok-st">&quot;Matern 1.5&quot;</span>, C(<span class="tok-num">1.0</span>)*Matern(<span class="tok-num">1.0</span>, nu=<span class="tok-num">1.5</span>)+W),
+    (<span class="tok-st">&quot;RBF&quot;</span>,        C(<span class="tok-num">1.0</span>)*RBF(<span class="tok-num">1.0</span>)+W),
+]
+<span class="tok-kw">for</span> name, kern <span class="tok-kw">in</span> kernels:
+    gp = GaussianProcessRegressor(
+        kernel=kern, n_restarts_optimizer=<span class="tok-num">5</span>,
+        random_state=<span class="tok-num">42</span>).fit(X_pt, y_pt)
+    mk, _ = gp.predict(X_pt_grid, return_std=<span class="tok-kw">True</span>)
+    rmse = root_mean_squared_error(y_true, mk)
+    lml = gp.log_marginal_likelihood()
+    <span class="tok-bi">print</span>(
+        <span class="tok-st">f&quot;{name:10s}| RMSE={rmse:.3f} &quot;</span>
+        <span class="tok-st">f&quot;| LML={lml:.2f}&quot;</span>
+    )</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Matern 0.5| RMSE=0.077 | LML=-4.52
+Matern 1.5| RMSE=0.049 | LML=-1.05 (best!)
+RBF       | RMSE=0.053 | LML=-0.58</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">KERNEL CHOICE · </span>On a non-smooth phase-transition kink (x = 5.0), Matérn (ν = 1.5) achieves lower true-curve RMSE (0.049) than infinitely smooth RBF (0.053) or rough ν = 0.5 (0.077).</div>
+      </div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Exact GPR Posterior, MLE &amp; Pitfalls" data-notes="第三部分掀开 GPR 引擎盖：用真实反例看看实验数据如果不加 WhiteKernel 会发生什么灾难，以及长度尺度 ell 过小或过大带来的两类典型翻车。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Exact GPR Posterior, MLE &amp; Pitfalls</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Why WhiteKernel rescues noisy data and how lengthscale ℓ failures break trust</p>
+        <p class="div-desc">Without vs With WhiteKernel (0.689 vs 0.145) · ℓ = 0.15 / 1.2 / 8.0 traps · O(n³) limit</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Bayes &amp; Naive Bayes</div><div class="div-step" >02 · GP &amp; Kernels</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Exact GPR &amp; MLE</div><div class="div-step" >04 · 17D AD &amp; Pitfalls</div></div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="MLE Noise Separation: Without vs. With WhiteKernel" data-notes="看 Cell 24 这组鲜明反例！在 25 个注入 0.200 高斯噪声的数据点上，如果不加 WhiteKernel，只给微弱的 alpha=1e-6，MLE 会把长度尺度 ell 一路压成 0.000，强行穿过每一个噪点，真实曲线 RMSE 飙升到 0.689 且把观测点处误差棒压成零！加上 WhiteKernel 后，模型无需人工告知噪声大小，自动学出 0.126 的噪声地板，真实 RMSE 骤降到 0.145。">
+      <h2 class="slide-title">MLE Noise Separation: Without vs. With WhiteKernel</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="128" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="36" text-anchor="middle" font-size="14" fill="#1F4E79">Exact Analytical Posterior Equations &amp;amp; MLE Log Marginal Likelihood</text>
+<line x1="28" y1="48" x2="692" y2="48" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="58" width="442" height="64" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="44" y="82" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">μ(x*)  = k*ᵀ (K + σ_n² I)⁻¹ y</text>
+<text x="44" y="108" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">σ²(x*) = k(x*,x*) − k*ᵀ (K + σ_n² I)⁻¹ k*</text>
+<line x1="474" y1="90" x2="504" y2="90" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="510" y="58" width="180" height="64" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="600" y="84" text-anchor="middle" font-size="12" fill="#B84A39">Maximize LML</text>
+<text x="600" y="106" text-anchor="middle" font-size="11" fill="#262626">Auto-learns ℓ &amp; noise σ_n</text>
+<g filter="url(#sh)"><rect x="12" y="148" width="340" height="310" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="173" text-anchor="middle" font-size="14" fill="#B84A39">✗ Without WhiteKernel (Overfits)</text>
+<text x="182.0" y="191" text-anchor="middle" font-size="11.5" fill="#666666">ℓ → 0.000 | RMSE = 0.689 (collapsed σ!)</text>
+<line x1="28" y1="202" x2="336" y2="202" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="50" y1="324" x2="332" y2="324" stroke="#CBD5E1" stroke-width="0.9" stroke-dasharray="3 3"/>
+<line x1="50" y1="407.0" x2="332" y2="407.0" stroke="#262626" stroke-width="1.1"/>
+<line x1="50" y1="407.0" x2="50" y2="241.0" stroke="#262626" stroke-width="1.1"/>
+<path d="M 50.0,323.9 51.4,267.4 52.8,267.4 54.3,267.4 55.7,267.4 57.1,267.4 58.5,267.4 59.9,267.4 61.3,267.4 62.8,267.4 64.2,267.4 65.6,267.4 67.0,267.4 68.4,267.4 69.8,267.4 71.3,267.4 72.7,267.4 74.1,267.4 75.5,267.4 76.9,267.4 78.3,267.4 79.8,267.4 81.2,267.4 82.6,267.4 84.0,267.4 85.4,267.4 86.8,267.4 88.3,267.4 89.7,267.4 91.1,267.4 92.5,267.4 93.9,267.4 95.3,267.4 96.8,267.4 98.2,267.4 99.6,267.4 101.0,267.4 102.4,267.4 103.8,267.4 105.3,267.4 106.7,267.4 108.1,267.4 109.5,267.4 110.9,267.4 112.4,267.4 113.8,267.4 115.2,267.4 116.6,267.4 118.0,267.4 119.4,267.4 120.9,267.4 122.3,267.4 123.7,267.4 125.1,267.4 126.5,267.4 127.9,267.4 129.4,267.4 130.8,267.4 132.2,267.4 133.6,267.4 135.0,267.4 136.4,267.4 137.9,267.4 139.3,267.4 140.7,267.4 142.1,267.4 143.5,267.4 144.9,267.4 146.4,267.4 147.8,267.4 149.2,267.4 150.6,267.4 152.0,267.4 153.4,267.4 154.9,267.4 156.3,267.4 157.7,267.4 159.1,267.4 160.5,267.4 161.9,267.4 163.4,267.4 164.8,267.4 166.2,267.4 167.6,267.4 169.0,267.4 170.5,267.4 171.9,267.4 173.3,267.4 174.7,267.4 176.1,267.4 177.5,267.4 179.0,267.4 180.4,267.4 181.8,267.4 183.2,267.4 184.6,267.4 186.0,267.4 187.5,267.4 188.9,267.4 190.3,267.4 191.7,267.4 193.1,267.4 194.5,267.4 196.0,267.4 197.4,267.4 198.8,267.4 200.2,267.4 201.6,267.4 203.0,267.4 204.5,267.4 205.9,267.4 207.3,267.4 208.7,267.4 210.1,267.4 211.5,267.4 213.0,267.4 214.4,267.4 215.8,267.4 217.2,267.4 218.6,267.4 220.1,267.4 221.5,267.4 222.9,267.4 224.3,267.4 225.7,267.4 227.1,267.4 228.6,267.4 230.0,267.4 231.4,267.4 232.8,267.4 234.2,267.4 235.6,267.4 237.1,267.4 238.5,267.4 239.9,267.4 241.3,267.4 242.7,267.4 244.1,267.4 245.6,267.4 247.0,267.4 248.4,267.4 249.8,267.4 251.2,267.4 252.6,267.4 254.1,267.4 255.5,267.4 256.9,267.4 258.3,267.4 259.7,267.4 261.1,267.4 262.6,267.4 264.0,267.4 265.4,267.4 266.8,267.4 268.2,267.4 269.6,267.4 271.1,267.4 272.5,267.4 273.9,267.4 275.3,267.4 276.7,267.4 278.2,267.4 279.6,267.4 281.0,267.4 282.4,267.4 283.8,267.4 285.2,267.4 286.7,267.4 288.1,267.4 289.5,267.4 290.9,267.4 292.3,267.4 293.7,267.4 295.2,267.4 296.6,267.4 298.0,267.4 299.4,267.4 300.8,267.4 302.2,267.4 303.7,267.4 305.1,267.4 306.5,267.4 307.9,267.4 309.3,267.4 310.7,267.4 312.2,267.4 313.6,267.4 315.0,267.4 316.4,267.4 317.8,267.4 319.2,267.4 320.7,267.4 322.1,267.4 323.5,267.4 324.9,267.4 326.3,267.4 327.7,267.4 329.2,267.4 330.6,267.4 332.0,348.2 L 332.0,348.4 330.6,380.6 329.2,380.6 327.7,380.6 326.3,380.6 324.9,380.6 323.5,380.6 322.1,380.6 320.7,380.6 319.2,380.6 317.8,380.6 316.4,380.6 315.0,380.6 313.6,380.6 312.2,380.6 310.7,380.6 309.3,380.6 307.9,380.6 306.5,380.6 305.1,380.6 303.7,380.6 302.2,380.6 300.8,380.6 299.4,380.6 298.0,380.6 296.6,380.6 295.2,380.6 293.7,380.6 292.3,380.6 290.9,380.6 289.5,380.6 288.1,380.6 286.7,380.6 285.2,380.6 283.8,380.6 282.4,380.6 281.0,380.6 279.6,380.6 278.2,380.6 276.7,380.6 275.3,380.6 273.9,380.6 272.5,380.6 271.1,380.6 269.6,380.6 268.2,380.6 266.8,380.6 265.4,380.6 264.0,380.6 262.6,380.6 261.1,380.6 259.7,380.6 258.3,380.6 256.9,380.6 255.5,380.6 254.1,380.6 252.6,380.6 251.2,380.6 249.8,380.6 248.4,380.6 247.0,380.6 245.6,380.6 244.1,380.6 242.7,380.6 241.3,380.6 239.9,380.6 238.5,380.6 237.1,380.6 235.6,380.6 234.2,380.6 232.8,380.6 231.4,380.6 230.0,380.6 228.6,380.6 227.1,380.6 225.7,380.6 224.3,380.6 222.9,380.6 221.5,380.6 220.1,380.6 218.6,380.6 217.2,380.6 215.8,380.6 214.4,380.6 213.0,380.6 211.5,380.6 210.1,380.6 208.7,380.6 207.3,380.6 205.9,380.6 204.5,380.6 203.0,380.6 201.6,380.6 200.2,380.6 198.8,380.6 197.4,380.6 196.0,380.6 194.5,380.6 193.1,380.6 191.7,380.6 190.3,380.6 188.9,380.6 187.5,380.6 186.0,380.6 184.6,380.6 183.2,380.6 181.8,380.6 180.4,380.6 179.0,380.6 177.5,380.6 176.1,380.6 174.7,380.6 173.3,380.6 171.9,380.6 170.5,380.6 169.0,380.6 167.6,380.6 166.2,380.6 164.8,380.6 163.4,380.6 161.9,380.6 160.5,380.6 159.1,380.6 157.7,380.6 156.3,380.6 154.9,380.6 153.4,380.6 152.0,380.6 150.6,380.6 149.2,380.6 147.8,380.6 146.4,380.6 144.9,380.6 143.5,380.6 142.1,380.6 140.7,380.6 139.3,380.6 137.9,380.6 136.4,380.6 135.0,380.6 133.6,380.6 132.2,380.6 130.8,380.6 129.4,380.6 127.9,380.6 126.5,380.6 125.1,380.6 123.7,380.6 122.3,380.6 120.9,380.6 119.4,380.6 118.0,380.6 116.6,380.6 115.2,380.6 113.8,380.6 112.4,380.6 110.9,380.6 109.5,380.6 108.1,380.6 106.7,380.6 105.3,380.6 103.8,380.6 102.4,380.6 101.0,380.6 99.6,380.6 98.2,380.6 96.8,380.6 95.3,380.6 93.9,380.6 92.5,380.6 91.1,380.6 89.7,380.6 88.3,380.6 86.8,380.6 85.4,380.6 84.0,380.6 82.6,380.6 81.2,380.6 79.8,380.6 78.3,380.6 76.9,380.6 75.5,380.6 74.1,380.6 72.7,380.6 71.3,380.6 69.8,380.6 68.4,380.6 67.0,380.6 65.6,380.6 64.2,380.6 62.8,380.6 61.3,380.6 59.9,380.6 58.5,380.6 57.1,380.6 55.7,380.6 54.3,380.6 52.8,380.6 51.4,380.6 50.0,324.1 Z" fill="#F8F1F0" fill-opacity="0.65"/>
+<path d="M 50.0,324.0 L 51.4,321.6 L 52.8,319.2 L 54.3,316.9 L 55.7,314.5 L 57.1,312.2 L 58.5,309.9 L 59.9,307.7 L 61.3,305.4 L 62.8,303.3 L 64.2,301.2 L 65.6,299.1 L 67.0,297.1 L 68.4,295.2 L 69.8,293.3 L 71.3,291.5 L 72.7,289.8 L 74.1,288.2 L 75.5,286.7 L 76.9,285.3 L 78.3,284.0 L 79.8,282.7 L 81.2,281.6 L 82.6,280.6 L 84.0,279.7 L 85.4,278.9 L 86.8,278.2 L 88.3,277.7 L 89.7,277.2 L 91.1,276.9 L 92.5,276.7 L 93.9,276.6 L 95.3,276.6 L 96.8,276.8 L 98.2,277.0 L 99.6,277.4 L 101.0,277.9 L 102.4,278.5 L 103.8,279.3 L 105.3,280.1 L 106.7,281.1 L 108.1,282.1 L 109.5,283.3 L 110.9,284.6 L 112.4,286.0 L 113.8,287.4 L 115.2,289.0 L 116.6,290.7 L 118.0,292.4 L 119.4,294.2 L 120.9,296.1 L 122.3,298.1 L 123.7,300.1 L 125.1,302.2 L 126.5,304.3 L 127.9,306.5 L 129.4,308.7 L 130.8,311.0 L 132.2,313.3 L 133.6,315.7 L 135.0,318.0 L 136.4,320.4 L 137.9,322.8 L 139.3,325.1 L 140.7,327.5 L 142.1,329.9 L 143.5,332.3 L 144.9,334.6 L 146.4,336.9 L 147.8,339.2 L 149.2,341.4 L 150.6,343.6 L 152.0,345.8 L 153.4,347.8 L 154.9,349.9 L 156.3,351.8 L 157.7,353.7 L 159.1,355.5 L 160.5,357.3 L 161.9,358.9 L 163.4,360.5 L 164.8,362.0 L 166.2,363.4 L 167.6,364.6 L 169.0,365.8 L 170.5,366.9 L 171.9,367.9 L 173.3,368.7 L 174.7,369.4 L 176.1,370.1 L 177.5,370.6 L 179.0,371.0 L 180.4,371.2 L 181.8,371.4 L 183.2,371.4 L 184.6,371.3 L 186.0,371.1 L 187.5,370.8 L 188.9,370.4 L 190.3,369.8 L 191.7,369.1 L 193.1,368.3 L 194.5,367.4 L 196.0,366.4 L 197.4,365.3 L 198.8,364.1 L 200.2,362.8 L 201.6,361.3 L 203.0,359.8 L 204.5,358.2 L 205.9,356.5 L 207.3,354.7 L 208.7,352.9 L 210.1,351.0 L 211.5,349.0 L 213.0,346.9 L 214.4,344.8 L 215.8,342.6 L 217.2,340.4 L 218.6,338.2 L 220.1,335.9 L 221.5,333.6 L 222.9,331.2 L 224.3,328.8 L 225.7,326.5 L 227.1,324.1 L 228.6,321.7 L 230.0,319.3 L 231.4,317.0 L 232.8,314.6 L 234.2,312.3 L 235.6,310.0 L 237.1,307.7 L 238.5,305.5 L 239.9,303.3 L 241.3,301.2 L 242.7,299.2 L 244.1,297.2 L 245.6,295.2 L 247.0,293.4 L 248.4,291.6 L 249.8,289.9 L 251.2,288.3 L 252.6,286.8 L 254.1,285.3 L 255.5,284.0 L 256.9,282.8 L 258.3,281.7 L 259.7,280.6 L 261.1,279.7 L 262.6,278.9 L 264.0,278.2 L 265.4,277.7 L 266.8,277.2 L 268.2,276.9 L 269.6,276.7 L 271.1,276.6 L 272.5,276.6 L 273.9,276.7 L 275.3,277.0 L 276.7,277.4 L 278.2,277.9 L 279.6,278.5 L 281.0,279.2 L 282.4,280.1 L 283.8,281.0 L 285.2,282.1 L 286.7,283.3 L 288.1,284.5 L 289.5,285.9 L 290.9,287.4 L 292.3,288.9 L 293.7,290.6 L 295.2,292.3 L 296.6,294.1 L 298.0,296.0 L 299.4,298.0 L 300.8,300.0 L 302.2,302.1 L 303.7,304.2 L 305.1,306.4 L 306.5,308.7 L 307.9,310.9 L 309.3,313.2 L 310.7,315.6 L 312.2,317.9 L 313.6,320.3 L 315.0,322.7 L 316.4,325.1 L 317.8,327.4 L 319.2,329.8 L 320.7,332.2 L 322.1,334.5 L 323.5,336.8 L 324.9,339.1 L 326.3,341.3 L 327.7,343.5 L 329.2,345.7 L 330.6,347.8 L 332.0,349.8" fill="none" stroke="#666666" stroke-width="1.2" stroke-dasharray="4 3"/>
+<path d="M 50.0,324.0 L 51.4,324.0 L 52.8,324.0 L 54.3,324.0 L 55.7,324.0 L 57.1,324.0 L 58.5,324.0 L 59.9,324.0 L 61.3,324.0 L 62.8,324.0 L 64.2,324.0 L 65.6,324.0 L 67.0,324.0 L 68.4,324.0 L 69.8,324.0 L 71.3,324.0 L 72.7,324.0 L 74.1,324.0 L 75.5,324.0 L 76.9,324.0 L 78.3,324.0 L 79.8,324.0 L 81.2,324.0 L 82.6,324.0 L 84.0,324.0 L 85.4,324.0 L 86.8,324.0 L 88.3,324.0 L 89.7,324.0 L 91.1,324.0 L 92.5,324.0 L 93.9,324.0 L 95.3,324.0 L 96.8,324.0 L 98.2,324.0 L 99.6,324.0 L 101.0,324.0 L 102.4,324.0 L 103.8,324.0 L 105.3,324.0 L 106.7,324.0 L 108.1,324.0 L 109.5,324.0 L 110.9,324.0 L 112.4,324.0 L 113.8,324.0 L 115.2,324.0 L 116.6,324.0 L 118.0,324.0 L 119.4,324.0 L 120.9,324.0 L 122.3,324.0 L 123.7,324.0 L 125.1,324.0 L 126.5,324.0 L 127.9,324.0 L 129.4,324.0 L 130.8,324.0 L 132.2,324.0 L 133.6,324.0 L 135.0,324.0 L 136.4,324.0 L 137.9,324.0 L 139.3,324.0 L 140.7,324.0 L 142.1,324.0 L 143.5,324.0 L 144.9,324.0 L 146.4,324.0 L 147.8,324.0 L 149.2,324.0 L 150.6,324.0 L 152.0,324.0 L 153.4,324.0 L 154.9,324.0 L 156.3,324.0 L 157.7,324.0 L 159.1,324.0 L 160.5,324.0 L 161.9,324.0 L 163.4,324.0 L 164.8,324.0 L 166.2,324.0 L 167.6,324.0 L 169.0,324.0 L 170.5,324.0 L 171.9,324.0 L 173.3,324.0 L 174.7,324.0 L 176.1,324.0 L 177.5,324.0 L 179.0,324.0 L 180.4,324.0 L 181.8,324.0 L 183.2,324.0 L 184.6,324.0 L 186.0,324.0 L 187.5,324.0 L 188.9,324.0 L 190.3,324.0 L 191.7,324.0 L 193.1,324.0 L 194.5,324.0 L 196.0,324.0 L 197.4,324.0 L 198.8,324.0 L 200.2,324.0 L 201.6,324.0 L 203.0,324.0 L 204.5,324.0 L 205.9,324.0 L 207.3,324.0 L 208.7,324.0 L 210.1,324.0 L 211.5,324.0 L 213.0,324.0 L 214.4,324.0 L 215.8,324.0 L 217.2,324.0 L 218.6,324.0 L 220.1,324.0 L 221.5,324.0 L 222.9,324.0 L 224.3,324.0 L 225.7,324.0 L 227.1,324.0 L 228.6,324.0 L 230.0,324.0 L 231.4,324.0 L 232.8,324.0 L 234.2,324.0 L 235.6,324.0 L 237.1,324.0 L 238.5,324.0 L 239.9,324.0 L 241.3,324.0 L 242.7,324.0 L 244.1,324.0 L 245.6,324.0 L 247.0,324.0 L 248.4,324.0 L 249.8,324.0 L 251.2,324.0 L 252.6,324.0 L 254.1,324.0 L 255.5,324.0 L 256.9,324.0 L 258.3,324.0 L 259.7,324.0 L 261.1,324.0 L 262.6,324.0 L 264.0,324.0 L 265.4,324.0 L 266.8,324.0 L 268.2,324.0 L 269.6,324.0 L 271.1,324.0 L 272.5,324.0 L 273.9,324.0 L 275.3,324.0 L 276.7,324.0 L 278.2,324.0 L 279.6,324.0 L 281.0,324.0 L 282.4,324.0 L 283.8,324.0 L 285.2,324.0 L 286.7,324.0 L 288.1,324.0 L 289.5,324.0 L 290.9,324.0 L 292.3,324.0 L 293.7,324.0 L 295.2,324.0 L 296.6,324.0 L 298.0,324.0 L 299.4,324.0 L 300.8,324.0 L 302.2,324.0 L 303.7,324.0 L 305.1,324.0 L 306.5,324.0 L 307.9,324.0 L 309.3,324.0 L 310.7,324.0 L 312.2,324.0 L 313.6,324.0 L 315.0,324.0 L 316.4,324.0 L 317.8,324.0 L 319.2,324.0 L 320.7,324.0 L 322.1,324.0 L 323.5,324.0 L 324.9,324.0 L 326.3,324.0 L 327.7,324.0 L 329.2,324.0 L 330.6,324.0 L 332.0,348.3" fill="none" stroke="#B84A39" stroke-width="2.1"/>
+<circle cx="50.0" cy="324.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="61.8" cy="302.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="73.5" cy="291.5" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="85.2" cy="287.4" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="97.0" cy="281.1" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="108.8" cy="292.1" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="120.5" cy="295.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="132.2" cy="300.7" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="144.0" cy="337.7" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="155.8" cy="357.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="167.5" cy="359.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="179.2" cy="367.6" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="191.0" cy="368.5" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="202.8" cy="369.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="214.5" cy="344.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="226.2" cy="319.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="238.0" cy="319.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="249.8" cy="294.3" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="261.5" cy="297.5" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="273.2" cy="288.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="285.0" cy="299.4" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="296.8" cy="296.6" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="308.5" cy="323.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="320.2" cy="328.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="332.0" cy="348.3" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<text x="50.0" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="106.4" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="162.8" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="219.2" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="275.6" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="332.0" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="182" y="444" text-anchor="middle" font-size="11" fill="#B84A39">Chases every outlier; 0 at data!</text>
+<g filter="url(#sh)"><rect x="368" y="148" width="340" height="310" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="173" text-anchor="middle" font-size="14" fill="#1F4E79">✓ With WhiteKernel (Denoised)</text>
+<text x="538.0" y="191" text-anchor="middle" font-size="11.5" fill="#666666">est σ_n = 0.126 | RMSE = 0.145 (true 0.20)</text>
+<line x1="384" y1="202" x2="692" y2="202" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="406" y1="324" x2="688" y2="324" stroke="#CBD5E1" stroke-width="0.9" stroke-dasharray="3 3"/>
+<line x1="406" y1="407.0" x2="688" y2="407.0" stroke="#262626" stroke-width="1.1"/>
+<line x1="406" y1="407.0" x2="406" y2="241.0" stroke="#262626" stroke-width="1.1"/>
+<path d="M 406.0,304.9 407.4,303.6 408.8,302.0 410.3,300.2 411.7,298.4 413.1,296.5 414.5,294.6 415.9,292.6 417.3,290.8 418.8,288.9 420.2,287.2 421.6,285.5 423.0,283.9 424.4,282.4 425.8,281.1 427.3,279.8 428.7,278.7 430.1,277.6 431.5,276.6 432.9,275.6 434.3,274.7 435.8,274.0 437.2,273.3 438.6,272.7 440.0,272.2 441.4,271.6 442.8,271.1 444.3,270.7 445.7,270.3 447.1,270.0 448.5,269.8 449.9,269.7 451.3,269.8 452.8,269.9 454.2,270.2 455.6,270.5 457.0,270.9 458.4,271.5 459.8,272.1 461.3,272.8 462.7,273.5 464.1,274.2 465.5,274.8 466.9,275.4 468.4,276.0 469.8,276.6 471.2,277.3 472.6,278.0 474.0,278.8 475.4,279.7 476.9,280.7 478.3,281.7 479.7,282.8 481.1,284.0 482.5,285.5 483.9,287.1 485.4,289.0 486.8,291.2 488.2,293.5 489.6,296.1 491.0,298.9 492.4,301.9 493.9,305.0 495.3,308.3 496.7,311.6 498.1,314.8 499.5,318.0 500.9,321.0 502.4,323.9 503.8,326.6 505.2,329.2 506.6,331.6 508.0,333.9 509.4,336.0 510.9,337.9 512.3,339.6 513.7,341.0 515.1,342.3 516.5,343.4 517.9,344.4 519.4,345.4 520.8,346.2 522.2,347.1 523.6,347.8 525.0,348.5 526.5,349.2 527.9,349.9 529.3,350.5 530.7,351.2 532.1,351.8 533.5,352.4 535.0,352.9 536.4,353.4 537.8,353.8 539.2,354.1 540.6,354.4 542.0,354.6 543.5,354.8 544.9,354.9 546.3,355.0 547.7,354.9 549.1,354.6 550.5,354.3 552.0,353.8 553.4,353.2 554.8,352.4 556.2,351.5 557.6,350.3 559.0,348.9 560.5,347.2 561.9,345.2 563.3,343.1 564.7,340.8 566.1,338.4 567.5,336.0 569.0,333.5 570.4,330.9 571.8,328.2 573.2,325.5 574.6,322.9 576.1,320.3 577.5,317.9 578.9,315.5 580.3,313.4 581.7,311.3 583.1,309.4 584.6,307.7 586.0,306.1 587.4,304.6 588.8,303.2 590.2,301.8 591.6,300.5 593.1,299.1 594.5,297.6 595.9,296.0 597.3,294.3 598.7,292.7 600.1,291.0 601.6,289.4 603.0,288.0 604.4,286.6 605.8,285.4 607.2,284.3 608.6,283.3 610.1,282.5 611.5,281.8 612.9,281.3 614.3,280.8 615.7,280.4 617.1,280.0 618.6,279.5 620.0,279.1 621.4,278.6 622.8,278.3 624.2,278.0 625.6,277.8 627.1,277.7 628.5,277.7 629.9,277.8 631.3,277.9 632.7,278.2 634.2,278.6 635.6,279.0 637.0,279.6 638.4,280.2 639.8,280.8 641.2,281.4 642.7,282.0 644.1,282.6 645.5,283.2 646.9,284.0 648.3,284.8 649.7,285.9 651.2,287.1 652.6,288.4 654.0,289.9 655.4,291.6 656.8,293.4 658.2,295.3 659.7,297.3 661.1,299.4 662.5,301.4 663.9,303.4 665.3,305.3 666.7,307.1 668.2,308.7 669.6,310.4 671.0,312.0 672.4,313.6 673.8,315.2 675.2,316.9 676.7,318.5 678.1,320.1 679.5,321.7 680.9,323.3 682.3,324.8 683.7,326.2 685.2,327.6 686.6,328.7 688.0,329.5 L 688.0,360.7 686.6,359.0 685.2,357.4 683.7,355.8 682.3,354.2 680.9,352.5 679.5,350.8 678.1,349.1 676.7,347.4 675.2,345.8 673.8,344.3 672.4,342.7 671.0,341.2 669.6,339.5 668.2,337.9 666.7,336.1 665.3,334.3 663.9,332.4 662.5,330.4 661.1,328.4 659.7,326.4 658.2,324.4 656.8,322.5 655.4,320.6 654.0,318.8 652.6,317.3 651.2,316.0 649.7,314.9 648.3,313.9 646.9,313.1 645.5,312.3 644.1,311.6 642.7,310.9 641.2,310.3 639.8,309.7 638.4,309.2 637.0,308.6 635.6,308.1 634.2,307.7 632.7,307.2 631.3,306.9 629.9,306.7 628.5,306.6 627.1,306.6 625.6,306.8 624.2,307.1 622.8,307.4 621.4,307.7 620.0,308.1 618.6,308.4 617.1,308.9 615.7,309.3 614.3,309.8 612.9,310.4 611.5,311.0 610.1,311.6 608.6,312.4 607.2,313.2 605.8,314.3 604.4,315.6 603.0,317.0 601.6,318.5 600.1,320.1 598.7,321.8 597.3,323.4 595.9,325.0 594.5,326.5 593.1,328.0 591.6,329.5 590.2,330.9 588.8,332.3 587.4,333.7 586.0,335.1 584.6,336.7 583.1,338.3 581.7,340.2 580.3,342.3 578.9,344.6 577.5,347.0 576.1,349.4 574.6,352.0 573.2,354.5 571.8,357.1 570.4,359.8 569.0,362.4 567.5,365.0 566.1,367.5 564.7,369.9 563.3,372.2 561.9,374.3 560.5,376.1 559.0,377.8 557.6,379.3 556.2,380.5 554.8,381.5 553.4,382.3 552.0,382.9 550.5,383.3 549.1,383.6 547.7,383.8 546.3,383.9 544.9,383.9 543.5,383.8 542.0,383.7 540.6,383.5 539.2,383.2 537.8,382.8 536.4,382.3 535.0,381.8 533.5,381.3 532.1,380.8 530.7,380.2 529.3,379.6 527.9,378.9 526.5,378.2 525.0,377.5 523.6,376.7 522.2,376.0 520.8,375.2 519.4,374.4 517.9,373.5 516.5,372.5 515.1,371.3 513.7,370.0 512.3,368.5 510.9,366.8 509.4,365.0 508.0,362.9 506.6,360.7 505.2,358.3 503.8,355.7 502.4,352.9 500.9,350.0 499.5,346.9 498.1,343.8 496.7,340.6 495.3,337.4 493.9,334.2 492.4,331.0 491.0,327.9 489.6,325.0 488.2,322.4 486.8,320.1 485.4,318.1 483.9,316.2 482.5,314.6 481.1,313.1 479.7,311.8 478.3,310.6 476.9,309.5 475.4,308.6 474.0,307.8 472.6,307.1 471.2,306.4 469.8,305.8 468.4,305.1 466.9,304.4 465.5,303.7 464.1,303.1 462.7,302.5 461.3,301.8 459.8,301.2 458.4,300.6 457.0,300.0 455.6,299.5 454.2,299.1 452.8,298.8 451.3,298.7 449.9,298.7 448.5,298.9 447.1,299.1 445.7,299.4 444.3,299.7 442.8,300.1 441.4,300.5 440.0,301.1 438.6,301.7 437.2,302.4 435.8,303.1 434.3,303.9 432.9,304.7 431.5,305.6 430.1,306.5 428.7,307.6 427.3,308.9 425.8,310.2 424.4,311.6 423.0,313.1 421.6,314.6 420.2,316.2 418.8,317.9 417.3,319.7 415.9,321.6 414.5,323.7 413.1,325.7 411.7,327.8 410.3,329.8 408.8,331.9 407.4,333.9 406.0,336.1 Z" fill="#D6E4F0" fill-opacity="0.65"/>
+<path d="M 406.0,324.0 L 407.4,321.6 L 408.8,319.2 L 410.3,316.9 L 411.7,314.5 L 413.1,312.2 L 414.5,309.9 L 415.9,307.7 L 417.3,305.4 L 418.8,303.3 L 420.2,301.2 L 421.6,299.1 L 423.0,297.1 L 424.4,295.2 L 425.8,293.3 L 427.3,291.5 L 428.7,289.8 L 430.1,288.2 L 431.5,286.7 L 432.9,285.3 L 434.3,284.0 L 435.8,282.7 L 437.2,281.6 L 438.6,280.6 L 440.0,279.7 L 441.4,278.9 L 442.8,278.2 L 444.3,277.7 L 445.7,277.2 L 447.1,276.9 L 448.5,276.7 L 449.9,276.6 L 451.3,276.6 L 452.8,276.8 L 454.2,277.0 L 455.6,277.4 L 457.0,277.9 L 458.4,278.5 L 459.8,279.3 L 461.3,280.1 L 462.7,281.1 L 464.1,282.1 L 465.5,283.3 L 466.9,284.6 L 468.4,286.0 L 469.8,287.4 L 471.2,289.0 L 472.6,290.7 L 474.0,292.4 L 475.4,294.2 L 476.9,296.1 L 478.3,298.1 L 479.7,300.1 L 481.1,302.2 L 482.5,304.3 L 483.9,306.5 L 485.4,308.7 L 486.8,311.0 L 488.2,313.3 L 489.6,315.7 L 491.0,318.0 L 492.4,320.4 L 493.9,322.8 L 495.3,325.1 L 496.7,327.5 L 498.1,329.9 L 499.5,332.3 L 500.9,334.6 L 502.4,336.9 L 503.8,339.2 L 505.2,341.4 L 506.6,343.6 L 508.0,345.8 L 509.4,347.8 L 510.9,349.9 L 512.3,351.8 L 513.7,353.7 L 515.1,355.5 L 516.5,357.3 L 517.9,358.9 L 519.4,360.5 L 520.8,362.0 L 522.2,363.4 L 523.6,364.6 L 525.0,365.8 L 526.5,366.9 L 527.9,367.9 L 529.3,368.7 L 530.7,369.4 L 532.1,370.1 L 533.5,370.6 L 535.0,371.0 L 536.4,371.2 L 537.8,371.4 L 539.2,371.4 L 540.6,371.3 L 542.0,371.1 L 543.5,370.8 L 544.9,370.4 L 546.3,369.8 L 547.7,369.1 L 549.1,368.3 L 550.5,367.4 L 552.0,366.4 L 553.4,365.3 L 554.8,364.1 L 556.2,362.8 L 557.6,361.3 L 559.0,359.8 L 560.5,358.2 L 561.9,356.5 L 563.3,354.7 L 564.7,352.9 L 566.1,351.0 L 567.5,349.0 L 569.0,346.9 L 570.4,344.8 L 571.8,342.6 L 573.2,340.4 L 574.6,338.2 L 576.1,335.9 L 577.5,333.6 L 578.9,331.2 L 580.3,328.8 L 581.7,326.5 L 583.1,324.1 L 584.6,321.7 L 586.0,319.3 L 587.4,317.0 L 588.8,314.6 L 590.2,312.3 L 591.6,310.0 L 593.1,307.7 L 594.5,305.5 L 595.9,303.3 L 597.3,301.2 L 598.7,299.2 L 600.1,297.2 L 601.6,295.2 L 603.0,293.4 L 604.4,291.6 L 605.8,289.9 L 607.2,288.3 L 608.6,286.8 L 610.1,285.3 L 611.5,284.0 L 612.9,282.8 L 614.3,281.7 L 615.7,280.6 L 617.1,279.7 L 618.6,278.9 L 620.0,278.2 L 621.4,277.7 L 622.8,277.2 L 624.2,276.9 L 625.6,276.7 L 627.1,276.6 L 628.5,276.6 L 629.9,276.7 L 631.3,277.0 L 632.7,277.4 L 634.2,277.9 L 635.6,278.5 L 637.0,279.2 L 638.4,280.1 L 639.8,281.0 L 641.2,282.1 L 642.7,283.3 L 644.1,284.5 L 645.5,285.9 L 646.9,287.4 L 648.3,288.9 L 649.7,290.6 L 651.2,292.3 L 652.6,294.1 L 654.0,296.0 L 655.4,298.0 L 656.8,300.0 L 658.2,302.1 L 659.7,304.2 L 661.1,306.4 L 662.5,308.7 L 663.9,310.9 L 665.3,313.2 L 666.7,315.6 L 668.2,317.9 L 669.6,320.3 L 671.0,322.7 L 672.4,325.1 L 673.8,327.4 L 675.2,329.8 L 676.7,332.2 L 678.1,334.5 L 679.5,336.8 L 680.9,339.1 L 682.3,341.3 L 683.7,343.5 L 685.2,345.7 L 686.6,347.8 L 688.0,349.8" fill="none" stroke="#666666" stroke-width="1.2" stroke-dasharray="4 3"/>
+<path d="M 406.0,320.5 L 407.4,318.8 L 408.8,316.9 L 410.3,315.0 L 411.7,313.1 L 413.1,311.1 L 414.5,309.1 L 415.9,307.1 L 417.3,305.2 L 418.8,303.4 L 420.2,301.7 L 421.6,300.0 L 423.0,298.5 L 424.4,297.0 L 425.8,295.6 L 427.3,294.3 L 428.7,293.2 L 430.1,292.1 L 431.5,291.1 L 432.9,290.1 L 434.3,289.3 L 435.8,288.5 L 437.2,287.8 L 438.6,287.2 L 440.0,286.6 L 441.4,286.1 L 442.8,285.6 L 444.3,285.2 L 445.7,284.8 L 447.1,284.5 L 448.5,284.3 L 449.9,284.2 L 451.3,284.2 L 452.8,284.4 L 454.2,284.6 L 455.6,285.0 L 457.0,285.5 L 458.4,286.0 L 459.8,286.6 L 461.3,287.3 L 462.7,288.0 L 464.1,288.6 L 465.5,289.3 L 466.9,289.9 L 468.4,290.6 L 469.8,291.2 L 471.2,291.9 L 472.6,292.6 L 474.0,293.3 L 475.4,294.2 L 476.9,295.1 L 478.3,296.1 L 479.7,297.3 L 481.1,298.6 L 482.5,300.0 L 483.9,301.7 L 485.4,303.5 L 486.8,305.6 L 488.2,308.0 L 489.6,310.6 L 491.0,313.4 L 492.4,316.4 L 493.9,319.6 L 495.3,322.8 L 496.7,326.1 L 498.1,329.3 L 499.5,332.5 L 500.9,335.5 L 502.4,338.4 L 503.8,341.1 L 505.2,343.7 L 506.6,346.1 L 508.0,348.4 L 509.4,350.5 L 510.9,352.3 L 512.3,354.0 L 513.7,355.5 L 515.1,356.8 L 516.5,357.9 L 517.9,359.0 L 519.4,359.9 L 520.8,360.7 L 522.2,361.5 L 523.6,362.3 L 525.0,363.0 L 526.5,363.7 L 527.9,364.4 L 529.3,365.1 L 530.7,365.7 L 532.1,366.3 L 533.5,366.9 L 535.0,367.4 L 536.4,367.8 L 537.8,368.3 L 539.2,368.6 L 540.6,368.9 L 542.0,369.2 L 543.5,369.3 L 544.9,369.4 L 546.3,369.4 L 547.7,369.3 L 549.1,369.1 L 550.5,368.8 L 552.0,368.4 L 553.4,367.8 L 554.8,367.0 L 556.2,366.0 L 557.6,364.8 L 559.0,363.4 L 560.5,361.7 L 561.9,359.8 L 563.3,357.6 L 564.7,355.4 L 566.1,353.0 L 567.5,350.5 L 569.0,347.9 L 570.4,345.3 L 571.8,342.7 L 573.2,340.0 L 574.6,337.4 L 576.1,334.9 L 577.5,332.4 L 578.9,330.1 L 580.3,327.8 L 581.7,325.8 L 583.1,323.9 L 584.6,322.2 L 586.0,320.6 L 587.4,319.1 L 588.8,317.7 L 590.2,316.3 L 591.6,315.0 L 593.1,313.5 L 594.5,312.1 L 595.9,310.5 L 597.3,308.9 L 598.7,307.2 L 600.1,305.6 L 601.6,304.0 L 603.0,302.5 L 604.4,301.1 L 605.8,299.8 L 607.2,298.8 L 608.6,297.9 L 610.1,297.1 L 611.5,296.4 L 612.9,295.8 L 614.3,295.3 L 615.7,294.8 L 617.1,294.4 L 618.6,294.0 L 620.0,293.6 L 621.4,293.2 L 622.8,292.8 L 624.2,292.5 L 625.6,292.3 L 627.1,292.2 L 628.5,292.1 L 629.9,292.2 L 631.3,292.4 L 632.7,292.7 L 634.2,293.1 L 635.6,293.6 L 637.0,294.1 L 638.4,294.7 L 639.8,295.3 L 641.2,295.8 L 642.7,296.5 L 644.1,297.1 L 645.5,297.8 L 646.9,298.5 L 648.3,299.4 L 649.7,300.4 L 651.2,301.5 L 652.6,302.8 L 654.0,304.4 L 655.4,306.1 L 656.8,307.9 L 658.2,309.9 L 659.7,311.9 L 661.1,313.9 L 662.5,315.9 L 663.9,317.9 L 665.3,319.8 L 666.7,321.6 L 668.2,323.3 L 669.6,325.0 L 671.0,326.6 L 672.4,328.2 L 673.8,329.7 L 675.2,331.3 L 676.7,332.9 L 678.1,334.6 L 679.5,336.2 L 680.9,337.9 L 682.3,339.5 L 683.7,341.0 L 685.2,342.5 L 686.6,343.9 L 688.0,345.1" fill="none" stroke="#1F4E79" stroke-width="2.1"/>
+<circle cx="406.0" cy="324.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="417.8" cy="302.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="429.5" cy="291.5" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="441.2" cy="287.4" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="453.0" cy="281.1" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="464.8" cy="292.1" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="476.5" cy="295.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="488.2" cy="300.7" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="500.0" cy="337.7" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="511.8" cy="357.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="523.5" cy="359.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="535.2" cy="367.6" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="547.0" cy="368.5" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="558.8" cy="369.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="570.5" cy="344.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="582.2" cy="319.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="594.0" cy="319.0" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="605.8" cy="294.3" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="617.5" cy="297.5" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="629.2" cy="288.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="641.0" cy="299.4" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="652.8" cy="296.6" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="664.5" cy="323.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="676.2" cy="328.9" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<circle cx="688.0" cy="348.3" r="3.0" fill="#262626" stroke="#FFFFFF" stroke-width="0.7"/>
+<text x="406.0" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="462.4" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="518.8" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="575.2" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="631.6" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="688.0" y="422.0" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="538" y="444" text-anchor="middle" font-size="11" fill="#1F4E79">Smooth posterior recovers sin(x)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04a · Noisy sin(x) Counterexample (Cell 24)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 24</span>  </div>  <pre class="code-body" style="font-size:11.8px;"><code><span class="tok-cm"># Without WhiteKernel: forces noise interpolation!</span>
+gp_bad = GaussianProcessRegressor(
+    kernel=C(<span class="tok-num">1.0</span>)*RBF(<span class="tok-num">1.0</span>), alpha=<span class="tok-num">1e-6</span>,
+    n_restarts_optimizer=<span class="tok-num">5</span>, random_state=<span class="tok-num">42</span>
+).fit(X_n, y_n)
+
+<span class="tok-cm"># With WhiteKernel: separates signal &amp; noise</span>
+kern_w = (
+    C(<span class="tok-num">1.0</span>) * Matern(<span class="tok-num">1.0</span>, nu=<span class="tok-num">1.5</span>) + WhiteKernel(<span class="tok-num">0.1</span>)
+)
+gp_good = GaussianProcessRegressor(
+    kernel=kern_w, n_restarts_optimizer=<span class="tok-num">5</span>,
+    random_state=<span class="tok-num">42</span>,
+).fit(X_n, y_n)
+est_n = np.sqrt(gp_good.kernel_.k2.noise_level)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>No WhiteKernel : RMSE=0.689 | learned ell=0.000
+With WhiteKernel: RMSE=0.145 | est_n=0.126 (0.200)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NOISE SEPARATION · </span>Omitting WhiteKernel collapses lengthscale (ℓ → 0.000), interpolates noisy outliers (RMSE = 0.689), and destroys uncertainty calibration.</div>
+      </div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Pitfalls: Bad Lengthscale ℓ, Extrapolation &amp; O(n³)" data-notes="除了不加 WhiteKernel，还有三个经典工程坑：第一，长度尺度 ell 设成 0.15 太短视，退化成针尖记忆，RMSE=0.574、LML=-6.14；第二，更致命的是设成 8.0 过度僵硬，不但 RMSE 暴跌到 0.818、LML=-16.70，还会把空白窗口 x=5.2 的标准差虚假压窄到 0.087，骗你以为自己十拿九稳；第三，Cholesky 复杂度是 O(n 的立方)，样本量最好控制在两千条以内。">
+      <h2 class="slide-title">Pitfalls: Bad Lengthscale ℓ, Extrapolation &amp; O(n³)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="224" height="304" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="124.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">ℓ = 0.15 · Overfit</text>
+<text x="124.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">RMSE=0.574 | LML=-6.14</text>
+<line x1="28" y1="62" x2="220" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="34" y1="168" x2="214" y2="168" stroke="#CBD5E1" stroke-width="0.9" stroke-dasharray="3 3"/>
+<line x1="34" y1="242.0" x2="214" y2="242.0" stroke="#262626" stroke-width="1"/>
+<line x1="34" y1="242.0" x2="34" y2="94.0" stroke="#262626" stroke-width="1"/>
+<path d="M 34.0,102.1 35.1,102.1 36.3,102.1 37.4,102.1 38.5,102.1 39.7,102.1 40.8,102.1 41.9,102.0 43.1,102.0 44.2,101.7 45.3,100.8 46.5,99.2 47.6,97.4 48.7,97.4 49.8,102.2 51.0,117.1 52.1,132.9 53.2,113.3 54.4,100.4 55.5,97.4 56.6,97.4 57.8,99.6 58.9,101.0 60.0,101.7 61.2,101.8 62.3,101.5 63.4,100.6 64.6,98.6 65.7,97.4 66.8,97.4 68.0,101.5 69.1,117.0 70.2,129.3 71.4,109.6 72.5,98.1 73.6,97.4 74.8,97.4 75.9,99.5 77.0,101.1 78.2,101.8 79.3,102.0 80.4,102.0 81.5,101.9 82.7,102.1 83.8,103.7 84.9,109.4 86.1,122.4 87.2,143.5 88.3,152.8 89.5,130.0 90.6,113.6 91.7,105.3 92.9,102.4 94.0,101.9 95.1,102.0 96.3,102.0 97.4,102.1 98.5,102.1 99.7,102.1 100.8,102.1 101.9,102.1 103.1,102.1 104.2,102.1 105.3,102.1 106.5,102.1 107.6,102.1 108.7,102.1 109.8,102.1 111.0,102.1 112.1,102.1 113.2,102.1 114.4,102.1 115.5,102.1 116.6,102.1 117.8,102.1 118.9,102.1 120.0,102.1 121.2,102.1 122.3,102.1 123.4,102.1 124.6,102.1 125.7,102.1 126.8,102.1 128.0,102.1 129.1,102.1 130.2,102.1 131.4,102.1 132.5,102.1 133.6,102.1 134.8,102.1 135.9,102.1 137.0,102.1 138.2,102.1 139.3,102.1 140.4,102.1 141.5,102.1 142.7,102.1 143.8,102.1 144.9,102.1 146.1,102.1 147.2,102.1 148.3,102.1 149.5,102.1 150.6,102.1 151.7,102.1 152.9,102.1 154.0,102.1 155.1,102.1 156.3,102.1 157.4,102.1 158.5,102.1 159.7,102.0 160.8,101.8 161.9,101.1 163.1,99.6 164.2,97.4 165.3,97.4 166.5,97.4 167.6,108.0 168.7,127.4 169.8,117.1 171.0,101.3 172.1,97.4 173.2,97.4 174.4,98.4 175.5,100.5 176.6,101.5 177.8,101.8 178.9,101.7 180.0,101.2 181.2,99.8 182.3,97.8 183.4,97.4 184.6,100.9 185.7,113.7 186.8,133.7 188.0,119.5 189.1,103.7 190.2,97.4 191.4,97.4 192.5,99.2 193.6,100.8 194.8,101.7 195.9,102.0 197.0,102.0 198.2,102.1 199.3,102.1 200.4,102.1 201.5,102.1 202.7,102.1 203.8,102.1 204.9,102.1 206.1,102.1 207.2,102.1 208.3,102.1 209.5,102.1 210.6,102.1 211.7,102.1 212.9,102.1 214.0,102.1 L 214.0,233.9 212.9,233.9 211.7,233.9 210.6,233.9 209.5,233.9 208.3,233.9 207.2,233.9 206.1,233.9 204.9,233.9 203.8,233.9 202.7,233.9 201.5,233.9 200.4,233.9 199.3,233.9 198.2,233.9 197.0,233.9 195.9,233.8 194.8,233.5 193.6,232.5 192.5,230.0 191.4,224.2 190.2,212.5 189.1,192.9 188.0,166.6 186.8,149.2 185.7,174.9 184.6,199.7 183.4,216.8 182.3,226.5 181.2,231.0 180.0,232.9 178.9,233.6 177.8,233.7 176.6,233.3 175.5,232.1 174.4,229.0 173.2,222.0 172.1,208.6 171.0,187.0 169.8,159.4 168.7,146.4 167.6,173.6 166.5,198.8 165.3,216.3 164.2,226.2 163.1,230.9 161.9,232.9 160.8,233.6 159.7,233.8 158.5,233.9 157.4,233.9 156.3,233.9 155.1,233.9 154.0,233.9 152.9,233.9 151.7,233.9 150.6,233.9 149.5,233.9 148.3,233.9 147.2,233.9 146.1,233.9 144.9,233.9 143.8,233.9 142.7,233.9 141.5,233.9 140.4,233.9 139.3,233.9 138.2,233.9 137.0,233.9 135.9,233.9 134.8,233.9 133.6,233.9 132.5,233.9 131.4,233.9 130.2,233.9 129.1,233.9 128.0,233.9 126.8,233.9 125.7,233.9 124.6,233.9 123.4,233.9 122.3,233.9 121.2,233.9 120.0,233.9 118.9,233.9 117.8,233.9 116.6,233.9 115.5,233.9 114.4,233.9 113.2,233.9 112.1,233.9 111.0,233.9 109.8,233.9 108.7,233.9 107.6,233.9 106.5,233.9 105.3,233.9 104.2,233.9 103.1,233.9 101.9,233.9 100.8,233.9 99.7,233.9 98.5,233.9 97.4,233.9 96.3,233.9 95.1,233.8 94.0,233.3 92.9,231.7 91.7,227.1 90.6,216.5 89.5,197.8 88.3,173.9 87.2,183.5 86.1,206.3 84.9,221.7 83.8,229.5 82.7,232.6 81.5,233.5 80.4,233.8 79.3,233.8 78.2,233.6 77.0,232.9 75.9,230.8 74.8,226.0 73.6,216.0 72.5,198.3 71.4,173.0 70.2,146.4 69.1,161.8 68.0,188.9 66.8,209.9 65.7,222.8 64.6,229.4 63.4,232.3 62.3,233.4 61.2,233.7 60.0,233.6 58.9,232.8 57.8,230.7 56.6,225.8 55.5,215.6 54.4,197.6 53.2,172.3 52.1,147.1 51.0,166.7 49.8,193.0 48.7,212.6 47.6,224.3 46.5,230.1 45.3,232.5 44.2,233.5 43.1,233.8 41.9,233.9 40.8,233.9 39.7,233.9 38.5,233.9 37.4,233.9 36.3,233.9 35.1,233.9 34.0,233.9 Z" fill="#F8F1F0" fill-opacity="0.7"/>
+<path d="M 34.0,168.0 L 35.1,165.9 L 36.3,163.8 L 37.4,161.7 L 38.5,159.6 L 39.7,157.6 L 40.8,155.6 L 41.9,153.7 L 43.1,151.8 L 44.2,150.0 L 45.3,148.2 L 46.5,146.5 L 47.6,145.0 L 48.7,143.5 L 49.8,142.1 L 51.0,140.8 L 52.1,139.6 L 53.2,138.5 L 54.4,137.5 L 55.5,136.7 L 56.6,136.0 L 57.8,135.4 L 58.9,135.0 L 60.0,134.6 L 61.2,134.4 L 62.3,134.4 L 63.4,134.4 L 64.6,134.6 L 65.7,135.0 L 66.8,135.4 L 68.0,136.0 L 69.1,136.7 L 70.2,137.6 L 71.4,138.6 L 72.5,139.6 L 73.6,140.8 L 74.8,142.1 L 75.9,143.5 L 77.0,145.0 L 78.2,146.6 L 79.3,148.3 L 80.4,150.0 L 81.5,151.9 L 82.7,153.8 L 83.8,155.7 L 84.9,157.7 L 86.1,159.7 L 87.2,161.8 L 88.3,163.9 L 89.5,166.0 L 90.6,168.1 L 91.7,170.2 L 92.9,172.3 L 94.0,174.4 L 95.1,176.5 L 96.3,178.5 L 97.4,180.5 L 98.5,182.4 L 99.7,184.3 L 100.8,186.1 L 101.9,187.9 L 103.1,189.5 L 104.2,191.1 L 105.3,192.6 L 106.5,194.0 L 107.6,195.3 L 108.7,196.5 L 109.8,197.5 L 111.0,198.5 L 112.1,199.3 L 113.2,200.0 L 114.4,200.6 L 115.5,201.1 L 116.6,201.4 L 117.8,201.6 L 118.9,201.6 L 120.0,201.6 L 121.2,201.4 L 122.3,201.0 L 123.4,200.5 L 124.6,199.9 L 125.7,199.2 L 126.8,198.4 L 128.0,197.4 L 129.1,196.3 L 130.2,195.1 L 131.4,193.8 L 132.5,192.4 L 133.6,190.9 L 134.8,189.3 L 135.9,187.6 L 137.0,185.9 L 138.2,184.0 L 139.3,182.1 L 140.4,180.2 L 141.5,178.2 L 142.7,176.2 L 143.8,174.1 L 144.9,172.0 L 146.1,169.9 L 147.2,167.8 L 148.3,165.7 L 149.5,163.6 L 150.6,161.5 L 151.7,159.4 L 152.9,157.4 L 154.0,155.4 L 155.1,153.5 L 156.3,151.6 L 157.4,149.8 L 158.5,148.0 L 159.7,146.4 L 160.8,144.8 L 161.9,143.3 L 163.1,141.9 L 164.2,140.6 L 165.3,139.5 L 166.5,138.4 L 167.6,137.5 L 168.7,136.6 L 169.8,135.9 L 171.0,135.4 L 172.1,134.9 L 173.2,134.6 L 174.4,134.4 L 175.5,134.4 L 176.6,134.4 L 177.8,134.7 L 178.9,135.0 L 180.0,135.5 L 181.2,136.1 L 182.3,136.8 L 183.4,137.7 L 184.6,138.7 L 185.7,139.7 L 186.8,141.0 L 188.0,142.3 L 189.1,143.7 L 190.2,145.2 L 191.4,146.8 L 192.5,148.5 L 193.6,150.2 L 194.8,152.1 L 195.9,153.9 L 197.0,155.9 L 198.2,157.9 L 199.3,159.9 L 200.4,162.0 L 201.5,164.1 L 202.7,166.2 L 203.8,168.3 L 204.9,170.4 L 206.1,172.5 L 207.2,174.6 L 208.3,176.7 L 209.5,178.7 L 210.6,180.7 L 211.7,182.6 L 212.9,184.5 L 214.0,186.3" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 2"/>
+<path d="M 34.0,168.0 L 35.1,168.0 L 36.3,168.0 L 37.4,168.0 L 38.5,168.0 L 39.7,168.0 L 40.8,168.0 L 41.9,168.0 L 43.1,167.9 L 44.2,167.6 L 45.3,166.7 L 46.5,164.6 L 47.6,160.6 L 48.7,154.6 L 49.8,147.6 L 51.0,141.9 L 52.1,140.0 L 53.2,142.8 L 54.4,149.0 L 55.5,156.0 L 56.6,161.6 L 57.8,165.2 L 58.9,166.9 L 60.0,167.6 L 61.2,167.8 L 62.3,167.5 L 63.4,166.4 L 64.6,164.0 L 65.7,159.5 L 66.8,152.8 L 68.0,145.2 L 69.1,139.4 L 70.2,137.8 L 71.4,141.3 L 72.5,148.2 L 73.6,155.7 L 74.8,161.6 L 75.9,165.2 L 77.0,167.0 L 78.2,167.7 L 79.3,167.9 L 80.4,167.9 L 81.5,167.7 L 82.7,167.3 L 83.8,166.6 L 84.9,165.5 L 86.1,164.4 L 87.2,163.5 L 88.3,163.3 L 89.5,163.9 L 90.6,165.0 L 91.7,166.2 L 92.9,167.1 L 94.0,167.6 L 95.1,167.9 L 96.3,168.0 L 97.4,168.0 L 98.5,168.0 L 99.7,168.0 L 100.8,168.0 L 101.9,168.0 L 103.1,168.0 L 104.2,168.0 L 105.3,168.0 L 106.5,168.0 L 107.6,168.0 L 108.7,168.0 L 109.8,168.0 L 111.0,168.0 L 112.1,168.0 L 113.2,168.0 L 114.4,168.0 L 115.5,168.0 L 116.6,168.0 L 117.8,168.0 L 118.9,168.0 L 120.0,168.0 L 121.2,168.0 L 122.3,168.0 L 123.4,168.0 L 124.6,168.0 L 125.7,168.0 L 126.8,168.0 L 128.0,168.0 L 129.1,168.0 L 130.2,168.0 L 131.4,168.0 L 132.5,168.0 L 133.6,168.0 L 134.8,168.0 L 135.9,168.0 L 137.0,168.0 L 138.2,168.0 L 139.3,168.0 L 140.4,168.0 L 141.5,168.0 L 142.7,168.0 L 143.8,168.0 L 144.9,168.0 L 146.1,168.0 L 147.2,168.0 L 148.3,168.0 L 149.5,168.0 L 150.6,168.0 L 151.7,168.0 L 152.9,168.0 L 154.0,168.0 L 155.1,168.0 L 156.3,168.0 L 157.4,168.0 L 158.5,168.0 L 159.7,167.9 L 160.8,167.7 L 161.9,167.0 L 163.1,165.2 L 164.2,161.6 L 165.3,155.7 L 166.5,148.0 L 167.6,140.8 L 168.7,136.9 L 169.8,138.3 L 171.0,144.1 L 172.1,151.9 L 173.2,158.9 L 174.4,163.7 L 175.5,166.3 L 176.6,167.4 L 177.8,167.8 L 178.9,167.7 L 180.0,167.0 L 181.2,165.4 L 182.3,162.1 L 183.4,156.9 L 184.6,150.3 L 185.7,144.3 L 186.8,141.5 L 188.0,143.0 L 189.1,148.3 L 190.2,155.0 L 191.4,160.8 L 192.5,164.6 L 193.6,166.7 L 194.8,167.6 L 195.9,167.9 L 197.0,168.0 L 198.2,168.0 L 199.3,168.0 L 200.4,168.0 L 201.5,168.0 L 202.7,168.0 L 203.8,168.0 L 204.9,168.0 L 206.1,168.0 L 207.2,168.0 L 208.3,168.0 L 209.5,168.0 L 210.6,168.0 L 211.7,168.0 L 212.9,168.0 L 214.0,168.0" fill="none" stroke="#B84A39" stroke-width="1.9"/>
+<circle cx="52.0" cy="139.7" r="3.4" fill="#262626"/>
+<circle cx="70.0" cy="137.4" r="3.4" fill="#262626"/>
+<circle cx="88.0" cy="163.3" r="3.4" fill="#262626"/>
+<circle cx="169.0" cy="136.4" r="3.4" fill="#262626"/>
+<circle cx="187.0" cy="141.1" r="3.4" fill="#262626"/>
+<line x1="127.6" y1="94.0" x2="127.6" y2="242.0" stroke="#666666" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="124" y="274" text-anchor="middle" font-size="11.5" fill="#B84A39">Needles; forgets gap</text>
+<text x="124" y="294" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">σ(5.2)=1.000 | μ=+0.00</text>
+<g filter="url(#sh)"><rect x="248" y="8" width="224" height="304" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">ℓ = 1.20 · Matched</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">RMSE=0.406 | LML=-4.59</text>
+<line x1="264" y1="62" x2="456" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="270" y1="168" x2="450" y2="168" stroke="#CBD5E1" stroke-width="0.9" stroke-dasharray="3 3"/>
+<line x1="270" y1="242.0" x2="450" y2="242.0" stroke="#262626" stroke-width="1"/>
+<line x1="270" y1="242.0" x2="270" y2="94.0" stroke="#262626" stroke-width="1"/>
+<path d="M 270.0,118.3 271.1,119.7 272.3,121.2 273.4,122.6 274.5,124.0 275.7,125.4 276.8,126.8 277.9,128.1 279.1,129.3 280.2,130.5 281.3,131.5 282.5,132.4 283.6,133.1 284.7,133.5 285.8,133.7 287.0,133.6 288.1,133.1 289.2,132.3 290.4,131.3 291.5,130.3 292.6,129.3 293.8,128.4 294.9,127.7 296.0,127.3 297.2,127.1 298.3,127.1 299.4,127.3 300.6,127.7 301.7,128.3 302.8,129.0 304.0,129.9 305.1,130.8 306.2,131.7 307.4,132.7 308.5,133.7 309.6,134.8 310.8,135.9 311.9,137.2 313.0,138.6 314.2,140.1 315.3,141.7 316.4,143.5 317.5,145.5 318.7,147.5 319.8,149.6 320.9,151.7 322.1,153.7 323.2,155.4 324.3,156.8 325.5,157.7 326.6,158.2 327.7,158.2 328.9,157.8 330.0,157.1 331.1,156.2 332.3,155.0 333.4,153.5 334.5,151.9 335.7,150.2 336.8,148.3 337.9,146.3 339.1,144.2 340.2,142.1 341.3,139.9 342.5,137.7 343.6,135.4 344.7,133.2 345.8,131.1 347.0,128.9 348.1,126.8 349.2,124.8 350.4,122.8 351.5,121.0 352.6,119.2 353.8,117.4 354.9,115.8 356.0,114.2 357.2,112.8 358.3,111.4 359.4,110.1 360.6,108.9 361.7,107.8 362.8,106.8 364.0,105.8 365.1,104.9 366.2,104.2 367.4,103.5 368.5,102.8 369.6,102.3 370.8,101.9 371.9,101.5 373.0,101.3 374.2,101.2 375.3,101.1 376.4,101.2 377.5,101.3 378.7,101.6 379.8,102.0 380.9,102.6 382.1,103.2 383.2,104.0 384.3,104.9 385.5,105.9 386.6,107.1 387.7,108.3 388.9,109.7 390.0,111.1 391.1,112.7 392.3,114.3 393.4,116.0 394.5,117.8 395.7,119.5 396.8,121.3 397.9,123.1 399.1,124.8 400.2,126.4 401.3,127.8 402.5,129.0 403.6,129.8 404.7,130.2 405.8,130.0 407.0,129.5 408.1,128.9 409.2,128.2 410.4,127.6 411.5,127.3 412.6,127.1 413.8,127.3 414.9,127.7 416.0,128.3 417.2,129.2 418.3,130.3 419.4,131.5 420.6,132.7 421.7,133.8 422.8,134.6 424.0,134.9 425.1,134.7 426.2,134.0 427.4,133.0 428.5,131.8 429.6,130.4 430.8,128.9 431.9,127.3 433.0,125.6 434.2,123.9 435.3,122.2 436.4,120.5 437.5,118.9 438.7,117.3 439.8,115.7 440.9,114.2 442.1,112.8 443.2,111.5 444.3,110.2 445.5,109.1 446.6,108.0 447.7,107.1 448.9,106.2 450.0,105.4 L 450.0,216.5 448.9,214.5 447.7,212.3 446.6,210.0 445.5,207.6 444.3,205.0 443.2,202.2 442.1,199.3 440.9,196.3 439.8,193.1 438.7,189.8 437.5,186.4 436.4,183.0 435.3,179.5 434.2,176.0 433.0,172.4 431.9,168.9 430.8,165.4 429.6,162.1 428.5,158.9 427.4,155.8 426.2,153.1 425.1,150.7 424.0,148.9 422.8,147.6 421.7,146.9 420.6,146.7 419.4,146.6 418.3,146.7 417.2,146.7 416.0,146.6 414.9,146.5 413.8,146.2 412.6,145.8 411.5,145.3 410.4,144.7 409.2,144.1 408.1,143.5 407.0,143.1 405.8,143.0 404.7,143.4 403.6,144.4 402.5,146.1 401.3,148.3 400.2,150.8 399.1,153.6 397.9,156.7 396.8,159.9 395.7,163.2 394.5,166.7 393.4,170.2 392.3,173.7 391.1,177.2 390.0,180.7 388.9,184.2 387.7,187.5 386.6,190.9 385.5,194.1 384.3,197.2 383.2,200.2 382.1,203.0 380.9,205.8 379.8,208.4 378.7,210.8 377.5,213.2 376.4,215.3 375.3,217.4 374.2,219.3 373.0,221.1 371.9,222.7 370.8,224.2 369.6,225.6 368.5,226.9 367.4,228.0 366.2,229.0 365.1,229.9 364.0,230.7 362.8,231.3 361.7,231.9 360.6,232.3 359.4,232.6 358.3,232.7 357.2,232.7 356.0,232.6 354.9,232.3 353.8,231.9 352.6,231.3 351.5,230.5 350.4,229.5 349.2,228.4 348.1,227.1 347.0,225.6 345.8,223.9 344.7,222.0 343.6,219.9 342.5,217.6 341.3,215.2 340.2,212.6 339.1,209.8 337.9,206.9 336.8,203.9 335.7,200.7 334.5,197.5 333.4,194.2 332.3,190.8 331.1,187.5 330.0,184.2 328.9,180.9 327.7,177.8 326.6,175.0 325.5,172.3 324.3,170.0 323.2,168.1 322.1,166.4 320.9,164.9 319.8,163.4 318.7,161.9 317.5,160.4 316.4,158.8 315.3,157.1 314.2,155.4 313.0,153.6 311.9,151.9 310.8,150.2 309.6,148.5 308.5,147.0 307.4,145.7 306.2,144.6 305.1,143.7 304.0,143.1 302.8,142.6 301.7,142.3 300.6,142.2 299.4,142.2 298.3,142.3 297.2,142.5 296.0,142.6 294.9,142.8 293.8,143.1 292.6,143.4 291.5,143.7 290.4,144.2 289.2,145.0 288.1,146.0 287.0,147.6 285.8,149.6 284.7,152.0 283.6,154.8 282.5,157.8 281.3,161.1 280.2,164.5 279.1,168.0 277.9,171.7 276.8,175.3 275.7,179.0 274.5,182.6 273.4,186.2 272.3,189.8 271.1,193.2 270.0,196.5 Z" fill="#D6E4F0" fill-opacity="0.7"/>
+<path d="M 270.0,168.0 L 271.1,165.9 L 272.3,163.8 L 273.4,161.7 L 274.5,159.6 L 275.7,157.6 L 276.8,155.6 L 277.9,153.7 L 279.1,151.8 L 280.2,150.0 L 281.3,148.2 L 282.5,146.5 L 283.6,145.0 L 284.7,143.5 L 285.8,142.1 L 287.0,140.8 L 288.1,139.6 L 289.2,138.5 L 290.4,137.5 L 291.5,136.7 L 292.6,136.0 L 293.8,135.4 L 294.9,135.0 L 296.0,134.6 L 297.2,134.4 L 298.3,134.4 L 299.4,134.4 L 300.6,134.6 L 301.7,135.0 L 302.8,135.4 L 304.0,136.0 L 305.1,136.7 L 306.2,137.6 L 307.4,138.6 L 308.5,139.6 L 309.6,140.8 L 310.8,142.1 L 311.9,143.5 L 313.0,145.0 L 314.2,146.6 L 315.3,148.3 L 316.4,150.0 L 317.5,151.9 L 318.7,153.8 L 319.8,155.7 L 320.9,157.7 L 322.1,159.7 L 323.2,161.8 L 324.3,163.9 L 325.5,166.0 L 326.6,168.1 L 327.7,170.2 L 328.9,172.3 L 330.0,174.4 L 331.1,176.5 L 332.3,178.5 L 333.4,180.5 L 334.5,182.4 L 335.7,184.3 L 336.8,186.1 L 337.9,187.9 L 339.1,189.5 L 340.2,191.1 L 341.3,192.6 L 342.5,194.0 L 343.6,195.3 L 344.7,196.5 L 345.8,197.5 L 347.0,198.5 L 348.1,199.3 L 349.2,200.0 L 350.4,200.6 L 351.5,201.1 L 352.6,201.4 L 353.8,201.6 L 354.9,201.6 L 356.0,201.6 L 357.2,201.4 L 358.3,201.0 L 359.4,200.5 L 360.6,199.9 L 361.7,199.2 L 362.8,198.4 L 364.0,197.4 L 365.1,196.3 L 366.2,195.1 L 367.4,193.8 L 368.5,192.4 L 369.6,190.9 L 370.8,189.3 L 371.9,187.6 L 373.0,185.9 L 374.2,184.0 L 375.3,182.1 L 376.4,180.2 L 377.5,178.2 L 378.7,176.2 L 379.8,174.1 L 380.9,172.0 L 382.1,169.9 L 383.2,167.8 L 384.3,165.7 L 385.5,163.6 L 386.6,161.5 L 387.7,159.4 L 388.9,157.4 L 390.0,155.4 L 391.1,153.5 L 392.3,151.6 L 393.4,149.8 L 394.5,148.0 L 395.7,146.4 L 396.8,144.8 L 397.9,143.3 L 399.1,141.9 L 400.2,140.6 L 401.3,139.5 L 402.5,138.4 L 403.6,137.5 L 404.7,136.6 L 405.8,135.9 L 407.0,135.4 L 408.1,134.9 L 409.2,134.6 L 410.4,134.4 L 411.5,134.4 L 412.6,134.4 L 413.8,134.7 L 414.9,135.0 L 416.0,135.5 L 417.2,136.1 L 418.3,136.8 L 419.4,137.7 L 420.6,138.7 L 421.7,139.7 L 422.8,141.0 L 424.0,142.3 L 425.1,143.7 L 426.2,145.2 L 427.4,146.8 L 428.5,148.5 L 429.6,150.2 L 430.8,152.1 L 431.9,153.9 L 433.0,155.9 L 434.2,157.9 L 435.3,159.9 L 436.4,162.0 L 437.5,164.1 L 438.7,166.2 L 439.8,168.3 L 440.9,170.4 L 442.1,172.5 L 443.2,174.6 L 444.3,176.7 L 445.5,178.7 L 446.6,180.7 L 447.7,182.6 L 448.9,184.5 L 450.0,186.3" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 2"/>
+<path d="M 270.0,157.4 L 271.1,156.5 L 272.3,155.5 L 273.4,154.4 L 274.5,153.3 L 275.7,152.2 L 276.8,151.0 L 277.9,149.9 L 279.1,148.7 L 280.2,147.5 L 281.3,146.3 L 282.5,145.1 L 283.6,143.9 L 284.7,142.8 L 285.8,141.6 L 287.0,140.6 L 288.1,139.6 L 289.2,138.6 L 290.4,137.8 L 291.5,137.0 L 292.6,136.3 L 293.8,135.7 L 294.9,135.3 L 296.0,135.0 L 297.2,134.8 L 298.3,134.7 L 299.4,134.8 L 300.6,135.0 L 301.7,135.3 L 302.8,135.8 L 304.0,136.5 L 305.1,137.2 L 306.2,138.2 L 307.4,139.2 L 308.5,140.4 L 309.6,141.7 L 310.8,143.1 L 311.9,144.5 L 313.0,146.1 L 314.2,147.7 L 315.3,149.4 L 316.4,151.2 L 317.5,152.9 L 318.7,154.7 L 319.8,156.5 L 320.9,158.3 L 322.1,160.0 L 323.2,161.7 L 324.3,163.4 L 325.5,165.0 L 326.6,166.6 L 327.7,168.0 L 328.9,169.4 L 330.0,170.6 L 331.1,171.8 L 332.3,172.9 L 333.4,173.9 L 334.5,174.7 L 335.7,175.4 L 336.8,176.1 L 337.9,176.6 L 339.1,177.0 L 340.2,177.3 L 341.3,177.5 L 342.5,177.6 L 343.6,177.7 L 344.7,177.6 L 345.8,177.5 L 347.0,177.2 L 348.1,176.9 L 349.2,176.6 L 350.4,176.2 L 351.5,175.7 L 352.6,175.2 L 353.8,174.6 L 354.9,174.0 L 356.0,173.4 L 357.2,172.8 L 358.3,172.1 L 359.4,171.3 L 360.6,170.6 L 361.7,169.8 L 362.8,169.1 L 364.0,168.2 L 365.1,167.4 L 366.2,166.6 L 367.4,165.7 L 368.5,164.9 L 369.6,164.0 L 370.8,163.1 L 371.9,162.1 L 373.0,161.2 L 374.2,160.2 L 375.3,159.2 L 376.4,158.3 L 377.5,157.3 L 378.7,156.2 L 379.8,155.2 L 380.9,154.2 L 382.1,153.1 L 383.2,152.1 L 384.3,151.0 L 385.5,150.0 L 386.6,149.0 L 387.7,147.9 L 388.9,146.9 L 390.0,145.9 L 391.1,145.0 L 392.3,144.0 L 393.4,143.1 L 394.5,142.2 L 395.7,141.4 L 396.8,140.6 L 397.9,139.9 L 399.1,139.2 L 400.2,138.6 L 401.3,138.0 L 402.5,137.5 L 403.6,137.1 L 404.7,136.8 L 405.8,136.5 L 407.0,136.3 L 408.1,136.2 L 409.2,136.1 L 410.4,136.2 L 411.5,136.3 L 412.6,136.5 L 413.8,136.7 L 414.9,137.1 L 416.0,137.5 L 417.2,137.9 L 418.3,138.5 L 419.4,139.0 L 420.6,139.7 L 421.7,140.4 L 422.8,141.1 L 424.0,141.9 L 425.1,142.7 L 426.2,143.6 L 427.4,144.4 L 428.5,145.3 L 429.6,146.2 L 430.8,147.2 L 431.9,148.1 L 433.0,149.0 L 434.2,149.9 L 435.3,150.9 L 436.4,151.8 L 437.5,152.7 L 438.7,153.5 L 439.8,154.4 L 440.9,155.2 L 442.1,156.1 L 443.2,156.8 L 444.3,157.6 L 445.5,158.3 L 446.6,159.0 L 447.7,159.7 L 448.9,160.3 L 450.0,160.9" fill="none" stroke="#1F4E79" stroke-width="1.9"/>
+<circle cx="288.0" cy="139.7" r="3.4" fill="#262626"/>
+<circle cx="306.0" cy="137.4" r="3.4" fill="#262626"/>
+<circle cx="324.0" cy="163.3" r="3.4" fill="#262626"/>
+<circle cx="405.0" cy="136.4" r="3.4" fill="#262626"/>
+<circle cx="423.0" cy="141.1" r="3.4" fill="#262626"/>
+<line x1="363.6" y1="94.0" x2="363.6" y2="242.0" stroke="#666666" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="360" y="274" text-anchor="middle" font-size="11.5" fill="#1F4E79">Calibrated gap σ</text>
+<text x="360" y="294" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">σ(5.2)=0.947 | μ=-0.02</text>
+<g filter="url(#sh)"><rect x="484" y="8" width="224" height="304" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="596.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">ℓ = 8.00 · Over-Stiff</text>
+<text x="596.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">RMSE=0.818 | LML=-16.70</text>
+<line x1="500" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="506" y1="168" x2="686" y2="168" stroke="#CBD5E1" stroke-width="0.9" stroke-dasharray="3 3"/>
+<line x1="506" y1="242.0" x2="686" y2="242.0" stroke="#262626" stroke-width="1"/>
+<line x1="506" y1="242.0" x2="506" y2="94.0" stroke="#262626" stroke-width="1"/>
+<path d="M 506.0,129.9 507.1,130.4 508.3,130.9 509.4,131.5 510.5,132.0 511.7,132.5 512.8,133.0 513.9,133.5 515.1,134.0 516.2,134.5 517.3,134.9 518.5,135.4 519.6,135.8 520.7,136.3 521.8,136.7 523.0,137.1 524.1,137.5 525.2,137.9 526.4,138.3 527.5,138.7 528.6,139.1 529.8,139.4 530.9,139.8 532.0,140.1 533.2,140.4 534.3,140.7 535.4,141.0 536.6,141.2 537.7,141.5 538.8,141.7 540.0,142.0 541.1,142.2 542.2,142.4 543.4,142.6 544.5,142.7 545.6,142.9 546.8,143.1 547.9,143.2 549.0,143.3 550.2,143.4 551.3,143.5 552.4,143.6 553.5,143.7 554.7,143.8 555.8,143.9 556.9,144.0 558.1,144.0 559.2,144.1 560.3,144.1 561.5,144.2 562.6,144.2 563.7,144.2 564.9,144.2 566.0,144.3 567.1,144.3 568.3,144.3 569.4,144.3 570.5,144.3 571.7,144.3 572.8,144.3 573.9,144.3 575.1,144.2 576.2,144.2 577.3,144.2 578.5,144.2 579.6,144.1 580.7,144.1 581.8,144.1 583.0,144.0 584.1,144.0 585.2,143.9 586.4,143.9 587.5,143.8 588.6,143.8 589.8,143.7 590.9,143.7 592.0,143.6 593.2,143.5 594.3,143.5 595.4,143.4 596.6,143.3 597.7,143.2 598.8,143.2 600.0,143.1 601.1,143.0 602.2,142.9 603.4,142.8 604.5,142.7 605.6,142.6 606.8,142.5 607.9,142.4 609.0,142.3 610.2,142.2 611.3,142.1 612.4,142.0 613.5,141.9 614.7,141.8 615.8,141.7 616.9,141.6 618.1,141.4 619.2,141.3 620.3,141.2 621.5,141.1 622.6,140.9 623.7,140.8 624.9,140.7 626.0,140.5 627.1,140.4 628.3,140.2 629.4,140.1 630.5,139.9 631.7,139.7 632.8,139.6 633.9,139.4 635.1,139.2 636.2,139.0 637.3,138.8 638.5,138.6 639.6,138.4 640.7,138.2 641.8,138.0 643.0,137.8 644.1,137.5 645.2,137.3 646.4,137.0 647.5,136.8 648.6,136.5 649.8,136.2 650.9,135.9 652.0,135.6 653.2,135.3 654.3,134.9 655.4,134.6 656.6,134.3 657.7,133.9 658.8,133.5 660.0,133.2 661.1,132.8 662.2,132.4 663.4,132.0 664.5,131.6 665.6,131.1 666.8,130.7 667.9,130.3 669.0,129.8 670.2,129.4 671.3,128.9 672.4,128.5 673.5,128.0 674.7,127.5 675.8,127.1 676.9,126.6 678.1,126.1 679.2,125.6 680.3,125.1 681.5,124.6 682.6,124.1 683.7,123.6 684.9,123.1 686.0,122.6 L 686.0,142.5 684.9,142.5 683.7,142.5 682.6,142.5 681.5,142.5 680.3,142.5 679.2,142.5 678.1,142.5 676.9,142.5 675.8,142.6 674.7,142.6 673.5,142.7 672.4,142.7 671.3,142.8 670.2,142.9 669.0,142.9 667.9,143.0 666.8,143.1 665.6,143.2 664.5,143.3 663.4,143.4 662.2,143.5 661.1,143.7 660.0,143.8 658.8,143.9 657.7,144.1 656.6,144.3 655.4,144.4 654.3,144.6 653.2,144.8 652.0,145.0 650.9,145.2 649.8,145.4 648.6,145.6 647.5,145.8 646.4,146.0 645.2,146.3 644.1,146.5 643.0,146.7 641.8,147.0 640.7,147.2 639.6,147.5 638.5,147.7 637.3,148.0 636.2,148.2 635.1,148.5 633.9,148.7 632.8,149.0 631.7,149.3 630.5,149.5 629.4,149.8 628.3,150.0 627.1,150.3 626.0,150.5 624.9,150.7 623.7,151.0 622.6,151.2 621.5,151.4 620.3,151.7 619.2,151.9 618.1,152.1 616.9,152.3 615.8,152.5 614.7,152.7 613.5,152.9 612.4,153.1 611.3,153.2 610.2,153.4 609.0,153.6 607.9,153.7 606.8,153.9 605.6,154.0 604.5,154.1 603.4,154.3 602.2,154.4 601.1,154.5 600.0,154.6 598.8,154.7 597.7,154.8 596.6,154.8 595.4,154.9 594.3,155.0 593.2,155.0 592.0,155.1 590.9,155.1 589.8,155.1 588.6,155.1 587.5,155.1 586.4,155.2 585.2,155.1 584.1,155.1 583.0,155.1 581.8,155.1 580.7,155.0 579.6,155.0 578.5,154.9 577.3,154.9 576.2,154.8 575.1,154.7 573.9,154.6 572.8,154.5 571.7,154.4 570.5,154.3 569.4,154.2 568.3,154.1 567.1,154.0 566.0,153.8 564.9,153.7 563.7,153.5 562.6,153.4 561.5,153.2 560.3,153.0 559.2,152.9 558.1,152.7 556.9,152.5 555.8,152.3 554.7,152.1 553.5,152.0 552.4,151.8 551.3,151.6 550.2,151.4 549.0,151.2 547.9,151.0 546.8,150.8 545.6,150.6 544.5,150.4 543.4,150.2 542.2,150.0 541.1,149.9 540.0,149.7 538.8,149.5 537.7,149.3 536.6,149.2 535.4,149.0 534.3,148.9 533.2,148.7 532.0,148.6 530.9,148.5 529.8,148.3 528.6,148.2 527.5,148.1 526.4,148.0 525.2,147.9 524.1,147.8 523.0,147.7 521.8,147.6 520.7,147.5 519.6,147.4 518.5,147.3 517.3,147.2 516.2,147.1 515.1,147.1 513.9,147.0 512.8,146.9 511.7,146.8 510.5,146.8 509.4,146.7 508.3,146.7 507.1,146.6 506.0,146.5 Z" fill="#F8F1F0" fill-opacity="0.7"/>
+<path d="M 506.0,168.0 L 507.1,165.9 L 508.3,163.8 L 509.4,161.7 L 510.5,159.6 L 511.7,157.6 L 512.8,155.6 L 513.9,153.7 L 515.1,151.8 L 516.2,150.0 L 517.3,148.2 L 518.5,146.5 L 519.6,145.0 L 520.7,143.5 L 521.8,142.1 L 523.0,140.8 L 524.1,139.6 L 525.2,138.5 L 526.4,137.5 L 527.5,136.7 L 528.6,136.0 L 529.8,135.4 L 530.9,135.0 L 532.0,134.6 L 533.2,134.4 L 534.3,134.4 L 535.4,134.4 L 536.6,134.6 L 537.7,135.0 L 538.8,135.4 L 540.0,136.0 L 541.1,136.7 L 542.2,137.6 L 543.4,138.6 L 544.5,139.6 L 545.6,140.8 L 546.8,142.1 L 547.9,143.5 L 549.0,145.0 L 550.2,146.6 L 551.3,148.3 L 552.4,150.0 L 553.5,151.9 L 554.7,153.8 L 555.8,155.7 L 556.9,157.7 L 558.1,159.7 L 559.2,161.8 L 560.3,163.9 L 561.5,166.0 L 562.6,168.1 L 563.7,170.2 L 564.9,172.3 L 566.0,174.4 L 567.1,176.5 L 568.3,178.5 L 569.4,180.5 L 570.5,182.4 L 571.7,184.3 L 572.8,186.1 L 573.9,187.9 L 575.1,189.5 L 576.2,191.1 L 577.3,192.6 L 578.5,194.0 L 579.6,195.3 L 580.7,196.5 L 581.8,197.5 L 583.0,198.5 L 584.1,199.3 L 585.2,200.0 L 586.4,200.6 L 587.5,201.1 L 588.6,201.4 L 589.8,201.6 L 590.9,201.6 L 592.0,201.6 L 593.2,201.4 L 594.3,201.0 L 595.4,200.5 L 596.6,199.9 L 597.7,199.2 L 598.8,198.4 L 600.0,197.4 L 601.1,196.3 L 602.2,195.1 L 603.4,193.8 L 604.5,192.4 L 605.6,190.9 L 606.8,189.3 L 607.9,187.6 L 609.0,185.9 L 610.2,184.0 L 611.3,182.1 L 612.4,180.2 L 613.5,178.2 L 614.7,176.2 L 615.8,174.1 L 616.9,172.0 L 618.1,169.9 L 619.2,167.8 L 620.3,165.7 L 621.5,163.6 L 622.6,161.5 L 623.7,159.4 L 624.9,157.4 L 626.0,155.4 L 627.1,153.5 L 628.3,151.6 L 629.4,149.8 L 630.5,148.0 L 631.7,146.4 L 632.8,144.8 L 633.9,143.3 L 635.1,141.9 L 636.2,140.6 L 637.3,139.5 L 638.5,138.4 L 639.6,137.5 L 640.7,136.6 L 641.8,135.9 L 643.0,135.4 L 644.1,134.9 L 645.2,134.6 L 646.4,134.4 L 647.5,134.4 L 648.6,134.4 L 649.8,134.7 L 650.9,135.0 L 652.0,135.5 L 653.2,136.1 L 654.3,136.8 L 655.4,137.7 L 656.6,138.7 L 657.7,139.7 L 658.8,141.0 L 660.0,142.3 L 661.1,143.7 L 662.2,145.2 L 663.4,146.8 L 664.5,148.5 L 665.6,150.2 L 666.8,152.1 L 667.9,153.9 L 669.0,155.9 L 670.2,157.9 L 671.3,159.9 L 672.4,162.0 L 673.5,164.1 L 674.7,166.2 L 675.8,168.3 L 676.9,170.4 L 678.1,172.5 L 679.2,174.6 L 680.3,176.7 L 681.5,178.7 L 682.6,180.7 L 683.7,182.6 L 684.9,184.5 L 686.0,186.3" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3 2"/>
+<path d="M 506.0,138.2 L 507.1,138.5 L 508.3,138.8 L 509.4,139.1 L 510.5,139.4 L 511.7,139.7 L 512.8,140.0 L 513.9,140.2 L 515.1,140.5 L 516.2,140.8 L 517.3,141.1 L 518.5,141.3 L 519.6,141.6 L 520.7,141.9 L 521.8,142.1 L 523.0,142.4 L 524.1,142.6 L 525.2,142.9 L 526.4,143.1 L 527.5,143.4 L 528.6,143.6 L 529.8,143.9 L 530.9,144.1 L 532.0,144.3 L 533.2,144.6 L 534.3,144.8 L 535.4,145.0 L 536.6,145.2 L 537.7,145.4 L 538.8,145.6 L 540.0,145.8 L 541.1,146.0 L 542.2,146.2 L 543.4,146.4 L 544.5,146.6 L 545.6,146.8 L 546.8,146.9 L 547.9,147.1 L 549.0,147.3 L 550.2,147.4 L 551.3,147.6 L 552.4,147.7 L 553.5,147.8 L 554.7,148.0 L 555.8,148.1 L 556.9,148.2 L 558.1,148.4 L 559.2,148.5 L 560.3,148.6 L 561.5,148.7 L 562.6,148.8 L 563.7,148.9 L 564.9,149.0 L 566.0,149.0 L 567.1,149.1 L 568.3,149.2 L 569.4,149.2 L 570.5,149.3 L 571.7,149.4 L 572.8,149.4 L 573.9,149.4 L 575.1,149.5 L 576.2,149.5 L 577.3,149.5 L 578.5,149.5 L 579.6,149.6 L 580.7,149.6 L 581.8,149.6 L 583.0,149.6 L 584.1,149.6 L 585.2,149.5 L 586.4,149.5 L 587.5,149.5 L 588.6,149.5 L 589.8,149.4 L 590.9,149.4 L 592.0,149.3 L 593.2,149.3 L 594.3,149.2 L 595.4,149.1 L 596.6,149.1 L 597.7,149.0 L 598.8,148.9 L 600.0,148.8 L 601.1,148.7 L 602.2,148.6 L 603.4,148.5 L 604.5,148.4 L 605.6,148.3 L 606.8,148.2 L 607.9,148.1 L 609.0,148.0 L 610.2,147.8 L 611.3,147.7 L 612.4,147.5 L 613.5,147.4 L 614.7,147.2 L 615.8,147.1 L 616.9,146.9 L 618.1,146.8 L 619.2,146.6 L 620.3,146.4 L 621.5,146.3 L 622.6,146.1 L 623.7,145.9 L 624.9,145.7 L 626.0,145.5 L 627.1,145.3 L 628.3,145.1 L 629.4,144.9 L 630.5,144.7 L 631.7,144.5 L 632.8,144.3 L 633.9,144.1 L 635.1,143.9 L 636.2,143.6 L 637.3,143.4 L 638.5,143.2 L 639.6,143.0 L 640.7,142.7 L 641.8,142.5 L 643.0,142.2 L 644.1,142.0 L 645.2,141.8 L 646.4,141.5 L 647.5,141.3 L 648.6,141.0 L 649.8,140.8 L 650.9,140.5 L 652.0,140.3 L 653.2,140.0 L 654.3,139.8 L 655.4,139.5 L 656.6,139.3 L 657.7,139.0 L 658.8,138.7 L 660.0,138.5 L 661.1,138.2 L 662.2,138.0 L 663.4,137.7 L 664.5,137.4 L 665.6,137.2 L 666.8,136.9 L 667.9,136.6 L 669.0,136.4 L 670.2,136.1 L 671.3,135.9 L 672.4,135.6 L 673.5,135.3 L 674.7,135.1 L 675.8,134.8 L 676.9,134.6 L 678.1,134.3 L 679.2,134.0 L 680.3,133.8 L 681.5,133.5 L 682.6,133.3 L 683.7,133.0 L 684.9,132.8 L 686.0,132.5" fill="none" stroke="#B84A39" stroke-width="1.9"/>
+<circle cx="524.0" cy="139.7" r="3.4" fill="#262626"/>
+<circle cx="542.0" cy="137.4" r="3.4" fill="#262626"/>
+<circle cx="560.0" cy="163.3" r="3.4" fill="#262626"/>
+<circle cx="641.0" cy="136.4" r="3.4" fill="#262626"/>
+<circle cx="659.0" cy="141.1" r="3.4" fill="#262626"/>
+<line x1="599.6" y1="94.0" x2="599.6" y2="242.0" stroke="#666666" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="596" y="274" text-anchor="middle" font-size="11.5" fill="#B84A39">Dangerously narrow σ</text>
+<text x="596" y="294" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">σ(5.2)=0.087 | μ=+0.57</text>
+<g filter="url(#sh)"><rect x="12" y="326" width="696" height="132" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="354" text-anchor="middle" font-size="14" fill="#1F4E79">Three Engineering Guardrails for Production GPR</text>
+<line x1="28" y1="366" x2="692" y2="366" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="380" width="208" height="62" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="132" y="405" text-anchor="middle" font-size="12" fill="#1F4E79">1. Bound Lengthscale</text>
+<text x="132" y="427" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">length_scale_bounds=(0.1, 20)</text>
+<rect x="256" y="380" width="208" height="62" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="405" text-anchor="middle" font-size="12" fill="#B84A39">2. Scale Features</text>
+<text x="360" y="427" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">StandardScaler + normalize_y</text>
+<rect x="484" y="380" width="208" height="62" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="588" y="405" text-anchor="middle" font-size="12" fill="#1F4E79">3. O(n³) Cost Limit</text>
+<text x="588" y="427" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Best for N &lt; 2,000 samples</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04a · Lengthscale Counterexamples (Cell 22)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 22</span>  </div>  <pre class="code-body" style="font-size:11.6px;"><code>ELL_LIST = [<span class="tok-num">0.15</span>, <span class="tok-num">1.2</span>, <span class="tok-num">8.0</span>]
+<span class="tok-kw">for</span> ell <span class="tok-kw">in</span> ELL_LIST:
+    gp = GaussianProcessRegressor(
+        kernel=C(<span class="tok-num">1.0</span>) * RBF(length_scale=ell),
+        alpha=<span class="tok-num">0.01</span>, optimizer=<span class="tok-kw">None</span>, random_state=<span class="tok-num">42</span>,
+    ).fit(X_obs_1d, y_obs_1d)
+    mu_f, _ = gp.predict(X_plot, return_std=<span class="tok-kw">True</span>)
+    _, s52 = gp.predict([[<span class="tok-num">5.2</span>]], return_std=<span class="tok-kw">True</span>)
+    y_true = np.sin(X_plot.ravel())
+    rmse = root_mean_squared_error(y_true, mu_f)
+    lml = gp.log_marginal_likelihood()
+    <span class="tok-bi">print</span>(
+        <span class="tok-st">f&quot;ell={ell:4.2f} RMSE={rmse:.3f} &quot;</span>
+        <span class="tok-st">f&quot;LML={lml:+.2f}&quot;</span>
+    )</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>ell=0.15 | RMSE=0.574 | LML=-6.14  | s(5.2)=1.000
+ell=1.20 | RMSE=0.406 | LML=-4.59  | s(5.2)=0.947
+ell=8.00 | RMSE=0.818 | LML=-16.70 | s(5.2)=0.087</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PITFALL ALERT · </span>Too small ℓ (0.15) memorizes needles; too large ℓ (8.0) gives dangerously narrow σ(5.2) = 0.087 in blank gaps—plus O(n³) limits N &lt; 2,000.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="17D Tabular GPR &amp; Native Applicability Domain" data-notes="第四部分把 GPR 搬上 17 维 AqSolDB 理化特征表：仅用 500 个训练分子，测试集 RMSE 为 1.358，并且后验不确定度与 17 维最近邻距离的相关系数高达 r=0.972！探针测试中，常规药物阿司匹林的 sigma 只有 0.86；而越界有机半导体 C8-BTBT 和红荧烯的 sigma 自动飙红到 1.83 和 2.57 触发预警！下方校准与随堂练习 04a-3 的不确定性拒识检验也证实：低 σ 半数样本 RMSE 仅为 1.003，高 σ 半数高达 1.637；在 600/300 划分下只保留最自信前 20% 分子时 MAE 从 0.844 降至 0.609（r=0.927）。">
+      <h2 class="slide-title">17D Tabular GPR &amp; Native Applicability Domain</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="252" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Native AD Alert via σ(x): AqSolDB 17D Matérn-GPR (N_train = 500)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Test RMSE = 1.358 · Corr(σ, 1-NN dist) r = 0.972 · q90 threshold = 1.46</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="361.8" y1="74" x2="361.8" y2="246" stroke="#B84A39" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="361.8" y="70" text-anchor="middle" font-size="10.5" fill="#B84A39">q90 = 1.46</text>
+<text x="174" y="103" text-anchor="end" font-size="11.5" fill="#262626">Aspirin (drug)</text>
+<rect x="186" y="88" width="103.8" height="22" rx="4" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="297.8" y="103" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">-2.00 ± 0.86 (OK)</text>
+<text x="174" y="143" text-anchor="end" font-size="11.5" fill="#262626">Test Set Mean</text>
+<rect x="186" y="128" width="131.6" height="22" rx="4" fill="#5B84B1" fill-opacity="0.82"/>
+<text x="325.6" y="143" font-size="11" font-family="Consolas, monospace" fill="#5B84B1">1.09 avg uncertainty</text>
+<text x="174" y="183" text-anchor="end" font-size="11.5" fill="#262626">C8-BTBT (osc.)</text>
+<rect x="186" y="168" width="220.9" height="22" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="414.9" y="183" font-size="11" font-family="Consolas, monospace" fill="#B84A39">-7.68 ± 1.83 (OOD!)</text>
+<text x="174" y="223" text-anchor="end" font-size="11.5" fill="#262626">Rubrene (large PAH)</text>
+<rect x="186" y="208" width="310.2" height="22" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="504.2" y="223" font-size="11" font-family="Consolas, monospace" fill="#B84A39">-7.10 ± 2.57 (OOD!)</text>
+<g filter="url(#sh)"><rect x="12" y="276" width="696" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="301" text-anchor="middle" font-size="14" fill="#B84A39">Calibration &amp;amp; Exercise 04a-3 Rejection Check</text>
+<text x="360.0" y="319" text-anchor="middle" font-size="11.5" fill="#666666">500/100 split by σ(x) &amp;amp; Ex 04a-3 (600/300: top 20% MAE=0.609 vs 100% 0.844, r=0.927)</text>
+<line x1="28" y1="330" x2="692" y2="330" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="346" width="286" height="92" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="177" y="372" text-anchor="middle" font-size="12.5" fill="#1F4E79">Low-σ 50% (High Confidence)</text>
+<text x="177" y="406" text-anchor="middle" font-size="22" font-family="Consolas, monospace" fill="#1F4E79">RMSE = 1.003</text>
+<text x="177" y="428" text-anchor="middle" font-size="11" fill="#666666">Accurate inside training domain</text>
+<line x1="326" y1="392" x2="394" y2="392" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<text x="360" y="382" text-anchor="middle" font-size="11.5" fill="#B84A39">+63%</text>
+<rect x="400" y="346" width="286" height="92" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.3"/>
+<text x="543" y="372" text-anchor="middle" font-size="12.5" fill="#B84A39">High-σ 50% (Low Confidence)</text>
+<text x="543" y="406" text-anchor="middle" font-size="22" font-family="Consolas, monospace" fill="#B84A39">RMSE = 1.637</text>
+<text x="543" y="428" text-anchor="middle" font-size="11" fill="#666666">Error rises with predicted σ(x)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04a · 17D GPR &amp; Out-of-Domain Probes</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELLS 27–30</span>  </div>  <pre class="code-body" style="font-size:11.6px;"><code>sc = StandardScaler().fit(X_tr_g)
+kern = C(<span class="tok-num">1.0</span>)*Matern(<span class="tok-num">2.0</span>, nu=<span class="tok-num">1.5</span>) + WhiteKernel(<span class="tok-num">0.5</span>)
+gpr_17 = GaussianProcessRegressor(
+    kernel=kern, normalize_y=<span class="tok-kw">True</span>, random_state=<span class="tok-num">42</span>
+).fit(sc.transform(X_tr_g), y_tr_g)
+
+mu_te, std_te = gpr_17.predict(
+    sc.transform(X_te_g), return_std=<span class="tok-kw">True</span>
+)
+q90 = np.quantile(std_te, <span class="tok-num">0.90</span>)
+<span class="tok-kw">for</span> name, feat <span class="tok-kw">in</span> probes:
+    xf = sc.transform([feat])
+    m, s = gpr_17.predict(xf, return_std=<span class="tok-kw">True</span>)
+    tag = <span class="tok-st">&quot;OK&quot;</span> <span class="tok-kw">if</span> s[<span class="tok-num">0</span>] &lt; q90 <span class="tok-kw">else</span> <span class="tok-st">&quot;ALERT! OOD&quot;</span>
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{name}: {m[0]:+.2f}±{s[0]:.2f} {tag}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>500-mol GPR | RMSE = 1.358 | r(std, 1-NN) = 0.972
+Aspirin : -2.00 ± 0.86 | OK
+C8-BTBT : -7.68 ± 1.83 | ALERT! OOD
+Rubrene : -7.10 ± 2.57 | ALERT! OOD</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NATIVE AD · </span>Without writing any k-NN detector, Matérn-GPR σ(x) correlates r = 0.972 with 1-NN distance and flags C8-BTBT and Rubrene automatically.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 04a" data-notes="04a 节我们从贝叶斯序贯更新与 GaussianNB 过度自信诊断出发，手写了 Cholesky 高斯过程后验，剖析了相变折角核函数、不加 WhiteKernel 与长度尺度失调反例，并验证了 17 维原生适用域预警。课后请依次完成 04a-1、04a-2 和 04a-3 三道随堂练习，下一节 04b 正式开启贝叶斯优化与自动驾驶实验室实战！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 04a</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · BAYES</div>
+          <div class="card-heading" style="color:#1F4E79;">Belief &amp; Collinearity</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Sequential re-tests beat trap</li><li>GaussianNB AUC = 0.881</li><li>87.1% extreme P warning</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · GP &amp; KERNELS</div>
+          <div class="card-heading" style="color:#B84A39;">Cholesky &amp; Kinks</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>cho_factor / cho_solve fit</li><li>Matérn ν=1.5 wins kink (0.049)</li><li>+ WhiteKernel absorbs σ_n</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · MLE &amp; PITFALLS</div>
+          <div class="card-heading" style="color:#1F4E79;">Noise &amp; Lengthscale</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>No WhiteKernel -&gt; RMSE 0.689</li><li>ℓ=0.15/1.2/8.0 LML check</li><li>O(n³) cost suits N &lt; 2,000</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · NATIVE AD</div>
+          <div class="card-heading" style="color:#B84A39;">Calibrated Trust</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>r(σ, 1-NN dist) = 0.972</li><li>Flags C8-BTBT &amp; Rubrene</li><li>Ex 04a-3: 1.003 vs 1.637</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 04b</span>
+        <span class="next-text">04b_bayesian_optimization_and_sdl.ipynb — PI / EI / UCB, Buchwald–Hartwig 3,955 Reactions, Bayesian HPO, Pareto HV &amp; Parallel SDL</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE (EXERCISES 04a-1..3) · </span>Complete 04a-1 (sequential &gt;95%), 04a-2 (kernels &amp; 4-pt infill -77.6%), and 04a-3 (Confidence–Error Rejection Curve) before 04b.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 04a Bayesian Inference &amp; GPR</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

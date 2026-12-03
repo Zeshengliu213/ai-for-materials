@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04b · Bayesian Optimization &amp; Self-Driving Labs — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Bayesian Optimization &amp; Self-Driving Labs" data-notes="欢迎回到《材料科学中的人工智能》第四讲下半部分 04b。在 04a 里我们打造了能给出预测均值 μ 和不确定度 σ 的高斯过程大脑；今天，我们要给大脑装上决策神经，涵盖采集函数、真实催化反应、贝叶斯超参数调优、帕累托超体积与 2D 自动驾驶实验室闭环。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 04B</div>
+        <h1 class="cover-title">Bayesian Optimization &amp; Self-Driving Labs</h1>
+        <p class="cover-sub">Acquisition Functions, Catalysis &amp; HPO, Pareto Hypervolume &amp; Parallel Robotics</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 04b_bayesian_optimization_and_sdl.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="04b Roadmap: From GPR Uncertainty to Autonomous Discovery" data-notes="我们先一起来看看 04b 节的四步学习路线：第一部分，学习贝叶斯优化的四步闭环与 PI、EI、UCB 三大采集函数，并通过五策略反例实验看清纯利用为什么会锁死在局部陷阱；第二部分，挑战 3,955 个 Buchwald–Hartwig 真实催化反应的五种子基准测试、梳理工程防坑清单，再拓展到 XGBoost 贝叶斯超参数调优；第三部分，用帕累托前沿与二维超体积量化 12 种透明导电薄膜的性能权衡；第四部分，用 Kriging Believer 跑通 1D 多孔并行与 2D 自动驾驶实验室闭环。">
+      <h2 class="slide-title">04b Roadmap: From GPR Uncertainty to Autonomous Discovery</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01 · DECISION</div>
+          <div class="card-heading" style="color:#1F4E79;">BO Loop &amp; Acq</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>4-step loop + PI/EI/UCB</li><li>1D bimodal escape (8.14→1.72)</li><li>5-strategy trap counterexample</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02 · CATALYSIS &amp; HPO</div>
+          <div class="card-heading" style="color:#B84A39;">Real BH &amp; XGB HPO</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>BH 3,955 rxns 5-seed bench</li><li>Cold start, noise &amp; high-D</li><li>Bayesian HPO (18/270 = 6.7%)</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03 · TRADE-OFFS</div>
+          <div class="card-heading" style="color:#1F4E79;">Pareto &amp; Hypervolume</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>12 TCO films (σ vs Eg)</li><li>5/12 Pareto champions</li><li>2D Hypervolume invariance</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04 · ROBOTICS</div>
+          <div class="card-heading" style="color:#B84A39;">Parallel &amp; 2D SDL</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Kriging Believer 4-well</li><li>2D 30×30 T×t (3 cycles)</li><li>Cooper Nature 2020 &amp; Async</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CORE QUESTION · </span>How do acquisition functions choose the next experiment—across catalysts, XGB hyperparameters, Pareto trade-offs, and parallel robots—under &lt;7% budget?</div>
+      </div>
+      <div class="slide-num">2 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · BO Loop &amp; Acquisition Functions" data-notes="现在进入第一部分：贝叶斯优化闭环与采集函数。传统的网格搜索或随机盲试不会从刚测完的实验里吸取教训；而贝叶斯优化每测出一个新样品，都会实时刷新代理模型并用采集函数决策下一步最值得做的实验。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">BO Loop &amp; Acquisition Functions</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Turning GPR mean μ(x) and uncertainty σ(x) into next-experiment decisions</p>
+        <p class="div-desc">4-Step Active Loop · PI / EI / UCB · 1D Bimodal Escape · 5-Strategy Counterexample</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · BO Loop &amp; Acq</div><div class="div-step" >02 · Catalysis &amp; HPO</div><div class="div-step" >03 · Pareto &amp; HV</div><div class="div-step" >04 · Parallel SDL</div></div>
+      <div class="slide-num">3 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Exploration vs. Exploitation &amp; The 4-Step BO Loop" data-notes="请看左侧的贝叶斯优化四步闭环：第一步，用拉丁超立方或 K-means Medoid 铺出 5 到 10 个初始冷启动样品；第二步，在已有数据上拟合 GPR，预测所有未测候选池的均值 μ 和不确定度 σ；第三步，用采集函数给每个候选配方打分，挑出最高分 x_next；第四步，进实验室实测后把新数据塞回数据库，重新回到第二步闭环迭代。记住：只看 μ 做纯利用容易困死在局部小峰，只看 σ 做纯探索又会把预算浪费在边角，唯有采集函数能用极小预算实现全局寻优。">
+      <h2 class="slide-title">Exploration vs. Exploitation &amp; The 4-Step BO Loop</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="252" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">4-Step Closed-Loop Bayesian Optimization Workflow</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Each new lab measurement updates the GPR surrogate and steers the next query</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="78" width="152" height="122" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="104" y="100" text-anchor="middle" font-size="10.5" fill="#666666">STEP 1</text>
+<text x="104" y="122" text-anchor="middle" font-size="13.5" fill="#1F4E79">Init DoE</text>
+<line x1="44" y1="134" x2="164" y2="134" stroke="#CBD5E1" stroke-width="1"/>
+<text x="104" y="158" text-anchor="middle" font-size="11.5" fill="#262626">5–10 seed points</text>
+<text x="104" y="180" text-anchor="middle" font-size="10.5" fill="#666666">LHS / Medoid (03b)</text>
+<rect x="198" y="78" width="152" height="122" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.4"/>
+<text x="274" y="100" text-anchor="middle" font-size="10.5" fill="#666666">STEP 2</text>
+<text x="274" y="122" text-anchor="middle" font-size="13.5" fill="#5B84B1">Fit GPR</text>
+<line x1="214" y1="134" x2="334" y2="134" stroke="#CBD5E1" stroke-width="1"/>
+<text x="274" y="158" text-anchor="middle" font-size="11.5" fill="#262626">Compute μ(x), σ(x)</text>
+<text x="274" y="180" text-anchor="middle" font-size="10.5" fill="#666666">Matérn + WhiteKernel</text>
+<rect x="368" y="78" width="152" height="122" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.4"/>
+<text x="444" y="100" text-anchor="middle" font-size="10.5" fill="#666666">STEP 3</text>
+<text x="444" y="122" text-anchor="middle" font-size="13.5" fill="#B84A39">Max Acq(x)</text>
+<line x1="384" y1="134" x2="504" y2="134" stroke="#CBD5E1" stroke-width="1"/>
+<text x="444" y="158" text-anchor="middle" font-size="11.5" fill="#262626">Score candidate pool</text>
+<text x="444" y="180" text-anchor="middle" font-size="10.5" fill="#666666">PI / EI / UCB argmax</text>
+<rect x="538" y="78" width="152" height="122" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.4"/>
+<text x="614" y="100" text-anchor="middle" font-size="10.5" fill="#666666">STEP 4</text>
+<text x="614" y="122" text-anchor="middle" font-size="13.5" fill="#1F4E79">Lab Test</text>
+<line x1="554" y1="134" x2="674" y2="134" stroke="#CBD5E1" stroke-width="1"/>
+<text x="614" y="158" text-anchor="middle" font-size="11.5" fill="#262626">Synthesize x_next</text>
+<text x="614" y="180" text-anchor="middle" font-size="10.5" fill="#666666">Append (x, y) &amp; loop</text>
+<line x1="181" y1="139" x2="193" y2="139" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<line x1="351" y1="139" x2="363" y2="139" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<line x1="521" y1="139" x2="533" y2="139" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<path d="M 614 202 L 614 232 L 274 232 L 274 206" fill="none" stroke="#B84A39" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#aCoral)"/>
+<rect x="364" y="220" width="160" height="22" rx="4" fill="#FFFFFF"/>
+<text x="444" y="235" text-anchor="middle" font-size="11" fill="#B84A39">Update dataset &amp; re-fit</text>
+<g filter="url(#sh)"><rect x="12" y="276" width="696" height="182" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="304" text-anchor="middle" font-size="14" fill="#B84A39">Why Balance Exploitation (μ) and Exploration (σ)?</text>
+<line x1="28" y1="316" x2="692" y2="316" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="334" width="208" height="106" rx="8" fill="#FFFFFF" fill-opacity="0.35" stroke="#B84A39" stroke-width="1.3"/>
+<text x="132" y="362" text-anchor="middle" font-size="13" fill="#B84A39">Pure Exploitation</text>
+<text x="132" y="388" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#262626">argmax μ(x)</text>
+<text x="132" y="416" text-anchor="middle" font-size="11.5" fill="#666666">Gets trapped in local peaks</text>
+<rect x="256" y="334" width="208" height="106" rx="8" fill="#FFFFFF" fill-opacity="0.35" stroke="#666666" stroke-width="1.3"/>
+<text x="360" y="362" text-anchor="middle" font-size="13" fill="#666666">Pure Exploration</text>
+<text x="360" y="388" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#262626">argmax σ(x)</text>
+<text x="360" y="416" text-anchor="middle" font-size="11.5" fill="#666666">Wastes budget on corners</text>
+<rect x="484" y="334" width="208" height="106" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="588" y="362" text-anchor="middle" font-size="13" fill="#1F4E79">Bayesian Optimization</text>
+<text x="588" y="388" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#262626">argmax Acq(μ, σ)</text>
+<text x="588" y="416" text-anchor="middle" font-size="11.5" fill="#666666">Finds global peak &lt;1% runs</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04b · Closed-Loop BO Skeleton</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CONCEPT + GP</span>  </div>  <pre class="code-body" style="font-size:11.8px;"><code><span class="tok-kw">from</span> sklearn.gaussian_process <span class="tok-kw">import</span> (
+    GaussianProcessRegressor <span class="tok-kw">as</span> GPR
+)
+<span class="tok-kw">from</span> sklearn.gaussian_process.kernels <span class="tok-kw">import</span> (
+    Matern, WhiteKernel, ConstantKernel <span class="tok-kw">as</span> C
+)
+kern = C(<span class="tok-num">1.0</span>) * Matern(nu=<span class="tok-num">2.5</span>) + WhiteKernel(<span class="tok-num">1e-4</span>)
+
+<span class="tok-kw">for</span> step <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">1</span>, n_rounds + <span class="tok-num">1</span>):
+    gp = GPR(kernel=kern, normalize_y=<span class="tok-kw">True</span>,
+             random_state=<span class="tok-num">42</span>).fit(X_obs, y_obs)
+    mu, std = gp.predict(X_pool, return_std=<span class="tok-kw">True</span>)
+    x_next = X_pool[np.argmax(acq(mu, std, y_obs))]
+    y_next = run_experiment(x_next)
+    X_obs = np.vstack([X_obs, x_next])
+    y_obs = np.append(y_obs, y_next)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>04a GPR (mu, std) + Acq argmax -&gt; Active Lab Loop</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ACTIVE LOOP · </span>BO alternates between updating a GPR surrogate on observed data and querying the candidate that maximizes an acquisition function.</div>
+      </div>
+      <div class="slide-num">4 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Acquisition Functions: PI, EI &amp; UCB Math &amp; Intuition" data-notes="拆解三大采集函数：UCB 直接看乐观上限 μ + κ·σ；PI 只看超过当前冠军 f* 的概率 Φ(Z)，在 Step 0 容易死守局部峰 x=2.11；而期望提升 EI 把利用项和探索项相加，与 UCB 一起果断跳出舒适区。代码用 np.divide(..., where=std &gt; 1e-9) 严格避免除以零报错。">
+      <h2 class="slide-title">Acquisition Functions: PI, EI &amp; UCB Math &amp; Intuition</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">1D GPR Posterior on 3 Local Initial Observations (x = 1.8, 2.4, 5.0)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Current best f* = 1.100 · Wide uncertainty σ(x) remains on x ∈ [7, 10]</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="186" x2="680" y2="186" stroke="#262626" stroke-width="1.1"/>
+<line x1="64" y1="186" x2="64" y2="74" stroke="#262626" stroke-width="1.1"/>
+<path d="M 64.0,102.1 67.1,102.4 70.2,102.8 73.3,103.2 76.4,103.6 79.5,104.0 82.6,104.4 85.7,104.9 88.8,105.3 91.9,105.8 95.0,106.3 98.1,106.7 101.1,107.2 104.2,107.7 107.3,108.2 110.4,108.7 113.5,109.2 116.6,109.8 119.7,110.3 122.8,110.8 125.9,111.3 129.0,111.8 132.1,112.3 135.2,112.9 138.3,113.4 141.4,113.8 144.5,114.3 147.6,114.8 150.7,115.2 153.8,115.7 156.9,116.1 160.0,116.5 163.1,116.9 166.2,117.2 169.2,117.5 172.3,117.7 175.4,117.7 178.5,117.3 181.6,116.8 184.7,116.5 187.8,116.2 190.9,116.1 194.0,116.0 197.1,116.1 200.2,116.3 203.3,116.6 206.4,117.0 209.5,117.5 212.6,117.8 215.7,117.7 218.8,117.6 221.9,117.4 225.0,117.2 228.1,117.1 231.2,117.0 234.3,116.8 237.3,116.8 240.4,116.7 243.5,116.7 246.6,116.7 249.7,116.8 252.8,116.9 255.9,117.1 259.0,117.3 262.1,117.6 265.2,117.9 268.3,118.3 271.4,118.7 274.5,119.2 277.6,119.7 280.7,120.3 283.8,121.0 286.9,121.7 290.0,122.5 293.1,123.4 296.2,124.3 299.3,125.2 302.4,126.3 305.4,127.3 308.5,128.5 311.6,129.7 314.7,130.9 317.8,132.2 320.9,133.6 324.0,135.0 327.1,136.4 330.2,137.9 333.3,139.4 336.4,141.0 339.5,142.6 342.6,144.2 345.7,145.9 348.8,147.6 351.9,149.3 355.0,151.1 358.1,152.8 361.2,154.6 364.3,156.4 367.4,158.2 370.5,160.0 373.5,160.7 376.6,160.4 379.7,159.9 382.8,159.5 385.9,159.0 389.0,158.4 392.1,157.8 395.2,157.2 398.3,156.6 401.4,155.9 404.5,155.2 407.6,154.5 410.7,153.7 413.8,153.0 416.9,152.2 420.0,151.4 423.1,150.6 426.2,149.8 429.3,149.0 432.4,148.1 435.5,147.3 438.6,146.5 441.6,145.6 444.7,144.8 447.8,143.9 450.9,143.1 454.0,142.2 457.1,141.4 460.2,140.6 463.3,139.7 466.4,138.9 469.5,138.1 472.6,137.3 475.7,136.5 478.8,135.7 481.9,134.9 485.0,134.1 488.1,133.4 491.2,132.6 494.3,131.9 497.4,131.2 500.5,130.4 503.6,129.7 506.7,129.0 509.7,128.3 512.8,127.7 515.9,127.0 519.0,126.4 522.1,125.7 525.2,125.1 528.3,124.5 531.4,123.9 534.5,123.3 537.6,122.7 540.7,122.2 543.8,121.6 546.9,121.1 550.0,120.6 553.1,120.1 556.2,119.6 559.3,119.1 562.4,118.6 565.5,118.1 568.6,117.7 571.7,117.2 574.8,116.8 577.8,116.4 580.9,116.0 584.0,115.6 587.1,115.2 590.2,114.8 593.3,114.4 596.4,114.1 599.5,113.7 602.6,113.4 605.7,113.1 608.8,112.7 611.9,112.4 615.0,112.1 618.1,111.8 621.2,111.5 624.3,111.3 627.4,111.0 630.5,110.7 633.6,110.5 636.7,110.2 639.8,110.0 642.9,109.7 645.9,109.5 649.0,109.3 652.1,109.1 655.2,108.9 658.3,108.6 661.4,108.5 664.5,108.3 667.6,108.1 670.7,107.9 673.8,107.7 676.9,107.5 680.0,107.4 L 680.0,224.9 676.9,224.9 673.8,224.9 670.7,224.9 667.6,224.9 664.5,225.0 661.4,225.0 658.3,225.0 655.2,225.0 652.1,225.0 649.0,225.0 645.9,225.0 642.9,225.0 639.8,225.0 636.7,225.0 633.6,225.0 630.5,225.0 627.4,224.9 624.3,224.9 621.2,224.9 618.1,224.8 615.0,224.8 611.9,224.7 608.8,224.7 605.7,224.6 602.6,224.5 599.5,224.4 596.4,224.3 593.3,224.2 590.2,224.1 587.1,224.0 584.0,223.9 580.9,223.7 577.8,223.6 574.8,223.4 571.7,223.2 568.6,223.0 565.5,222.8 562.4,222.6 559.3,222.4 556.2,222.1 553.1,221.9 550.0,221.6 546.9,221.3 543.8,221.0 540.7,220.7 537.6,220.3 534.5,219.9 531.4,219.5 528.3,219.1 525.2,218.7 522.1,218.3 519.0,217.8 515.9,217.3 512.8,216.8 509.7,216.2 506.7,215.7 503.6,215.1 500.5,214.4 497.4,213.8 494.3,213.1 491.2,212.4 488.1,211.7 485.0,210.9 481.9,210.1 478.8,209.3 475.7,208.4 472.6,207.5 469.5,206.6 466.4,205.7 463.3,204.7 460.2,203.6 457.1,202.6 454.0,201.5 450.9,200.4 447.8,199.2 444.7,198.0 441.6,196.8 438.6,195.5 435.5,194.2 432.4,192.9 429.3,191.5 426.2,190.1 423.1,188.6 420.0,187.2 416.9,185.7 413.8,184.1 410.7,182.6 407.6,181.0 404.5,179.3 401.4,177.7 398.3,176.0 395.2,174.3 392.1,172.5 389.0,170.8 385.9,169.0 382.8,167.3 379.7,165.5 376.6,163.7 373.5,161.9 370.5,161.1 367.4,161.4 364.3,161.6 361.2,161.8 358.1,161.9 355.0,161.9 351.9,161.9 348.8,161.8 345.7,161.7 342.6,161.5 339.5,161.2 336.4,160.9 333.3,160.5 330.2,160.0 327.1,159.5 324.0,158.9 320.9,158.2 317.8,157.5 314.7,156.7 311.6,155.9 308.5,155.0 305.4,154.0 302.4,153.0 299.3,152.0 296.2,150.9 293.1,149.7 290.0,148.5 286.9,147.3 283.8,146.1 280.7,144.8 277.6,143.5 274.5,142.1 271.4,140.8 268.3,139.4 265.2,138.0 262.1,136.6 259.0,135.2 255.9,133.9 252.8,132.5 249.7,131.1 246.6,129.8 243.5,128.5 240.4,127.2 237.3,126.0 234.3,124.8 231.2,123.6 228.1,122.5 225.0,121.5 221.9,120.6 218.8,119.7 215.7,118.9 212.6,118.3 209.5,118.2 206.4,118.3 203.3,118.4 200.2,118.5 197.1,118.6 194.0,118.7 190.9,118.7 187.8,118.6 184.7,118.5 181.6,118.4 178.5,118.3 175.4,118.2 172.3,118.6 169.2,119.4 166.2,120.2 163.1,121.1 160.0,122.1 156.9,123.1 153.8,124.3 150.7,125.4 147.6,126.7 144.5,127.9 141.4,129.3 138.3,130.6 135.2,132.0 132.1,133.4 129.0,134.9 125.9,136.4 122.8,137.9 119.7,139.4 116.6,140.9 113.5,142.4 110.4,144.0 107.3,145.5 104.2,147.1 101.1,148.6 98.1,150.2 95.0,151.7 91.9,153.2 88.8,154.8 85.7,156.3 82.6,157.8 79.5,159.3 76.4,160.8 73.3,162.2 70.2,163.7 67.1,165.1 64.0,166.5 Z" fill="#D6E4F0" fill-opacity="0.65"/>
+<path d="M 64.0,134.3 L 67.1,133.8 L 70.2,133.2 L 73.3,132.7 L 76.4,132.2 L 79.5,131.6 L 82.6,131.1 L 85.7,130.6 L 88.8,130.1 L 91.9,129.5 L 95.0,129.0 L 98.1,128.5 L 101.1,127.9 L 104.2,127.4 L 107.3,126.9 L 110.4,126.4 L 113.5,125.8 L 116.6,125.3 L 119.7,124.8 L 122.8,124.3 L 125.9,123.8 L 129.0,123.4 L 132.1,122.9 L 135.2,122.4 L 138.3,122.0 L 141.4,121.6 L 144.5,121.1 L 147.6,120.7 L 150.7,120.3 L 153.8,120.0 L 156.9,119.6 L 160.0,119.3 L 163.1,119.0 L 166.2,118.7 L 169.2,118.4 L 172.3,118.2 L 175.4,118.0 L 178.5,117.8 L 181.6,117.6 L 184.7,117.5 L 187.8,117.4 L 190.9,117.4 L 194.0,117.3 L 197.1,117.4 L 200.2,117.4 L 203.3,117.5 L 206.4,117.7 L 209.5,117.8 L 212.6,118.1 L 215.7,118.3 L 218.8,118.6 L 221.9,119.0 L 225.0,119.4 L 228.1,119.8 L 231.2,120.3 L 234.3,120.8 L 237.3,121.4 L 240.4,122.0 L 243.5,122.6 L 246.6,123.3 L 249.7,124.0 L 252.8,124.7 L 255.9,125.5 L 259.0,126.3 L 262.1,127.1 L 265.2,127.9 L 268.3,128.8 L 271.4,129.7 L 274.5,130.6 L 277.6,131.6 L 280.7,132.6 L 283.8,133.5 L 286.9,134.5 L 290.0,135.5 L 293.1,136.5 L 296.2,137.6 L 299.3,138.6 L 302.4,139.6 L 305.4,140.7 L 308.5,141.7 L 311.6,142.8 L 314.7,143.8 L 317.8,144.8 L 320.9,145.9 L 324.0,146.9 L 327.1,147.9 L 330.2,148.9 L 333.3,149.9 L 336.4,150.9 L 339.5,151.9 L 342.6,152.8 L 345.7,153.8 L 348.8,154.7 L 351.9,155.6 L 355.0,156.5 L 358.1,157.4 L 361.2,158.2 L 364.3,159.0 L 367.4,159.8 L 370.5,160.6 L 373.5,161.3 L 376.6,162.0 L 379.7,162.7 L 382.8,163.4 L 385.9,164.0 L 389.0,164.6 L 392.1,165.2 L 395.2,165.7 L 398.3,166.3 L 401.4,166.8 L 404.5,167.3 L 407.6,167.7 L 410.7,168.1 L 413.8,168.5 L 416.9,168.9 L 420.0,169.3 L 423.1,169.6 L 426.2,169.9 L 429.3,170.2 L 432.4,170.5 L 435.5,170.8 L 438.6,171.0 L 441.6,171.2 L 444.7,171.4 L 447.8,171.6 L 450.9,171.7 L 454.0,171.9 L 457.1,172.0 L 460.2,172.1 L 463.3,172.2 L 466.4,172.3 L 469.5,172.4 L 472.6,172.4 L 475.7,172.5 L 478.8,172.5 L 481.9,172.5 L 485.0,172.5 L 488.1,172.5 L 491.2,172.5 L 494.3,172.5 L 497.4,172.5 L 500.5,172.4 L 503.6,172.4 L 506.7,172.3 L 509.7,172.3 L 512.8,172.2 L 515.9,172.2 L 519.0,172.1 L 522.1,172.0 L 525.2,171.9 L 528.3,171.8 L 531.4,171.7 L 534.5,171.6 L 537.6,171.5 L 540.7,171.4 L 543.8,171.3 L 546.9,171.2 L 550.0,171.1 L 553.1,171.0 L 556.2,170.8 L 559.3,170.7 L 562.4,170.6 L 565.5,170.5 L 568.6,170.4 L 571.7,170.2 L 574.8,170.1 L 577.8,170.0 L 580.9,169.8 L 584.0,169.7 L 587.1,169.6 L 590.2,169.5 L 593.3,169.3 L 596.4,169.2 L 599.5,169.1 L 602.6,169.0 L 605.7,168.8 L 608.8,168.7 L 611.9,168.6 L 615.0,168.4 L 618.1,168.3 L 621.2,168.2 L 624.3,168.1 L 627.4,168.0 L 630.5,167.8 L 633.6,167.7 L 636.7,167.6 L 639.8,167.5 L 642.9,167.4 L 645.9,167.3 L 649.0,167.2 L 652.1,167.0 L 655.2,166.9 L 658.3,166.8 L 661.4,166.7 L 664.5,166.6 L 667.6,166.5 L 670.7,166.4 L 673.8,166.3 L 676.9,166.2 L 680.0,166.1" fill="none" stroke="#1F4E79" stroke-width="2.1"/>
+<line x1="64" y1="118.0" x2="680" y2="118.0" stroke="#B84A39" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="674" y="112.0" text-anchor="end" font-size="10.5" fill="#B84A39">f* = 1.10</text>
+<circle cx="174.9" cy="118.0" r="4.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="211.8" cy="118.0" r="4.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="372.0" cy="160.9" r="4.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="575.3" y="90" text-anchor="middle" font-size="11" fill="#1F4E79">High σ(x) unexplored zone</text>
+<g filter="url(#sh)"><rect x="12" y="226" width="696" height="232" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="251" text-anchor="middle" font-size="14" fill="#B84A39">Computed Step 0 Acquisition Profiles: PI(x), EI(x) &amp;amp; UCB(x)</text>
+<text x="360.0" y="269" text-anchor="middle" font-size="11.5" fill="#666666">PI peak=2.11 (local) | EI peak=0.00 | UCB peak=0.00</text>
+<line x1="28" y1="280" x2="692" y2="280" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="382" x2="680" y2="382" stroke="#262626" stroke-width="1.1"/>
+<line x1="64" y1="382" x2="64" y2="296" stroke="#262626" stroke-width="1.1"/>
+<path d="M 64.0,361.5 L 67.1,361.4 L 70.2,361.2 L 73.3,361.1 L 76.4,361.0 L 79.5,360.9 L 82.6,360.8 L 85.7,360.7 L 88.8,360.6 L 91.9,360.5 L 95.0,360.4 L 98.1,360.3 L 101.1,360.3 L 104.2,360.2 L 107.3,360.2 L 110.4,360.1 L 113.5,360.1 L 116.6,360.1 L 119.7,360.1 L 122.8,360.2 L 125.9,360.2 L 129.0,360.3 L 132.1,360.5 L 135.2,360.6 L 138.3,360.9 L 141.4,361.2 L 144.5,361.5 L 147.6,362.0 L 150.7,362.7 L 153.8,363.5 L 156.9,364.6 L 160.0,366.2 L 163.1,368.4 L 166.2,371.5 L 169.2,376.1 L 172.3,381.1 L 175.4,381.6 L 178.5,349.4 L 181.6,319.2 L 184.7,306.4 L 187.8,300.2 L 190.9,297.1 L 194.0,296.0 L 197.1,296.6 L 200.2,299.5 L 203.3,306.7 L 206.4,324.6 L 209.5,367.6 L 212.6,381.9 L 215.7,380.7 L 218.8,378.1 L 221.9,376.2 L 225.0,375.1 L 228.1,374.6 L 231.2,374.4 L 234.3,374.5 L 237.3,374.8 L 240.4,375.1 L 243.5,375.6 L 246.6,376.1 L 249.7,376.6 L 252.8,377.1 L 255.9,377.6 L 259.0,378.1 L 262.1,378.6 L 265.2,379.1 L 268.3,379.5 L 271.4,379.9 L 274.5,380.3 L 277.6,380.6 L 280.7,380.9 L 283.8,381.2 L 286.9,381.4 L 290.0,381.5 L 293.1,381.7 L 296.2,381.8 L 299.3,381.9 L 302.4,381.9 L 305.4,382.0 L 308.5,382.0 L 311.6,382.0 L 314.7,382.0 L 317.8,382.0 L 320.9,382.0 L 324.0,382.0 L 327.1,382.0 L 330.2,382.0 L 333.3,382.0 L 336.4,382.0 L 339.5,382.0 L 342.6,382.0 L 345.7,382.0 L 348.8,382.0 L 351.9,382.0 L 355.0,382.0 L 358.1,382.0 L 361.2,382.0 L 364.3,382.0 L 367.4,382.0 L 370.5,382.0 L 373.5,382.0 L 376.6,382.0 L 379.7,382.0 L 382.8,382.0 L 385.9,382.0 L 389.0,382.0 L 392.1,382.0 L 395.2,382.0 L 398.3,382.0 L 401.4,382.0 L 404.5,382.0 L 407.6,382.0 L 410.7,382.0 L 413.8,382.0 L 416.9,382.0 L 420.0,382.0 L 423.1,382.0 L 426.2,382.0 L 429.3,382.0 L 432.4,382.0 L 435.5,382.0 L 438.6,382.0 L 441.6,382.0 L 444.7,382.0 L 447.8,382.0 L 450.9,382.0 L 454.0,382.0 L 457.1,382.0 L 460.2,382.0 L 463.3,381.9 L 466.4,381.9 L 469.5,381.9 L 472.6,381.9 L 475.7,381.8 L 478.8,381.8 L 481.9,381.7 L 485.0,381.7 L 488.1,381.6 L 491.2,381.5 L 494.3,381.5 L 497.4,381.4 L 500.5,381.3 L 503.6,381.2 L 506.7,381.1 L 509.7,381.0 L 512.8,380.9 L 515.9,380.8 L 519.0,380.7 L 522.1,380.6 L 525.2,380.5 L 528.3,380.4 L 531.4,380.2 L 534.5,380.1 L 537.6,380.0 L 540.7,379.9 L 543.8,379.7 L 546.9,379.6 L 550.0,379.5 L 553.1,379.4 L 556.2,379.2 L 559.3,379.1 L 562.4,379.0 L 565.5,378.8 L 568.6,378.7 L 571.7,378.6 L 574.8,378.5 L 577.8,378.3 L 580.9,378.2 L 584.0,378.1 L 587.1,378.0 L 590.2,377.8 L 593.3,377.7 L 596.4,377.6 L 599.5,377.5 L 602.6,377.4 L 605.7,377.2 L 608.8,377.1 L 611.9,377.0 L 615.0,376.9 L 618.1,376.8 L 621.2,376.7 L 624.3,376.6 L 627.4,376.5 L 630.5,376.4 L 633.6,376.3 L 636.7,376.2 L 639.8,376.1 L 642.9,376.0 L 645.9,375.9 L 649.0,375.8 L 652.1,375.7 L 655.2,375.7 L 658.3,375.6 L 661.4,375.5 L 664.5,375.4 L 667.6,375.3 L 670.7,375.2 L 673.8,375.2 L 676.9,375.1 L 680.0,375.0" fill="none" stroke="#666666" stroke-width="1.7" stroke-dasharray="4 3"/>
+<path d="M 64.0,296.0 L 67.1,296.6 L 70.2,297.1 L 73.3,297.7 L 76.4,298.3 L 79.5,299.0 L 82.6,299.6 L 85.7,300.3 L 88.8,301.0 L 91.9,301.7 L 95.0,302.4 L 98.1,303.1 L 101.1,303.8 L 104.2,304.6 L 107.3,305.3 L 110.4,306.1 L 113.5,306.9 L 116.6,307.7 L 119.7,308.4 L 122.8,309.2 L 125.9,310.0 L 129.0,310.8 L 132.1,311.6 L 135.2,312.3 L 138.3,313.1 L 141.4,313.8 L 144.5,314.5 L 147.6,315.2 L 150.7,315.9 L 153.8,316.6 L 156.9,317.2 L 160.0,317.8 L 163.1,318.3 L 166.2,318.8 L 169.2,319.3 L 172.3,319.7 L 175.4,319.6 L 178.5,319.0 L 181.6,318.3 L 184.7,317.8 L 187.8,317.5 L 190.9,317.2 L 194.0,317.2 L 197.1,317.3 L 200.2,317.6 L 203.3,318.0 L 206.4,318.6 L 209.5,319.3 L 212.6,319.8 L 215.7,319.7 L 218.8,319.4 L 221.9,319.2 L 225.0,318.9 L 228.1,318.7 L 231.2,318.5 L 234.3,318.3 L 237.3,318.1 L 240.4,318.1 L 243.5,318.0 L 246.6,318.0 L 249.7,318.1 L 252.8,318.3 L 255.9,318.5 L 259.0,318.8 L 262.1,319.2 L 265.2,319.6 L 268.3,320.1 L 271.4,320.7 L 274.5,321.4 L 277.6,322.2 L 280.7,323.1 L 283.8,324.1 L 286.9,325.1 L 290.0,326.2 L 293.1,327.5 L 296.2,328.8 L 299.3,330.2 L 302.4,331.7 L 305.4,333.2 L 308.5,334.9 L 311.6,336.6 L 314.7,338.4 L 317.8,340.3 L 320.9,342.3 L 324.0,344.3 L 327.1,346.4 L 330.2,348.6 L 333.3,350.8 L 336.4,353.1 L 339.5,355.5 L 342.6,357.9 L 345.7,360.3 L 348.8,362.8 L 351.9,365.3 L 355.0,367.9 L 358.1,370.5 L 361.2,373.1 L 364.3,375.7 L 367.4,378.3 L 370.5,380.9 L 373.5,382.0 L 376.6,381.5 L 379.7,380.8 L 382.8,380.1 L 385.9,379.3 L 389.0,378.5 L 392.1,377.6 L 395.2,376.7 L 398.3,375.7 L 401.4,374.7 L 404.5,373.7 L 407.6,372.6 L 410.7,371.5 L 413.8,370.3 L 416.9,369.2 L 420.0,368.0 L 423.1,366.8 L 426.2,365.6 L 429.3,364.4 L 432.4,363.1 L 435.5,361.9 L 438.6,360.6 L 441.6,359.4 L 444.7,358.1 L 447.8,356.9 L 450.9,355.6 L 454.0,354.4 L 457.1,353.1 L 460.2,351.9 L 463.3,350.6 L 466.4,349.4 L 469.5,348.2 L 472.6,347.0 L 475.7,345.8 L 478.8,344.7 L 481.9,343.5 L 485.0,342.4 L 488.1,341.2 L 491.2,340.1 L 494.3,339.0 L 497.4,337.9 L 500.5,336.9 L 503.6,335.8 L 506.7,334.8 L 509.7,333.8 L 512.8,332.8 L 515.9,331.8 L 519.0,330.8 L 522.1,329.9 L 525.2,329.0 L 528.3,328.1 L 531.4,327.2 L 534.5,326.3 L 537.6,325.5 L 540.7,324.7 L 543.8,323.9 L 546.9,323.1 L 550.0,322.3 L 553.1,321.5 L 556.2,320.8 L 559.3,320.1 L 562.4,319.4 L 565.5,318.7 L 568.6,318.0 L 571.7,317.4 L 574.8,316.8 L 577.8,316.1 L 580.9,315.5 L 584.0,314.9 L 587.1,314.4 L 590.2,313.8 L 593.3,313.3 L 596.4,312.8 L 599.5,312.2 L 602.6,311.7 L 605.7,311.3 L 608.8,310.8 L 611.9,310.3 L 615.0,309.9 L 618.1,309.4 L 621.2,309.0 L 624.3,308.6 L 627.4,308.2 L 630.5,307.8 L 633.6,307.4 L 636.7,307.1 L 639.8,306.7 L 642.9,306.4 L 645.9,306.0 L 649.0,305.7 L 652.1,305.4 L 655.2,305.1 L 658.3,304.8 L 661.4,304.5 L 664.5,304.2 L 667.6,303.9 L 670.7,303.7 L 673.8,303.4 L 676.9,303.2 L 680.0,302.9" fill="none" stroke="#1F4E79" stroke-width="1.9"/>
+<path d="M 64.0,296.0 L 67.1,297.7 L 70.2,299.6 L 73.3,301.5 L 76.4,303.5 L 79.5,305.6 L 82.6,307.8 L 85.7,310.1 L 88.8,312.5 L 91.9,314.9 L 95.0,317.4 L 98.1,320.0 L 101.1,322.7 L 104.2,325.4 L 107.3,328.3 L 110.4,331.1 L 113.5,334.0 L 116.6,337.0 L 119.7,340.0 L 122.8,343.0 L 125.9,346.0 L 129.0,349.1 L 132.1,352.1 L 135.2,355.1 L 138.3,358.1 L 141.4,361.0 L 144.5,363.9 L 147.6,366.7 L 150.7,369.4 L 153.8,371.9 L 156.9,374.4 L 160.0,376.6 L 163.1,378.6 L 166.2,380.2 L 169.2,381.4 L 172.3,382.0 L 175.4,382.0 L 178.5,379.5 L 181.6,372.2 L 184.7,365.0 L 187.8,359.5 L 190.9,356.2 L 194.0,355.3 L 197.1,356.8 L 200.2,360.8 L 203.3,367.1 L 206.4,375.0 L 209.5,381.4 L 212.6,382.0 L 215.7,381.9 L 218.8,381.6 L 221.9,381.1 L 225.0,380.4 L 228.1,379.8 L 231.2,379.3 L 234.3,378.8 L 237.3,378.5 L 240.4,378.2 L 243.5,378.1 L 246.6,378.0 L 249.7,378.1 L 252.8,378.2 L 255.9,378.4 L 259.0,378.7 L 262.1,379.0 L 265.2,379.3 L 268.3,379.6 L 271.4,380.0 L 274.5,380.3 L 277.6,380.6 L 280.7,380.9 L 283.8,381.2 L 286.9,381.4 L 290.0,381.5 L 293.1,381.7 L 296.2,381.8 L 299.3,381.9 L 302.4,381.9 L 305.4,382.0 L 308.5,382.0 L 311.6,382.0 L 314.7,382.0 L 317.8,382.0 L 320.9,382.0 L 324.0,382.0 L 327.1,382.0 L 330.2,382.0 L 333.3,382.0 L 336.4,382.0 L 339.5,382.0 L 342.6,382.0 L 345.7,382.0 L 348.8,382.0 L 351.9,382.0 L 355.0,382.0 L 358.1,382.0 L 361.2,382.0 L 364.3,382.0 L 367.4,382.0 L 370.5,382.0 L 373.5,382.0 L 376.6,382.0 L 379.7,382.0 L 382.8,382.0 L 385.9,382.0 L 389.0,382.0 L 392.1,382.0 L 395.2,382.0 L 398.3,382.0 L 401.4,382.0 L 404.5,382.0 L 407.6,382.0 L 410.7,382.0 L 413.8,382.0 L 416.9,382.0 L 420.0,382.0 L 423.1,382.0 L 426.2,382.0 L 429.3,382.0 L 432.4,382.0 L 435.5,382.0 L 438.6,382.0 L 441.6,382.0 L 444.7,382.0 L 447.8,382.0 L 450.9,382.0 L 454.0,382.0 L 457.1,381.9 L 460.2,381.9 L 463.3,381.9 L 466.4,381.8 L 469.5,381.7 L 472.6,381.6 L 475.7,381.5 L 478.8,381.4 L 481.9,381.2 L 485.0,381.1 L 488.1,380.8 L 491.2,380.6 L 494.3,380.3 L 497.4,380.0 L 500.5,379.7 L 503.6,379.3 L 506.7,378.9 L 509.7,378.5 L 512.8,378.0 L 515.9,377.6 L 519.0,377.0 L 522.1,376.5 L 525.2,375.9 L 528.3,375.3 L 531.4,374.7 L 534.5,374.0 L 537.6,373.4 L 540.7,372.7 L 543.8,372.0 L 546.9,371.2 L 550.0,370.5 L 553.1,369.7 L 556.2,368.9 L 559.3,368.1 L 562.4,367.3 L 565.5,366.5 L 568.6,365.7 L 571.7,364.9 L 574.8,364.1 L 577.8,363.2 L 580.9,362.4 L 584.0,361.6 L 587.1,360.7 L 590.2,359.9 L 593.3,359.1 L 596.4,358.3 L 599.5,357.4 L 602.6,356.6 L 605.7,355.8 L 608.8,355.0 L 611.9,354.2 L 615.0,353.4 L 618.1,352.6 L 621.2,351.8 L 624.3,351.0 L 627.4,350.3 L 630.5,349.5 L 633.6,348.8 L 636.7,348.1 L 639.8,347.3 L 642.9,346.6 L 645.9,345.9 L 649.0,345.2 L 652.1,344.6 L 655.2,343.9 L 658.3,343.2 L 661.4,342.6 L 664.5,342.0 L 667.6,341.3 L 670.7,340.7 L 673.8,340.1 L 676.9,339.6 L 680.0,339.0" fill="none" stroke="#B84A39" stroke-width="2.3"/>
+<rect x="44" y="394" width="180" height="48" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1.1"/>
+<text x="134.0" y="414" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">PI(x) = Φ(Z)</text>
+<text x="134.0" y="432" text-anchor="middle" font-size="10.5" fill="#666666">Conservative near f*</text>
+<rect x="240" y="394" width="232" height="48" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="356.0" y="414" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">EI(x) = (μ−f*−ξ)Φ(Z)+σφ(Z)</text>
+<text x="356.0" y="432" text-anchor="middle" font-size="10.5" fill="#666666">Gold standard balance</text>
+<rect x="488" y="394" width="180" height="48" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="578.0" y="414" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">UCB(x) = μ + κ·σ</text>
+<text x="578.0" y="432" text-anchor="middle" font-size="10.5" fill="#666666">Optimistic (κ=2.0)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04b · PI, EI &amp; UCB with Zero-Std Guardrail</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELLS 07–08</span>  </div>  <pre class="code-body" style="font-size:11.5px;"><code><span class="tok-kw">from</span> scipy.stats <span class="tok-kw">import</span> norm
+
+<span class="tok-kw">def</span> acq_pi(mu, std, f_best, xi=<span class="tok-num">0.01</span>):
+    z = np.divide(mu - f_best - xi, std,
+                  out=np.zeros_like(mu),
+                  where=std &gt; <span class="tok-num">1e-9</span>)
+    <span class="tok-kw">return</span> np.where(std &gt; <span class="tok-num">1e-9</span>, norm.cdf(z), <span class="tok-num">0.0</span>)
+
+<span class="tok-kw">def</span> acq_ei(mu, std, f_best, xi=<span class="tok-num">0.01</span>):
+    imp = mu - f_best - xi
+    z = np.divide(imp, std, out=np.zeros_like(mu),
+                  where=std &gt; <span class="tok-num">1e-9</span>)
+    val = imp * norm.cdf(z) + std * norm.pdf(z)
+    <span class="tok-kw">return</span> np.where(std &gt; <span class="tok-num">1e-9</span>, val, <span class="tok-num">0.0</span>)
+
+<span class="tok-kw">def</span> acq_ucb(mu, std, kappa=<span class="tok-num">2.0</span>):
+    <span class="tok-kw">return</span> mu + kappa * std</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>PI=[0. 0.833 0.206] | EI=[0. 0.317 0.058]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOLD STANDARD · </span>EI naturally sums an exploitation reward (μ − f*)Φ(Z) and an exploration bonus σφ(Z), avoiding PI&#x27;s myopic stalling.</div>
+      </div>
+      <div class="slide-num">5 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="1D Bimodal Escape &amp; 5-Strategy Exploitation Trap" data-notes="来看 1D 双峰退火曲线上的真实闭环战况：真峰在右侧 8.2（性能 1.72），三个初始点却全挤在左侧 2.1 局部假峰附近。上方是 GP-EI 的 6 轮轨迹：第 1、3 轮先探左右边界 0.00 和 10.00 压低方差，第 4 轮便一跃命中 8.14 拿下 1.718 的全局高分！下方则是 Cell 12 的五策略 10 轮反例实验：纯利用 UCB(κ=0.0) 和零裕度 PI(ξ=0.0) 全都原地踏步在 x=2.11、卡死于 1.180；纯探索 std-only 把大量预算浪费在 10 和 0 边角；唯有平衡的 EI 和 UCB(κ=2.0) 高效跳出陷阱，达到 1.719–1.720！">
+      <h2 class="slide-title">1D Bimodal Escape &amp; 5-Strategy Exploitation Trap</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="212" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">1D Bimodal Escape: GP-EI Jumps Local Peak (2.1) → Global Peak (8.14→1.718)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Cell 10: Step 1 (0.00) &amp;amp; Step 3 (10.0) shrink edges → Step 4 hits 8.14 (1.718 ★)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="198" x2="674" y2="198" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="198" x2="64" y2="84" stroke="#262626" stroke-width="1.2"/>
+<path d="M 64.0,195.9 L 67.1,195.5 L 70.1,195.0 L 73.2,194.5 L 76.3,194.0 L 79.3,193.3 L 82.4,192.6 L 85.5,191.8 L 88.5,190.9 L 91.6,189.9 L 94.7,188.8 L 97.7,187.6 L 100.8,186.3 L 103.8,184.9 L 106.9,183.3 L 110.0,181.7 L 113.0,179.9 L 116.1,178.0 L 119.2,176.0 L 122.2,173.9 L 125.3,171.6 L 128.4,169.3 L 131.4,166.9 L 134.5,164.5 L 137.6,162.0 L 140.6,159.4 L 143.7,156.9 L 146.8,154.3 L 149.8,151.8 L 152.9,149.3 L 156.0,146.9 L 159.0,144.5 L 162.1,142.3 L 165.2,140.2 L 168.2,138.3 L 171.3,136.6 L 174.4,135.0 L 177.4,133.7 L 180.5,132.6 L 183.5,131.8 L 186.6,131.2 L 189.7,130.8 L 192.7,130.7 L 195.8,130.9 L 198.9,131.4 L 201.9,132.1 L 205.0,133.1 L 208.1,134.2 L 211.1,135.7 L 214.2,137.3 L 217.3,139.1 L 220.3,141.1 L 223.4,143.2 L 226.5,145.5 L 229.5,147.9 L 232.6,150.3 L 235.7,152.8 L 238.7,155.4 L 241.8,157.9 L 244.9,160.5 L 247.9,163.0 L 251.0,165.5 L 254.1,168.0 L 257.1,170.3 L 260.2,172.6 L 263.2,174.8 L 266.3,176.8 L 269.4,178.8 L 272.4,180.6 L 275.5,182.4 L 278.6,184.0 L 281.6,185.5 L 284.7,186.9 L 287.8,188.1 L 290.8,189.3 L 293.9,190.3 L 297.0,191.3 L 300.0,192.1 L 303.1,192.9 L 306.2,193.6 L 309.2,194.2 L 312.3,194.7 L 315.4,195.1 L 318.4,195.5 L 321.5,195.9 L 324.6,196.1 L 327.6,196.4 L 330.7,196.6 L 333.7,196.7 L 336.8,196.9 L 339.9,196.9 L 342.9,197.0 L 346.0,197.0 L 349.1,197.0 L 352.1,197.0 L 355.2,197.0 L 358.3,196.9 L 361.3,196.8 L 364.4,196.7 L 367.5,196.6 L 370.5,196.4 L 373.6,196.2 L 376.7,196.0 L 379.7,195.7 L 382.8,195.4 L 385.9,195.1 L 388.9,194.7 L 392.0,194.3 L 395.1,193.9 L 398.1,193.4 L 401.2,192.9 L 404.3,192.3 L 407.3,191.6 L 410.4,190.9 L 413.4,190.1 L 416.5,189.3 L 419.6,188.4 L 422.6,187.4 L 425.7,186.3 L 428.8,185.2 L 431.8,184.0 L 434.9,182.7 L 438.0,181.3 L 441.0,179.8 L 444.1,178.2 L 447.2,176.6 L 450.2,174.8 L 453.3,173.0 L 456.4,171.1 L 459.4,169.0 L 462.5,166.9 L 465.6,164.7 L 468.6,162.5 L 471.7,160.1 L 474.8,157.7 L 477.8,155.2 L 480.9,152.6 L 483.9,150.0 L 487.0,147.4 L 490.1,144.7 L 493.1,142.0 L 496.2,139.3 L 499.3,136.6 L 502.3,133.9 L 505.4,131.2 L 508.5,128.6 L 511.5,125.9 L 514.6,123.4 L 517.7,120.9 L 520.7,118.5 L 523.8,116.2 L 526.9,114.0 L 529.9,111.9 L 533.0,110.0 L 536.1,108.2 L 539.1,106.6 L 542.2,105.1 L 545.3,103.8 L 548.3,102.7 L 551.4,101.7 L 554.5,101.0 L 557.5,100.4 L 560.6,100.1 L 563.6,100.0 L 566.7,100.0 L 569.8,100.3 L 572.8,100.8 L 575.9,101.4 L 579.0,102.3 L 582.0,103.4 L 585.1,104.6 L 588.2,106.0 L 591.2,107.6 L 594.3,109.3 L 597.4,111.2 L 600.4,113.3 L 603.5,115.4 L 606.6,117.7 L 609.6,120.0 L 612.7,122.5 L 615.8,125.0 L 618.8,127.6 L 621.9,130.3 L 625.0,132.9 L 628.0,135.6 L 631.1,138.3 L 634.2,141.1 L 637.2,143.8 L 640.3,146.4 L 643.3,149.1 L 646.4,151.7 L 649.5,154.3 L 652.5,156.8 L 655.6,159.2 L 658.7,161.6 L 661.7,163.9 L 664.8,166.1 L 667.9,168.3 L 670.9,170.3 L 674.0,172.3" fill="none" stroke="#666666" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text x="192.1" y="108.7" text-anchor="middle" font-size="10.5" fill="#1F4E79">Local (2.1, 1.18)</text>
+<text x="560.5" y="78.0" text-anchor="middle" font-size="10.5" fill="#B84A39">Global (8.14, 1.718 ★)</text>
+<circle cx="173.8" cy="135.3" r="4.6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="210.4" cy="135.3" r="4.6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="369.0" cy="196.5" r="4.6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.8"/>
+<circle cx="64.0" cy="195.9" r="7.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="64.0" y="199.4" text-anchor="middle" font-size="9.5" fill="#FFFFFF">1</text>
+<text x="96.0" y="185.8" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">#1:0.00</text>
+<circle cx="192.7" cy="130.7" r="7.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="192.7" y="134.2" text-anchor="middle" font-size="9.5" fill="#FFFFFF">2</text>
+<circle cx="674.0" cy="172.3" r="7.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="674.0" y="175.8" text-anchor="middle" font-size="9.5" fill="#FFFFFF">3</text>
+<text x="640.0" y="160.3" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">#3:10.0</text>
+<circle cx="560.6" cy="100.1" r="7.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="560.6" y="103.6" text-anchor="middle" font-size="9.5" fill="#FFFFFF">4</text>
+<text x="556.5" y="122.1" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">#4:8.14</text>
+<circle cx="523.8" cy="116.2" r="7.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="523.8" y="119.7" text-anchor="middle" font-size="9.5" fill="#FFFFFF">5</text>
+<circle cx="582.0" cy="103.4" r="7.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="582.0" y="106.9" text-anchor="middle" font-size="9.5" fill="#FFFFFF">6</text>
+<text x="64.0" y="212" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="186.0" y="212" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="308.0" y="212" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="430.0" y="212" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="552.0" y="212" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="674.0" y="212" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">10</text>
+<g filter="url(#sh)"><rect x="12" y="234" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="259" text-anchor="middle" font-size="14" fill="#B84A39">10-Round Counterexample: 5 Strategies (Cell 12)</text>
+<text x="360.0" y="277" text-anchor="middle" font-size="11.5" fill="#666666">Pure Exploit (κ=0.0) &amp;amp; Greedy PI (ξ=0.0) freeze at 1.180; balanced EI / UCB escape!</text>
+<line x1="28" y1="288" x2="692" y2="288" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="424" x2="408" y2="424" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="424" x2="64" y2="296" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="392.8" x2="408" y2="392.8" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="56" y="396.3" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.20</text>
+<line x1="64" y1="361.6" x2="408" y2="361.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="56" y="365.1" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.40</text>
+<line x1="64" y1="330.3" x2="408" y2="330.3" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="56" y="333.8" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.60</text>
+<line x1="64" y1="311.6" x2="408" y2="311.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="56" y="315.1" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.72</text>
+<text x="64.0" y="438" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="132.8" y="438" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="201.6" y="438" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="270.4" y="438" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="339.2" y="438" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="408.0" y="438" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="236.0" y="452" text-anchor="middle" font-size="10.5" fill="#262626">BO Iteration (0 = init best 1.100)</text>
+<path d="M 64.0,408.4 L 98.4,395.9 L 132.8,395.9 L 167.2,395.9 L 201.6,395.9 L 236.0,395.9 L 270.4,395.9 L 304.8,395.9 L 339.2,395.9 L 373.6,395.9 L 408.0,395.9" fill="none" stroke="#666666" stroke-width="2.0" stroke-dasharray="4 3"/>
+<path d="M 64.0,408.4 L 98.4,399.6 L 132.8,397.7 L 167.2,396.4 L 201.6,395.9 L 236.0,395.9 L 270.4,395.9 L 304.8,395.9 L 339.2,395.9 L 373.6,395.9 L 408.0,395.9" fill="none" stroke="#CBD5E1" stroke-width="2.0" stroke-dasharray="2 2"/>
+<path d="M 64.0,408.4 L 98.4,408.4 L 132.8,356.1 L 167.2,356.1 L 201.6,356.1 L 236.0,353.9 L 270.4,353.9 L 304.8,353.9 L 339.2,311.6 L 373.6,311.6 L 408.0,311.6" fill="none" stroke="#5B84B1" stroke-width="2.0" stroke-dasharray="6 3"/>
+<path d="M 64.0,408.4 L 98.4,408.4 L 132.8,395.9 L 167.2,395.9 L 201.6,312.0 L 236.0,312.0 L 270.4,312.0 L 304.8,311.8 L 339.2,311.8 L 373.6,311.8 L 408.0,311.8" fill="none" stroke="#B84A39" stroke-width="2.0"/>
+<path d="M 64.0,408.4 L 98.4,408.4 L 132.8,408.4 L 167.2,312.0 L 201.6,312.0 L 236.0,312.0 L 270.4,312.0 L 304.8,311.6 L 339.2,311.6 L 373.6,311.6 L 408.0,311.6" fill="none" stroke="#1F4E79" stroke-width="2.0"/>
+<rect x="424" y="294" width="268" height="148" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="438" y="314" font-size="11" fill="#262626">Strategy → 10-Step Best y</text>
+<line x1="438" y1="332" x2="464" y2="332" stroke="#666666" stroke-width="2.1" stroke-dasharray="4 3"/>
+<text x="472" y="336" font-size="10.5" font-family="Consolas, monospace" fill="#666666">UCB κ=0.0 (trap)  1.180</text>
+<line x1="438" y1="353" x2="464" y2="353" stroke="#CBD5E1" stroke-width="2.1" stroke-dasharray="2 2"/>
+<text x="472" y="357" font-size="10.5" font-family="Consolas, monospace" fill="#666666">PI ξ=0.0 (trap)   1.180</text>
+<line x1="438" y1="374" x2="464" y2="374" stroke="#5B84B1" stroke-width="2.1" stroke-dasharray="6 3"/>
+<text x="472" y="378" font-size="10.5" font-family="Consolas, monospace" fill="#5B84B1">std-only (edges)  1.720</text>
+<line x1="438" y1="395" x2="464" y2="395" stroke="#B84A39" stroke-width="2.1"/>
+<text x="472" y="399" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">EI ξ=0.01 ★       1.719</text>
+<line x1="438" y1="416" x2="464" y2="416" stroke="#1F4E79" stroke-width="2.1"/>
+<text x="472" y="420" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">UCB κ=2.0 ★       1.720</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04b · 5-Strategy 10-Round Counterexample (Cell 12)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELLS 10–12</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code>strategies = [
+    (<span class="tok-st">&quot;UCB k=0&quot;</span>, lambda m, s, y: m),
+    (<span class="tok-st">&quot;PI xi=0&quot;</span>, lambda m, s, y: acq_pi(m, s, y, <span class="tok-num">0</span>)),
+    (<span class="tok-st">&quot;std-only&quot;</span>, lambda m, s, y: s),
+    (<span class="tok-st">&quot;EI .01&quot;</span>,  lambda m, s, y: acq_ei(m, s, y)),
+    (<span class="tok-st">&quot;UCB k=2&quot;</span>, lambda m, s, y: acq_ucb(m, s, <span class="tok-num">2</span>)),
+]
+<span class="tok-kw">for</span> name, fn <span class="tok-kw">in</span> strategies:
+    Xo, yo = X_obs.copy(), y_obs.copy()
+    <span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">10</span>):
+        gp = GPR(kern, alpha=<span class="tok-num">1e-5</span>, random_state=<span class="tok-num">42</span>)
+        gp.fit(Xo, yo)
+        m, s = gp.predict(grid, return_std=<span class="tok-kw">True</span>)
+        nx = grid[np.argmax(fn(m, s, yo.<span class="tok-bi">max</span>()))]
+        Xo = np.vstack([Xo, nx])
+        yo = np.append(yo, hidden_process(nx[<span class="tok-num">0</span>]))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>UCB (k=0.0): Best=1.180 [2.11, 2.11, ...] (stuck!)
+PI (xi=0.0): Best=1.180 [2.26, 2.21, 2.16, 2.11...]
+std-only   : Best=1.720 (wastes edges 10.0, 0.0...)
+EI (xi=.01): Best=1.719 | UCB (k=2.0): Best=1.720</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ESCAPE TRAP · </span>Pure exploitation (κ = 0.0) and greedy PI (ξ = 0.0) stall at 1.180; std-only wastes edges; balanced EI and UCB (κ = 2.0) hit 1.719–1.720.</div>
+      </div>
+      <div class="slide-num">6 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Real Catalysis &amp; Bayesian HPO" data-notes="现在我们进入第二部分：把贝叶斯优化搬上真实的 3,955 个 Buchwald–Hartwig 钯催化偶联反应库做五种子基准测试，梳理一套工程防坑清单，并进一步拓展到 XGBoost 的贝叶斯超参数调优。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Real Catalysis &amp; Bayesian HPO</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Buchwald–Hartwig 3,955 reactions, production guardrails &amp; beating GridSearchCV</p>
+        <p class="div-desc">5-Seed BH Benchmark · sc[obs_idx] = -np.inf · Guardrails · XGBRegressor HPO (18/270)</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · BO Loop &amp; Acq</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Catalysis &amp; HPO</div><div class="div-step" >03 · Pareto &amp; HV</div><div class="div-step" >04 · Parallel SDL</div></div>
+      <div class="slide-num">7 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Buchwald–Hartwig (N = 3,955): 5-Seed BO &amp; Guardrails" data-notes="在 3,955 个真实催化反应（仅 1.8% 配方产率超 90%）上运行 5 组随机种子测试，只用 25 次实验（0.63% 预算）：GP-EI 平均达到 90.6±6.9%，GP-UCB 为 88.9±8.9%，显著胜过随机搜索的 82.9±7.7%。工程上务必用 sc[obs_idx] = -np.inf 屏蔽已测点（比 -1.0 更稳妥），同时牢记冷启动均匀铺点、加 WhiteKernel 抗噪、控制维度 d&lt;=20 与 StandardScaler。">
+      <h2 class="slide-title">Buchwald–Hartwig (N = 3,955): 5-Seed BO &amp; Guardrails</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="128" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Buchwald–Hartwig Space (3,955 × 44 One-Hot) · &gt;90% Yield = Only 1.8% of Pool</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">4 Ligands × 22 Additives × 3 Bases × 15 Aryl Halides · Mean yield 33.1%, Median 28.8%</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="70" width="118" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="87" y="100" text-anchor="middle" font-size="12" fill="#1F4E79">4 Ligands</text>
+<rect x="166" y="70" width="118" height="50" rx="7" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.2"/>
+<text x="225" y="100" text-anchor="middle" font-size="12" fill="#5B84B1">22 Additives</text>
+<rect x="304" y="70" width="118" height="50" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="363" y="100" text-anchor="middle" font-size="12" fill="#B84A39">3 Bases</text>
+<rect x="442" y="70" width="118" height="50" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="501" y="100" text-anchor="middle" font-size="12" fill="#1F4E79">15 Halides</text>
+<line x1="564" y1="95" x2="586" y2="95" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="592" y="70" width="98" height="50" rx="7" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.3"/>
+<text x="641" y="92" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">3,955</text>
+<text x="641" y="110" text-anchor="middle" font-size="10.5" fill="#262626">44-D pool</text>
+<g filter="url(#sh)"><rect x="12" y="150" width="416" height="308" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="220.0" y="175" text-anchor="middle" font-size="14" fill="#B84A39">5-Seed Convergence (25 Runs = 0.63% Budget)</text>
+<text x="220.0" y="193" text-anchor="middle" font-size="11.5" fill="#666666">Mean best-so-far yield across 5 seeds (5 init + 20 BO)</text>
+<line x1="28" y1="204" x2="412" y2="204" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="66" y1="398" x2="402" y2="398" stroke="#262626" stroke-width="1.2"/>
+<line x1="66" y1="398" x2="66" y2="234" stroke="#262626" stroke-width="1.2"/>
+<line x1="66" y1="383.6" x2="402" y2="383.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="387.1" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#666666">50%</text>
+<line x1="66" y1="340.5" x2="402" y2="340.5" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="344.0" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#666666">65%</text>
+<line x1="66" y1="297.3" x2="402" y2="297.3" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="300.8" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#666666">80%</text>
+<line x1="66" y1="254.1" x2="402" y2="254.1" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="257.6" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#666666">95%</text>
+<text x="66.0" y="413" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">5</text>
+<text x="150.0" y="413" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="234.0" y="413" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">15</text>
+<text x="318.0" y="413" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">20</text>
+<text x="402.0" y="413" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">25</text>
+<text x="234.0" y="438" text-anchor="middle" font-size="11" fill="#262626">Total Reactions Evaluated (out of 3,955)</text>
+<path d="M 66.0,346.5 L 82.8,334.6 L 99.6,331.4 L 116.4,313.9 L 133.2,304.3 L 150.0,304.3 L 166.8,304.3 L 183.6,304.3 L 200.4,304.3 L 217.2,301.2 L 234.0,301.2 L 250.8,301.2 L 267.6,301.2 L 284.4,295.8 L 301.2,295.5 L 318.0,295.5 L 334.8,289.7 L 351.6,289.0 L 368.4,289.0 L 385.2,289.0 L 402.0,289.0" fill="none" stroke="#666666" stroke-width="2.2" stroke-dasharray="4 3"/>
+<text x="398.0" y="293.0" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#666666">Random 82.9±7.7%</text>
+<path d="M 66.0,346.5 L 82.8,319.7 L 99.6,317.8 L 116.4,313.9 L 133.2,296.6 L 150.0,296.6 L 166.8,296.6 L 183.6,293.2 L 200.4,291.6 L 217.2,282.4 L 234.0,282.4 L 250.8,281.7 L 267.6,281.7 L 284.4,281.7 L 301.2,281.7 L 318.0,277.0 L 334.8,274.6 L 351.6,274.6 L 368.4,271.5 L 385.2,271.5 L 402.0,271.5" fill="none" stroke="#1F4E79" stroke-width="2.2"/>
+<text x="398.0" y="277.5" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#1F4E79">GP-UCB 88.9±8.9%</text>
+<path d="M 66.0,346.5 L 82.8,319.7 L 99.6,317.8 L 116.4,313.9 L 133.2,300.2 L 150.0,300.2 L 166.8,287.5 L 183.6,287.5 L 200.4,285.8 L 217.2,278.1 L 234.0,278.1 L 250.8,278.0 L 267.6,278.0 L 284.4,278.0 L 301.2,278.0 L 318.0,273.3 L 334.8,273.3 L 351.6,270.9 L 368.4,270.9 L 385.2,267.1 L 402.0,266.8" fill="none" stroke="#B84A39" stroke-width="2.2"/>
+<text x="398.0" y="260.8" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#B84A39">GP-EI 90.6±6.9%</text>
+<g filter="url(#sh)"><rect x="442" y="150" width="266" height="308" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="575.0" y="175" text-anchor="middle" font-size="14" fill="#1F4E79">EDBO &amp;amp; BO Guardrails</text>
+<text x="575.0" y="193" text-anchor="middle" font-size="11.5" fill="#666666">Shields et al., Nature 590 (2021)</text>
+<line x1="458" y1="204" x2="692" y2="204" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="456" y="216" width="238" height="48" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="468" y="235" font-size="11.5" fill="#B84A39">EDBO vs. Chemists</text>
+<text x="468" y="253" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Beat 50 organic chemists on BH</text>
+<rect x="456" y="274" width="238" height="48" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="468" y="293" font-size="11.5" fill="#1F4E79">1. Mask Tested Pool</text>
+<text x="468" y="311" font-size="10.5" font-family="Consolas, monospace" fill="#262626">sc[obs_idx] = -np.inf (not -1!)</text>
+<rect x="456" y="332" width="238" height="48" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="468" y="351" font-size="11.5" fill="#1F4E79">2. Cold-Start &amp; Noise</text>
+<text x="468" y="369" font-size="10.5" font-family="Consolas, monospace" fill="#262626">LHS/Medoid DoE + WhiteKernel</text>
+<rect x="456" y="390" width="238" height="48" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="468" y="409" font-size="11.5" fill="#B84A39">3. High-D &amp; Scaling</text>
+<text x="468" y="427" font-size="10.5" font-family="Consolas, monospace" fill="#262626">d ≤ 20 / PCA · StandardScaler</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04b · 5-Seed Discrete Pool BO (Cell 17)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELLS 15–18</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code>k_bh = C(<span class="tok-num">1.0</span>)*Matern(<span class="tok-num">1.0</span>, nu=<span class="tok-num">1.5</span>) + WhiteKernel(<span class="tok-num">1.0</span>)
+<span class="tok-kw">for</span> sd <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">5</span>):
+    obs = <span class="tok-bi">list</span>(
+        rng_s.choice(<span class="tok-bi">len</span>(bh), <span class="tok-num">5</span>, replace=<span class="tok-kw">False</span>)
+    )
+    <span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">20</span>):  <span class="tok-cm"># 5 init + 20 BO = 25 tries</span>
+        gp = GPR(
+            k_bh, normalize_y=<span class="tok-kw">True</span>, random_state=sd
+        ).fit(X_bh[obs], y_bh[obs])
+        mu_b, std_b = gp.predict(
+            X_bh, return_std=<span class="tok-kw">True</span>
+        )
+        f_max = <span class="tok-bi">float</span>(y_bh[obs].<span class="tok-bi">max</span>())
+        sc = acq_ei(mu_b, std_b, f_max, xi=<span class="tok-num">0.5</span>)
+        sc[obs] = -np.inf  <span class="tok-cm"># strict mask</span>
+        obs.append(<span class="tok-bi">int</span>(np.argmax(sc)))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Random | Step 15=78.7% | Step 25=82.9% ± 7.7%
+GP-EI  | Step 15=86.7% | Step 25=90.6% ± 6.9%
+GP-UCB | Step 15=85.2% | Step 25=88.9% ± 8.9%</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CATALYSIS BENCHMARK · </span>Across 5 seeds at 0.63% budget (25/3,955), GP-EI reaches 90.6±6.9% vs. Random 82.9±7.7%—always mask with -np.inf and guard against noise &amp; high-D.</div>
+      </div>
+      <div class="slide-num">8 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Bayesian HPO (18 / 270 = 6.7%): Beating GridSearchCV" data-notes="这是新增的第三节实战：如果用 GridSearchCV 遍历 270 组 XGBRegressor 超参数组合会非常耗时。只要把输入 x 从分子特征换成超参数向量（学习率做 log10 缩放），把目标换成最大化负的验证集 RMSE（-RMSE），就能零改造复用同一套 GP-EI 框架！在 AqSolDB 600 训练 / 300 验证集上仅花 18 次试验（6.7% 预算），GP-EI 就在 RMSE 上以 1.2618 战胜随机搜索的 1.2765。">
+      <h2 class="slide-title">Bayesian HPO (18 / 270 = 6.7%): Beating GridSearchCV</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="416" height="286" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="220.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Bayesian HPO vs. Random (18 / 270 = 6.7%)</text>
+<text x="220.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">XGBRegressor on AqSolDB (600/300): 1.2765 → 1.2618</text>
+<line x1="28" y1="62" x2="412" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="66" y1="250" x2="406" y2="250" stroke="#262626" stroke-width="1.2"/>
+<line x1="66" y1="250" x2="66" y2="84" stroke="#262626" stroke-width="1.2"/>
+<line x1="66" y1="207.7" x2="406" y2="207.7" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="211.2" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.25</text>
+<line x1="66" y1="180.6" x2="406" y2="180.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="184.1" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.26</text>
+<line x1="66" y1="153.4" x2="406" y2="153.4" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="156.9" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.28</text>
+<line x1="66" y1="126.3" x2="406" y2="126.3" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="58" y="129.8" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1.29</text>
+<text x="66.0" y="265" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1</text>
+<text x="146.0" y="265" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">5</text>
+<text x="246.0" y="265" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="346.0" y="265" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">15</text>
+<text x="406.0" y="265" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">18</text>
+<text x="236.0" y="280" text-anchor="middle" font-size="10.5" fill="#262626">Evaluated Trials (out of 270 configs)</text>
+<path d="M 66.0,147.5 L 86.0,155.6 L 106.0,155.6 L 126.0,155.6 L 146.0,155.6 L 166.0,155.6 L 186.0,155.6 L 206.0,155.6 L 226.0,155.6 L 246.0,155.6 L 266.0,155.6 L 286.0,155.6 L 306.0,155.6 L 326.0,155.6 L 346.0,155.6 L 366.0,155.6 L 386.0,155.6 L 406.0,155.6" fill="none" stroke="#666666" stroke-width="1.9" stroke-dasharray="5 3"/>
+<path d="M 66.0,147.5 L 86.0,155.6 L 106.0,155.6 L 126.0,155.6 L 146.0,155.6 L 166.0,155.6 L 186.0,155.6 L 206.0,155.6 L 226.0,166.5 L 246.0,166.5 L 266.0,166.5 L 286.0,166.5 L 306.0,186.5 L 326.0,186.5 L 346.0,186.5 L 366.0,186.5 L 386.0,186.5 L 406.0,186.5" fill="none" stroke="#B84A39" stroke-width="2.3"/>
+<text x="402.0" y="147.6" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#666666">Random 1.2765</text>
+<text x="402.0" y="200.5" text-anchor="end" font-size="10" font-family="Consolas, monospace" fill="#B84A39">GP-EI 1.2618 ★</text>
+<g filter="url(#sh)"><rect x="442" y="8" width="266" height="286" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="575.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Explored Space (lr vs depth)</text>
+<text x="575.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Best: (240, 6, 0.02, 0.6)</text>
+<line x1="458" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="486" y1="246" x2="686" y2="246" stroke="#262626" stroke-width="1.1"/>
+<line x1="486" y1="246" x2="486" y2="86" stroke="#262626" stroke-width="1.1"/>
+<text x="478" y="226.6" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="478" y="169.5" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="478" y="112.4" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="503.8" y="261" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.02</text>
+<text x="589.6" y="261" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.08</text>
+<text x="671.4" y="261" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.3</text>
+<text x="586.0" y="280" text-anchor="middle" font-size="10.5" fill="#262626">log10(learning_rate)</text>
+<circle cx="542.2" cy="226.9" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="546.7" cy="169.3" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="675.9" cy="168.9" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="641.8" cy="111.3" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="589.6" cy="168.0" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="551.2" cy="167.6" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="585.1" cy="167.1" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="614.7" cy="166.7" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="508.3" cy="166.2" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="499.3" cy="165.8" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="503.8" cy="222.5" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="551.2" cy="164.9" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="499.3" cy="107.3" r="6.2" fill="#B84A39" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<text x="509.3" y="122.3" font-size="10" font-family="Consolas, monospace" fill="#B84A39">★ 1.2618</text>
+<circle cx="503.8" cy="106.9" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="508.3" cy="106.4" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="542.2" cy="106.0" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="503.8" cy="219.8" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="508.3" cy="105.1" r="4.2" fill="#5B84B1" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"/>
+<g filter="url(#sh)"><rect x="12" y="308" width="696" height="150" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="336" text-anchor="middle" font-size="14" fill="#1F4E79">How Bayesian HPO Reuses the Exact Same BO Skeleton</text>
+<line x1="28" y1="348" x2="692" y2="348" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="362" width="208" height="80" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="132" y="388" text-anchor="middle" font-size="12" fill="#1F4E79">1. 4D Hyperparam Grid</text>
+<text x="132" y="410" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">5×3×6×3 = 270 configs</text>
+<text x="132" y="430" text-anchor="middle" font-size="10.5" fill="#666666">Only 18 trials (6.7% budget)</text>
+<rect x="256" y="362" width="208" height="80" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="388" text-anchor="middle" font-size="12" fill="#B84A39">2. Log-Scale Inputs</text>
+<text x="360" y="410" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">np.log10(lr) + Scaler</text>
+<text x="360" y="430" text-anchor="middle" font-size="10.5" fill="#666666">Smooth distance in log-lr</text>
+<rect x="484" y="362" width="208" height="80" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="588" y="388" text-anchor="middle" font-size="12" fill="#1F4E79">3. Maximize −RMSE</text>
+<text x="588" y="410" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#262626">y_neg = -np.array(rmse)</text>
+<text x="588" y="430" text-anchor="middle" font-size="10.5" fill="#666666">Matern(1.5) + White(1e-3)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04b · XGBRegressor Bayesian HPO (Cells 20–21)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELLS 19–23</span>  </div>  <pre class="code-body" style="font-size:11.0px;"><code><span class="tok-cm"># 5 x 3 x 6 x 3 = 270 grid; transform log10(lr)</span>
+X_hp = np.column_stack([
+    X_raw[:, <span class="tok-num">0</span>], X_raw[:, <span class="tok-num">1</span>],
+    np.log10(X_raw[:, <span class="tok-num">2</span>]), X_raw[:, <span class="tok-num">3</span>],
+])
+X_hp_norm = StandardScaler().fit_transform(X_hp)
+k_hp = C(<span class="tok-num">1.0</span>)*Matern(nu=<span class="tok-num">1.5</span>) + WhiteKernel(<span class="tok-num">1e-3</span>)
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">13</span>):  <span class="tok-cm"># 5 init + 13 BO = 18 (6.7%)</span>
+    y_neg = -np.array(bo_scores)  <span class="tok-cm"># max(-RMSE)</span>
+    gp = GPR(k_hp, normalize_y=<span class="tok-kw">True</span>, random_state=<span class="tok-num">0</span>)
+    gp.fit(X_hp_norm[bo_hp], y_neg)
+    mh, sh = gp.predict(X_hp_norm, return_std=<span class="tok-kw">True</span>)
+    eh = acq_ei(mh, sh, y_neg.<span class="tok-bi">max</span>(), xi=<span class="tok-num">0.01</span>)
+    eh[bo_hp] = -np.inf
+    bo_hp.append(<span class="tok-bi">int</span>(np.argmax(eh)))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Shapes: train (600, 17) / val (300, 17) | 270 cfgs
+Random Search (18/270) Best Val RMSE = 1.2765
+GP-EI HPO     (18/270) Best Val RMSE = 1.2618
+Best cfg = (240, 6, 0.02, 0.6)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">BAYESIAN HPO · </span>Treating (hyperparameters → -Val RMSE) as a black-box objective lets GP-EI find a better XGBRegressor (1.2618 vs. 1.2765) in just 18/270 (6.7%) trials.</div>
+      </div>
+      <div class="slide-num">9 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Multi-Objective Pareto &amp; Hypervolume" data-notes="现在我们进入第三部分：材料研发很少只有一个指标。透明导电薄膜既要高电导率又要高透光带隙，当多个目标互相冲突时，我们需要用帕累托前沿与二维超体积指标，严格衡量整条性能权衡边界的质量。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Multi-Objective Pareto &amp; Hypervolume</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Quantifying competing material trade-offs with Pareto fronts and 2D Hypervolume</p>
+        <p class="div-desc">12 TCO Films · 5/12 Pareto Champions · hypervolume_2d (HV = 4927.0) · Invariance Check</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · BO Loop &amp; Acq</div><div class="div-step" >02 · Catalysis &amp; HPO</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Pareto &amp; HV</div><div class="div-step" >04 · Parallel SDL</div></div>
+      <div class="slide-num">10 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Pareto Dominance &amp; 2D Hypervolume: 12 TCO Films" data-notes="看这 12 种透明导电薄膜的权衡：用向量化支配判据找出 5 个帕累托冠军（FTO、SnO2-F2、In2O3-C、IZO-E、ITO）。更进一步，我们手写了二维超体积函数 hypervolume_2d，以参考点 [1000, 3.10] 为基准算出前沿支配面积 HV=4927.0。不变量检验也直观验证：加入一个被支配的平庸配方，HV 严格保持 4927.0 不变；只有突破前沿的新冠军才能把 HV 推高到 5240.0！">
+      <h2 class="slide-title">Pareto Dominance &amp; 2D Hypervolume: 12 TCO Films</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Pareto Front (5/12 TCO Champions) &amp;amp; 2D Hypervolume (HV = 4927.0)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">ref = [1000, 3.10] · +Dominated = 4927.0 (invariant!) · +Winner = 5240.0 (expands!)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="84" y1="384" x2="678" y2="384" stroke="#262626" stroke-width="1.3"/>
+<line x1="84" y1="384" x2="84" y2="100" stroke="#262626" stroke-width="1.3"/>
+<line x1="165.0" y1="100" x2="165.0" y2="384" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="165.0" y="402" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2000</text>
+<line x1="300.0" y1="100" x2="300.0" y2="384" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="300.0" y="402" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">4000</text>
+<line x1="435.0" y1="100" x2="435.0" y2="384" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="435.0" y="402" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">6000</text>
+<line x1="570.0" y1="100" x2="570.0" y2="384" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="570.0" y="402" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">8000</text>
+<line x1="84" y1="339.6" x2="678" y2="339.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="343.6" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">3.2</text>
+<line x1="84" y1="280.5" x2="678" y2="280.5" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="284.5" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">3.4</text>
+<line x1="84" y1="221.3" x2="678" y2="221.3" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="225.3" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">3.6</text>
+<line x1="84" y1="162.1" x2="678" y2="162.1" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="74" y="166.1" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">3.8</text>
+<polygon points="97.5,147.3 354.0,147.3 354.0,165.1 387.8,165.1 387.8,185.8 448.5,185.8 448.5,209.5 489.0,209.5 489.0,221.3 603.8,221.3 603.8,369.2 97.5,369.2" fill="#D6E4F0" fill-opacity="0.45" stroke="#5B84B1" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="92.5" y="364.2" width="10" height="10" fill="#262626"/>
+<text x="107.5" y="373.2" font-size="10.5" fill="#262626">r_ref (1000, 3.10)</text>
+<polyline points="354.0,147.3 387.8,165.1 448.5,185.8 489.0,209.5 603.8,221.3" fill="none" stroke="#B84A39" stroke-width="2.2"/>
+<circle cx="246.0" cy="295.2" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="238.0" y="287.2" text-anchor="end" font-size="10" fill="#666666">AZO</text>
+<circle cx="131.2" cy="280.5" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="139.2" y="274.5" text-anchor="start" font-size="10" fill="#666666">SnO2-A</text>
+<circle cx="225.8" cy="339.6" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="233.8" y="351.6" text-anchor="start" font-size="10" fill="#666666">ZnO-B</text>
+<circle cx="306.8" cy="256.8" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="314.8" y="266.8" text-anchor="start" font-size="10" fill="#666666">GZO</text>
+<circle cx="171.8" cy="316.0" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="179.8" y="320.0" text-anchor="start" font-size="10" fill="#666666">TiO2-Nb</text>
+<circle cx="529.5" cy="310.0" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="521.5" y="324.0" text-anchor="end" font-size="10" fill="#666666">CdO-D</text>
+<circle cx="273.0" cy="197.6" r="4.8" fill="#FFFFFF" stroke="#666666" stroke-width="1.6"/>
+<text x="265.0" y="189.6" text-anchor="end" font-size="10" fill="#666666">ZnSnO</text>
+<circle cx="354.0" cy="147.3" r="6.0" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="344.0" y="137.3" text-anchor="end" font-size="10.5" fill="#B84A39">FTO (4800, 3.85)</text>
+<circle cx="387.8" cy="165.1" r="6.0" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="397.8" y="155.1" text-anchor="start" font-size="10.5" fill="#B84A39">SnO2-F2 (5300, 3.79)</text>
+<circle cx="448.5" cy="185.8" r="6.0" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="458.5" y="177.8" text-anchor="start" font-size="10.5" fill="#B84A39">In2O3-C (6200, 3.72)</text>
+<circle cx="489.0" cy="209.5" r="6.0" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="479.0" y="223.5" text-anchor="end" font-size="10.5" fill="#B84A39">IZO-E (6800, 3.64)</text>
+<circle cx="603.8" cy="221.3" r="6.0" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="595.8" y="207.3" text-anchor="end" font-size="10.5" fill="#B84A39">ITO (8500, 3.60)</text>
+<line x1="616" y1="126" x2="664" y2="92" stroke="#1F4E79" stroke-width="1.7" marker-end="url(#aNavy)"/>
+<text x="610" y="106" text-anchor="end" font-size="10.5" fill="#1F4E79">Utopia (both higher)</text>
+<rect x="116" y="128" width="156" height="44" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="194" y="147" text-anchor="middle" font-size="11" fill="#1F4E79">Dominated Area</text>
+<text x="194" y="164" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">HV = 4927.0</text>
+<text x="381.0" y="434" text-anchor="middle" font-size="12" fill="#262626">Electrical Conductivity σ (S/cm)</text>
+<text x="34" y="242.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 34 242.0)">Optical Bandgap Eg (eV)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04b · Pareto Mask &amp; 2D Hypervolume (Cell 25)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELLS 24–26</span>  </div>  <pre class="code-body" style="font-size:11.1px;"><code><span class="tok-kw">def</span> pareto_mask(Y):
+    dom = lambda y: np.any(
+        np.all(Y &gt;= y, <span class="tok-num">1</span>) &amp; np.any(Y &gt; y, <span class="tok-num">1</span>)
+    )
+    <span class="tok-kw">return</span> np.array([<span class="tok-kw">not</span> dom(y) <span class="tok-kw">for</span> y <span class="tok-kw">in</span> Y])
+
+<span class="tok-kw">def</span> hypervolume_2d(Y_pts, ref):
+    f = Y_pts[pareto_mask(Y_pts)]
+    f = f[(f[:, <span class="tok-num">0</span>] &gt; ref[<span class="tok-num">0</span>]) &amp; (f[:, <span class="tok-num">1</span>] &gt; ref[<span class="tok-num">1</span>])]
+    f = f[np.argsort(f[:, <span class="tok-num">0</span>])]
+    hv, px = <span class="tok-num">0.0</span>, ref[<span class="tok-num">0</span>]
+    <span class="tok-kw">for</span> x_i, y_i <span class="tok-kw">in</span> f:
+        hv += (x_i - px) * (y_i - ref[<span class="tok-num">1</span>])
+        px = x_i
+    <span class="tok-kw">return</span> <span class="tok-bi">float</span>(hv)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Pareto (5/12): ITO, IZO-E, In2O3-C, SnO2-F2, FTO
+HV (ref=[1000.0, 3.1]) = 4927.0
++Dominated [4000, 3.5] -&gt; 4927.0 (unchanged!)
++Winner    [7500, 3.8] -&gt; 5240.0 (expands!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PARETO &amp; HYPERVOLUME · </span>Across 12 TCO films, 5 non-dominated champions span HV = 4927.0; dominated additions leave HV invariant while true front breakthroughs expand it.</div>
+      </div>
+      <div class="slide-num">11 / 15</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Parallel Batch BO &amp; Self-Driving Labs" data-notes="终于来到第四讲的压轴部分：并行批次优化与自动驾驶实验室（SDL）。当多通道机器人在多孔板上一次并行合成 4 个反应时，我们先用 Kriging Believer 解决选点扎堆问题，再完整跑通二维退火工艺窗口的机器人闭环。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Parallel Batch BO &amp; Self-Driving Labs</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">From Kriging Believer well-spreading to 2D closed-loop robotic synthesis</p>
+        <p class="div-desc">Naive Top-4 Failure · Kriging Believer · Cooper Nature &#x27;20 · 2D 30×30 SDL &amp; Async</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · BO Loop &amp; Acq</div><div class="div-step" >02 · Catalysis &amp; HPO</div><div class="div-step" >03 · Pareto &amp; HV</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · Parallel SDL</div></div>
+      <div class="slide-num">12 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Parallel SDL: Kriging Believer &amp; Robotic Chemists" data-notes="如果直接取 EI 前 4 名，结果全挤在 [0.00, 0.15]，最小间距只有 0.05，浪费三个孔位！Kriging Believer（幻想占位法）每挑出第 1 孔，先假装实验已完成且结果等于预测均值 μ，临时塞回 GPR 压扁局部方差；于是 4 个孔位自动分散到 [0.00, 2.11, 8.19, 10.00]，最小间距扩大 36 倍到 1.81！正如 Cooper 团队 2020 年 Nature 的移动机器人化学家，8 天完成 688 次实验发现 6 倍活性光催化剂。">
+      <h2 class="slide-title">Parallel SDL: Kriging Believer &amp; Robotic Chemists</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="152" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">✗ Naive Top-4 EI: [0.0, 0.05, 0.1, 0.15] (Min Spacing = 0.05)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Taking top-4 EI without updating σ wastes 3 robotic synthesis wells on duplicates</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="66" y1="120" x2="660" y2="120" stroke="#262626" stroke-width="1.2"/>
+<text x="66.0" y="140" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="184.8" y="140" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="303.6" y="140" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="422.4" y="140" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="541.2" y="140" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="660.0" y="140" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<circle cx="66.0" cy="120" r="6" fill="#B84A39" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="69.0" cy="120" r="6" fill="#B84A39" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="72.0" cy="120" r="6" fill="#B84A39" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="75.0" cy="120" r="6" fill="#B84A39" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1"/>
+<text x="200" y="96" font-size="11.5" fill="#B84A39">All 4 wells stacked at x ∈ [0.00, 0.15]!</text>
+<g filter="url(#sh)"><rect x="12" y="174" width="696" height="176" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="199" text-anchor="middle" font-size="14" fill="#1F4E79">✓ Kriging Believer 4-Well Batch: [0.0, 2.11, 8.19, 10.0] (Min Spacing = 1.81)</text>
+<text x="360.0" y="217" text-anchor="middle" font-size="11.5" fill="#666666">Hallucinate y = μ(x_next) after each pick to collapse local σ and spread wells</text>
+<line x1="28" y1="228" x2="692" y2="228" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="66" y1="294" x2="660" y2="294" stroke="#262626" stroke-width="1.2"/>
+<text x="66.0" y="314" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="184.8" y="314" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="303.6" y="314" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="422.4" y="314" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="541.2" y="314" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="660.0" y="314" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<circle cx="66.0" cy="294" r="8" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="66.0" y="298" text-anchor="middle" font-size="10" fill="#FFFFFF">W1</text>
+<text x="66.0" y="274" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">0.00</text>
+<circle cx="191.4" cy="294" r="8" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="191.4" y="298" text-anchor="middle" font-size="10" fill="#FFFFFF">W2</text>
+<text x="191.4" y="274" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">2.11</text>
+<circle cx="552.5" cy="294" r="8" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="552.5" y="298" text-anchor="middle" font-size="10" fill="#FFFFFF">W3</text>
+<text x="552.5" y="274" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">8.19</text>
+<circle cx="660.0" cy="294" r="8" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="660.0" y="298" text-anchor="middle" font-size="10" fill="#FFFFFF">W4</text>
+<text x="660.0" y="274" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">10.00</text>
+<text x="360" y="336" text-anchor="middle" font-size="11" fill="#1F4E79">Spreads 36× wider across left edge, local peak (2.11), global peak (8.19) &amp; 10.0!</text>
+<g filter="url(#sh)"><rect x="12" y="364" width="696" height="94" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="389" text-anchor="middle" font-size="14" fill="#B84A39">Burger et al., Nature 583, 237–241 (2020): A Mobile Robotic Chemist</text>
+<text x="360.0" y="407" text-anchor="middle" font-size="11.5" fill="#666666">BO-driven robot · 10D space · 8 continuous days · 688 exps → 6× higher H₂ evolution</text>
+<line x1="28" y1="418" x2="692" y2="418" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">04b · Kriging Believer 4-Well Batch (Cell 28)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 28</span>  </div>  <pre class="code-body" style="font-size:11.3px;"><code>X_kb, y_kb = X_obs[:<span class="tok-num">3</span>].copy(), y_obs[:<span class="tok-num">3</span>].copy()
+kb_idx, kb_batch = [], []
+
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">4</span>):  <span class="tok-cm"># 4 parallel robot wells</span>
+    gp_k = GPR(kern, normalize_y=<span class="tok-kw">True</span>,
+               random_state=<span class="tok-num">42</span>).fit(X_kb, y_kb)
+    m_k, s_k = gp_k.predict(grid, return_std=<span class="tok-kw">True</span>)
+    ei_k = acq_ei(m_k, s_k, y_obs[:<span class="tok-num">3</span>].<span class="tok-bi">max</span>(), <span class="tok-num">0.01</span>)
+    ei_k[kb_idx] = -np.inf
+    idx = <span class="tok-bi">int</span>(np.argmax(ei_k))
+    kb_idx.append(idx)
+    kb_batch.append(<span class="tok-bi">float</span>(grid[idx, <span class="tok-num">0</span>]))
+    X_kb = np.vstack([X_kb, grid[idx]])
+    y_kb = np.append(y_kb, m_k[idx])  <span class="tok-cm"># hallucinate!</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Naive Top-4 EI : [0. 0.05 0.1 0.15] | dist = 0.05
+Kriging Believer: [0. 2.11 8.19 10.] | dist = 1.81</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">KRIGING BELIEVER · </span>Temporarily hallucinating y = μ(x_next) collapses local σ and expands 4-well batch spacing 36×—powering robotic workflows like Cooper (Nature 2020).</div>
+      </div>
+      <div class="slide-num">13 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="2D Closed-Loop SDL (30×30 T×t): 4-Well × 3 Cycles &amp; Async" data-notes="把 Kriging Believer 升级到二维工艺窗口：退火温度 T 乘沉积时间 t 共 30×30=900 个候选点。从初始 4 孔板最高效率 0.2099 出发，机器人每轮并行合成 4 孔、更新模型后再开下一板：3 轮仅测 16 个样品就一路攀升到 0.3219、0.5571 和 0.6431！而且当不同表征耗时不一致时，只要把正在测试中的在途孔位也按预测均值 μ 临时占位，就能无缝升级成异步 SDL 调度器。">
+      <h2 class="slide-title">2D Closed-Loop SDL (30×30 T×t): 4-Well × 3 Cycles &amp; Async</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="396" height="332" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="210.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">2D SDL Window (30×30 T×t · 4 Wells × 3 Cycles)</text>
+<text x="210.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">True efficiency heatmap + sequential robot plate trajectories</text>
+<line x1="28" y1="62" x2="392" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="64.0" y="286.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="74.5" y="286.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="85.1" y="286.9" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="95.6" y="286.9" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="106.1" y="286.9" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="116.7" y="286.9" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="127.2" y="286.9" width="10.8" height="7.4" fill="#eaf0f7"/>
+<rect x="137.7" y="286.9" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="148.3" y="286.9" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="158.8" y="286.9" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="169.3" y="286.9" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="179.9" y="286.9" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="190.4" y="286.9" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="200.9" y="286.9" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="211.5" y="286.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="222.0" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="232.5" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="243.1" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="286.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="279.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="74.5" y="279.9" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="85.1" y="279.9" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="95.6" y="279.9" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="106.1" y="279.9" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="116.7" y="279.9" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="127.2" y="279.9" width="10.8" height="7.4" fill="#e1ebf5"/>
+<rect x="137.7" y="279.9" width="10.8" height="7.4" fill="#e0eaf5"/>
+<rect x="148.3" y="279.9" width="10.8" height="7.4" fill="#e0eaf5"/>
+<rect x="158.8" y="279.9" width="10.8" height="7.4" fill="#e3ecf5"/>
+<rect x="169.3" y="279.9" width="10.8" height="7.4" fill="#e7eef7"/>
+<rect x="179.9" y="279.9" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="190.4" y="279.9" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="200.9" y="279.9" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="211.5" y="279.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="279.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="232.5" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="243.1" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="279.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="272.8" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="74.5" y="272.8" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="85.1" y="272.8" width="10.8" height="7.4" fill="#edf3f9"/>
+<rect x="95.6" y="272.8" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="106.1" y="272.8" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="116.7" y="272.8" width="10.8" height="7.4" fill="#dce7f3"/>
+<rect x="127.2" y="272.8" width="10.8" height="7.4" fill="#d7e4f2"/>
+<rect x="137.7" y="272.8" width="10.8" height="7.4" fill="#d4e2f1"/>
+<rect x="148.3" y="272.8" width="10.8" height="7.4" fill="#d5e3f1"/>
+<rect x="158.8" y="272.8" width="10.8" height="7.4" fill="#d9e5f3"/>
+<rect x="169.3" y="272.8" width="10.8" height="7.4" fill="#dfe9f4"/>
+<rect x="179.9" y="272.8" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="190.4" y="272.8" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="200.9" y="272.8" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="211.5" y="272.8" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="222.0" y="272.8" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="232.5" y="272.8" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="243.1" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="272.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="265.7" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="74.5" y="265.7" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="85.1" y="265.7" width="10.8" height="7.4" fill="#eaf0f7"/>
+<rect x="95.6" y="265.7" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="106.1" y="265.7" width="10.8" height="7.4" fill="#dae6f3"/>
+<rect x="116.7" y="265.7" width="10.8" height="7.4" fill="#d1e0f0"/>
+<rect x="127.2" y="265.7" width="10.8" height="7.4" fill="#cbdcee"/>
+<rect x="137.7" y="265.7" width="10.8" height="7.4" fill="#c7daed"/>
+<rect x="148.3" y="265.7" width="10.8" height="7.4" fill="#c9daee"/>
+<rect x="158.8" y="265.7" width="10.8" height="7.4" fill="#cedeef"/>
+<rect x="169.3" y="265.7" width="10.8" height="7.4" fill="#d5e3f1"/>
+<rect x="179.9" y="265.7" width="10.8" height="7.4" fill="#dee9f4"/>
+<rect x="190.4" y="265.7" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="200.9" y="265.7" width="10.8" height="7.4" fill="#edf2f8"/>
+<rect x="211.5" y="265.7" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="222.0" y="265.7" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="232.5" y="265.7" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="243.1" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="265.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="258.7" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="74.5" y="258.7" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="85.1" y="258.7" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="95.6" y="258.7" width="10.8" height="7.4" fill="#dde8f4"/>
+<rect x="106.1" y="258.7" width="10.8" height="7.4" fill="#d2e1f0"/>
+<rect x="116.7" y="258.7" width="10.8" height="7.4" fill="#c7daed"/>
+<rect x="127.2" y="258.7" width="10.8" height="7.4" fill="#bfd4eb"/>
+<rect x="137.7" y="258.7" width="10.8" height="7.4" fill="#bbd1ea"/>
+<rect x="148.3" y="258.7" width="10.8" height="7.4" fill="#bcd2ea"/>
+<rect x="158.8" y="258.7" width="10.8" height="7.4" fill="#c3d6ec"/>
+<rect x="169.3" y="258.7" width="10.8" height="7.4" fill="#ccddef"/>
+<rect x="179.9" y="258.7" width="10.8" height="7.4" fill="#d7e4f2"/>
+<rect x="190.4" y="258.7" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="200.9" y="258.7" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="211.5" y="258.7" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="222.0" y="258.7" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="232.5" y="258.7" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="243.1" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="258.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="251.6" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="74.5" y="251.6" width="10.8" height="7.4" fill="#ebf2f8"/>
+<rect x="85.1" y="251.6" width="10.8" height="7.4" fill="#e3ecf6"/>
+<rect x="95.6" y="251.6" width="10.8" height="7.4" fill="#d8e5f2"/>
+<rect x="106.1" y="251.6" width="10.8" height="7.4" fill="#ccdcef"/>
+<rect x="116.7" y="251.6" width="10.8" height="7.4" fill="#bfd4eb"/>
+<rect x="127.2" y="251.6" width="10.8" height="7.4" fill="#b5cee8"/>
+<rect x="137.7" y="251.6" width="10.8" height="7.4" fill="#aac5e1"/>
+<rect x="148.3" y="251.6" width="10.8" height="7.4" fill="#afc9e4"/>
+<rect x="158.8" y="251.6" width="10.8" height="7.4" fill="#bad1e9"/>
+<rect x="169.3" y="251.6" width="10.8" height="7.4" fill="#c5d8ed"/>
+<rect x="179.9" y="251.6" width="10.8" height="7.4" fill="#d2e1f0"/>
+<rect x="190.4" y="251.6" width="10.8" height="7.4" fill="#dee9f4"/>
+<rect x="200.9" y="251.6" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="211.5" y="251.6" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="222.0" y="251.6" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="232.5" y="251.6" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="251.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="244.5" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="74.5" y="244.5" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="85.1" y="244.5" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="95.6" y="244.5" width="10.8" height="7.4" fill="#d6e3f2"/>
+<rect x="106.1" y="244.5" width="10.8" height="7.4" fill="#c8daee"/>
+<rect x="116.7" y="244.5" width="10.8" height="7.4" fill="#bbd1ea"/>
+<rect x="127.2" y="244.5" width="10.8" height="7.4" fill="#a9c3df"/>
+<rect x="137.7" y="244.5" width="10.8" height="7.4" fill="#98b5d3"/>
+<rect x="148.3" y="244.5" width="10.8" height="7.4" fill="#9ebad7"/>
+<rect x="158.8" y="244.5" width="10.8" height="7.4" fill="#b5cde8"/>
+<rect x="169.3" y="244.5" width="10.8" height="7.4" fill="#c1d6ec"/>
+<rect x="179.9" y="244.5" width="10.8" height="7.4" fill="#cfdff0"/>
+<rect x="190.4" y="244.5" width="10.8" height="7.4" fill="#dce7f3"/>
+<rect x="200.9" y="244.5" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="211.5" y="244.5" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="222.0" y="244.5" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="232.5" y="244.5" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="244.5" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="253.6" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="244.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="237.5" width="10.8" height="7.4" fill="#f1f5f9"/>
+<rect x="74.5" y="237.5" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="85.1" y="237.5" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="95.6" y="237.5" width="10.8" height="7.4" fill="#d6e3f2"/>
+<rect x="106.1" y="237.5" width="10.8" height="7.4" fill="#c8daee"/>
+<rect x="116.7" y="237.5" width="10.8" height="7.4" fill="#bbd1ea"/>
+<rect x="127.2" y="237.5" width="10.8" height="7.4" fill="#aac4e0"/>
+<rect x="137.7" y="237.5" width="10.8" height="7.4" fill="#99b6d4"/>
+<rect x="148.3" y="237.5" width="10.8" height="7.4" fill="#9fbbd8"/>
+<rect x="158.8" y="237.5" width="10.8" height="7.4" fill="#b5cee8"/>
+<rect x="169.3" y="237.5" width="10.8" height="7.4" fill="#c1d6ec"/>
+<rect x="179.9" y="237.5" width="10.8" height="7.4" fill="#cfdff0"/>
+<rect x="190.4" y="237.5" width="10.8" height="7.4" fill="#dce7f3"/>
+<rect x="200.9" y="237.5" width="10.8" height="7.4" fill="#e7eef7"/>
+<rect x="211.5" y="237.5" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="222.0" y="237.5" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="232.5" y="237.5" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="237.5" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="253.6" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="237.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="230.4" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="74.5" y="230.4" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="85.1" y="230.4" width="10.8" height="7.4" fill="#e4ecf6"/>
+<rect x="95.6" y="230.4" width="10.8" height="7.4" fill="#d9e5f2"/>
+<rect x="106.1" y="230.4" width="10.8" height="7.4" fill="#ccddef"/>
+<rect x="116.7" y="230.4" width="10.8" height="7.4" fill="#c0d5eb"/>
+<rect x="127.2" y="230.4" width="10.8" height="7.4" fill="#b6cee8"/>
+<rect x="137.7" y="230.4" width="10.8" height="7.4" fill="#adc7e3"/>
+<rect x="148.3" y="230.4" width="10.8" height="7.4" fill="#b2cce7"/>
+<rect x="158.8" y="230.4" width="10.8" height="7.4" fill="#bbd1ea"/>
+<rect x="169.3" y="230.4" width="10.8" height="7.4" fill="#c6d9ed"/>
+<rect x="179.9" y="230.4" width="10.8" height="7.4" fill="#d3e1f1"/>
+<rect x="190.4" y="230.4" width="10.8" height="7.4" fill="#dee9f4"/>
+<rect x="200.9" y="230.4" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="211.5" y="230.4" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="222.0" y="230.4" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="232.5" y="230.4" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="230.4" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="253.6" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="230.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="223.3" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="74.5" y="223.3" width="10.8" height="7.4" fill="#edf3f9"/>
+<rect x="85.1" y="223.3" width="10.8" height="7.4" fill="#e7eef7"/>
+<rect x="95.6" y="223.3" width="10.8" height="7.4" fill="#dde8f4"/>
+<rect x="106.1" y="223.3" width="10.8" height="7.4" fill="#d3e1f1"/>
+<rect x="116.7" y="223.3" width="10.8" height="7.4" fill="#c8daee"/>
+<rect x="127.2" y="223.3" width="10.8" height="7.4" fill="#c0d5eb"/>
+<rect x="137.7" y="223.3" width="10.8" height="7.4" fill="#bcd2ea"/>
+<rect x="148.3" y="223.3" width="10.8" height="7.4" fill="#bdd3ea"/>
+<rect x="158.8" y="223.3" width="10.8" height="7.4" fill="#c4d7ec"/>
+<rect x="169.3" y="223.3" width="10.8" height="7.4" fill="#cddeef"/>
+<rect x="179.9" y="223.3" width="10.8" height="7.4" fill="#d8e5f2"/>
+<rect x="190.4" y="223.3" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="200.9" y="223.3" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="211.5" y="223.3" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="222.0" y="223.3" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="232.5" y="223.3" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="243.1" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="253.6" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="274.7" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="285.2" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="295.7" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="306.3" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="316.8" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="327.3" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="223.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="216.3" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="74.5" y="216.3" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="85.1" y="216.3" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="95.6" y="216.3" width="10.8" height="7.4" fill="#e3ecf5"/>
+<rect x="106.1" y="216.3" width="10.8" height="7.4" fill="#dbe6f3"/>
+<rect x="116.7" y="216.3" width="10.8" height="7.4" fill="#d2e1f1"/>
+<rect x="127.2" y="216.3" width="10.8" height="7.4" fill="#ccddef"/>
+<rect x="137.7" y="216.3" width="10.8" height="7.4" fill="#c9dbee"/>
+<rect x="148.3" y="216.3" width="10.8" height="7.4" fill="#cadbee"/>
+<rect x="158.8" y="216.3" width="10.8" height="7.4" fill="#cfdff0"/>
+<rect x="169.3" y="216.3" width="10.8" height="7.4" fill="#d6e4f2"/>
+<rect x="179.9" y="216.3" width="10.8" height="7.4" fill="#dfe9f4"/>
+<rect x="190.4" y="216.3" width="10.8" height="7.4" fill="#e7eef7"/>
+<rect x="200.9" y="216.3" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="211.5" y="216.3" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="222.0" y="216.3" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="232.5" y="216.3" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="243.1" y="216.3" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="253.6" y="216.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="264.1" y="216.3" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="274.7" y="216.3" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="285.2" y="216.3" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="295.7" y="216.3" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="306.3" y="216.3" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="316.8" y="216.3" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="327.3" y="216.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="337.9" y="216.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="348.4" y="216.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="216.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="216.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="209.2" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="74.5" y="209.2" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="85.1" y="209.2" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="95.6" y="209.2" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="106.1" y="209.2" width="10.8" height="7.4" fill="#e3ecf5"/>
+<rect x="116.7" y="209.2" width="10.8" height="7.4" fill="#dde8f4"/>
+<rect x="127.2" y="209.2" width="10.8" height="7.4" fill="#d8e5f2"/>
+<rect x="137.7" y="209.2" width="10.8" height="7.4" fill="#d6e3f2"/>
+<rect x="148.3" y="209.2" width="10.8" height="7.4" fill="#d7e4f2"/>
+<rect x="158.8" y="209.2" width="10.8" height="7.4" fill="#dae6f3"/>
+<rect x="169.3" y="209.2" width="10.8" height="7.4" fill="#e0eaf4"/>
+<rect x="179.9" y="209.2" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="190.4" y="209.2" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="200.9" y="209.2" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="211.5" y="209.2" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="222.0" y="209.2" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="232.5" y="209.2" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="243.1" y="209.2" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="253.6" y="209.2" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="264.1" y="209.2" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="274.7" y="209.2" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="285.2" y="209.2" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="295.7" y="209.2" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="306.3" y="209.2" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="316.8" y="209.2" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="327.3" y="209.2" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="337.9" y="209.2" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="348.4" y="209.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="358.9" y="209.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="209.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="202.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="74.5" y="202.1" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="85.1" y="202.1" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="95.6" y="202.1" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="106.1" y="202.1" width="10.8" height="7.4" fill="#eaf0f7"/>
+<rect x="116.7" y="202.1" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="127.2" y="202.1" width="10.8" height="7.4" fill="#e2ecf5"/>
+<rect x="137.7" y="202.1" width="10.8" height="7.4" fill="#e1ebf5"/>
+<rect x="148.3" y="202.1" width="10.8" height="7.4" fill="#e1ebf5"/>
+<rect x="158.8" y="202.1" width="10.8" height="7.4" fill="#e4ecf6"/>
+<rect x="169.3" y="202.1" width="10.8" height="7.4" fill="#e7eff7"/>
+<rect x="179.9" y="202.1" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="190.4" y="202.1" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="200.9" y="202.1" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="211.5" y="202.1" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="222.0" y="202.1" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="232.5" y="202.1" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="243.1" y="202.1" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="253.6" y="202.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="264.1" y="202.1" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="274.7" y="202.1" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="285.2" y="202.1" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="295.7" y="202.1" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="306.3" y="202.1" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="316.8" y="202.1" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="327.3" y="202.1" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="337.9" y="202.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="348.4" y="202.1" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="358.9" y="202.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="369.5" y="202.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="195.1" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="74.5" y="195.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="85.1" y="195.1" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="95.6" y="195.1" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="106.1" y="195.1" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="116.7" y="195.1" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="127.2" y="195.1" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="137.7" y="195.1" width="10.8" height="7.4" fill="#eaf0f7"/>
+<rect x="148.3" y="195.1" width="10.8" height="7.4" fill="#eaf0f7"/>
+<rect x="158.8" y="195.1" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="169.3" y="195.1" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="179.9" y="195.1" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="190.4" y="195.1" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="200.9" y="195.1" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="211.5" y="195.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="195.1" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="232.5" y="195.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="195.1" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="253.6" y="195.1" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="264.1" y="195.1" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="274.7" y="195.1" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="285.2" y="195.1" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="295.7" y="195.1" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="306.3" y="195.1" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="316.8" y="195.1" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="327.3" y="195.1" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="337.9" y="195.1" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="348.4" y="195.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="358.9" y="195.1" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="369.5" y="195.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="188.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="188.0" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="85.1" y="188.0" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="95.6" y="188.0" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="106.1" y="188.0" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="116.7" y="188.0" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="127.2" y="188.0" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="137.7" y="188.0" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="148.3" y="188.0" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="158.8" y="188.0" width="10.8" height="7.4" fill="#f1f5f9"/>
+<rect x="169.3" y="188.0" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="179.9" y="188.0" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="190.4" y="188.0" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="200.9" y="188.0" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="211.5" y="188.0" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="222.0" y="188.0" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="232.5" y="188.0" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="188.0" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="253.6" y="188.0" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="264.1" y="188.0" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="274.7" y="188.0" width="10.8" height="7.4" fill="#e7eff7"/>
+<rect x="285.2" y="188.0" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="295.7" y="188.0" width="10.8" height="7.4" fill="#e4edf6"/>
+<rect x="306.3" y="188.0" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="316.8" y="188.0" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="327.3" y="188.0" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="337.9" y="188.0" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="348.4" y="188.0" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="358.9" y="188.0" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="369.5" y="188.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64.0" y="180.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="180.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="180.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="95.6" y="180.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="106.1" y="180.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="116.7" y="180.9" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="127.2" y="180.9" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="137.7" y="180.9" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="148.3" y="180.9" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="158.8" y="180.9" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="169.3" y="180.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="179.9" y="180.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="190.4" y="180.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="200.9" y="180.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="211.5" y="180.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="222.0" y="180.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="232.5" y="180.9" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="243.1" y="180.9" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="253.6" y="180.9" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="264.1" y="180.9" width="10.8" height="7.4" fill="#e4edf6"/>
+<rect x="274.7" y="180.9" width="10.8" height="7.4" fill="#dee9f4"/>
+<rect x="285.2" y="180.9" width="10.8" height="7.4" fill="#dae6f3"/>
+<rect x="295.7" y="180.9" width="10.8" height="7.4" fill="#d9e5f3"/>
+<rect x="306.3" y="180.9" width="10.8" height="7.4" fill="#dce7f3"/>
+<rect x="316.8" y="180.9" width="10.8" height="7.4" fill="#e1eaf5"/>
+<rect x="327.3" y="180.9" width="10.8" height="7.4" fill="#e7eff7"/>
+<rect x="337.9" y="180.9" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="348.4" y="180.9" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="358.9" y="180.9" width="10.8" height="7.4" fill="#f4f8fb"/>
+<rect x="369.5" y="180.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="64.0" y="173.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="173.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="173.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="173.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="173.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="116.7" y="173.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="127.2" y="173.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="137.7" y="173.9" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="148.3" y="173.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="158.8" y="173.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="169.3" y="173.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="179.9" y="173.9" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="190.4" y="173.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="173.9" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="173.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="222.0" y="173.9" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="232.5" y="173.9" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="243.1" y="173.9" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="253.6" y="173.9" width="10.8" height="7.4" fill="#e4edf6"/>
+<rect x="264.1" y="173.9" width="10.8" height="7.4" fill="#dbe6f3"/>
+<rect x="274.7" y="173.9" width="10.8" height="7.4" fill="#d2e1f0"/>
+<rect x="285.2" y="173.9" width="10.8" height="7.4" fill="#ccddef"/>
+<rect x="295.7" y="173.9" width="10.8" height="7.4" fill="#cbdcee"/>
+<rect x="306.3" y="173.9" width="10.8" height="7.4" fill="#cedeef"/>
+<rect x="316.8" y="173.9" width="10.8" height="7.4" fill="#d6e3f2"/>
+<rect x="327.3" y="173.9" width="10.8" height="7.4" fill="#dfeaf4"/>
+<rect x="337.9" y="173.9" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="348.4" y="173.9" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="358.9" y="173.9" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="369.5" y="173.9" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="64.0" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="166.8" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="166.8" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="222.0" y="166.8" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="232.5" y="166.8" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="243.1" y="166.8" width="10.8" height="7.4" fill="#e7eff7"/>
+<rect x="253.6" y="166.8" width="10.8" height="7.4" fill="#dde8f4"/>
+<rect x="264.1" y="166.8" width="10.8" height="7.4" fill="#d0dff0"/>
+<rect x="274.7" y="166.8" width="10.8" height="7.4" fill="#c4d7ec"/>
+<rect x="285.2" y="166.8" width="10.8" height="7.4" fill="#bcd2ea"/>
+<rect x="295.7" y="166.8" width="10.8" height="7.4" fill="#bad1e9"/>
+<rect x="306.3" y="166.8" width="10.8" height="7.4" fill="#bfd4eb"/>
+<rect x="316.8" y="166.8" width="10.8" height="7.4" fill="#cadbee"/>
+<rect x="327.3" y="166.8" width="10.8" height="7.4" fill="#d6e4f2"/>
+<rect x="337.9" y="166.8" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="348.4" y="166.8" width="10.8" height="7.4" fill="#ebf2f8"/>
+<rect x="358.9" y="166.8" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="369.5" y="166.8" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="64.0" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="159.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="159.7" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="159.7" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="232.5" y="159.7" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="243.1" y="159.7" width="10.8" height="7.4" fill="#e3ecf5"/>
+<rect x="253.6" y="159.7" width="10.8" height="7.4" fill="#d5e3f1"/>
+<rect x="264.1" y="159.7" width="10.8" height="7.4" fill="#c5d8ed"/>
+<rect x="274.7" y="159.7" width="10.8" height="7.4" fill="#b5cde8"/>
+<rect x="285.2" y="159.7" width="10.8" height="7.4" fill="#95b3d1"/>
+<rect x="295.7" y="159.7" width="10.8" height="7.4" fill="#8eaccb"/>
+<rect x="306.3" y="159.7" width="10.8" height="7.4" fill="#a4bfdc"/>
+<rect x="316.8" y="159.7" width="10.8" height="7.4" fill="#bcd2ea"/>
+<rect x="327.3" y="159.7" width="10.8" height="7.4" fill="#cdddef"/>
+<rect x="337.9" y="159.7" width="10.8" height="7.4" fill="#dce7f3"/>
+<rect x="348.4" y="159.7" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="358.9" y="159.7" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="369.5" y="159.7" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="64.0" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="152.7" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="152.7" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="211.5" y="152.7" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="152.7" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="232.5" y="152.7" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="243.1" y="152.7" width="10.8" height="7.4" fill="#dee9f4"/>
+<rect x="253.6" y="152.7" width="10.8" height="7.4" fill="#cedeef"/>
+<rect x="264.1" y="152.7" width="10.8" height="7.4" fill="#bad1e9"/>
+<rect x="274.7" y="152.7" width="10.8" height="7.4" fill="#8cabca"/>
+<rect x="285.2" y="152.7" width="10.8" height="7.4" fill="#6287ab"/>
+<rect x="295.7" y="152.7" width="10.8" height="7.4" fill="#597fa4"/>
+<rect x="306.3" y="152.7" width="10.8" height="7.4" fill="#7396b8"/>
+<rect x="316.8" y="152.7" width="10.8" height="7.4" fill="#a9c4e0"/>
+<rect x="327.3" y="152.7" width="10.8" height="7.4" fill="#c4d8ec"/>
+<rect x="337.9" y="152.7" width="10.8" height="7.4" fill="#d7e4f2"/>
+<rect x="348.4" y="152.7" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="358.9" y="152.7" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="369.5" y="152.7" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="64.0" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="145.6" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="145.6" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="211.5" y="145.6" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="222.0" y="145.6" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="232.5" y="145.6" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="243.1" y="145.6" width="10.8" height="7.4" fill="#dbe7f3"/>
+<rect x="253.6" y="145.6" width="10.8" height="7.4" fill="#c9dbee"/>
+<rect x="264.1" y="145.6" width="10.8" height="7.4" fill="#b0cae5"/>
+<rect x="274.7" y="145.6" width="10.8" height="7.4" fill="#6b8fb1"/>
+<rect x="285.2" y="145.6" width="10.8" height="7.4" fill="#3b668e"/>
+<rect x="295.7" y="145.6" width="10.8" height="7.4" fill="#315d86"/>
+<rect x="306.3" y="145.6" width="10.8" height="7.4" fill="#4f779d"/>
+<rect x="316.8" y="145.6" width="10.8" height="7.4" fill="#8cabca"/>
+<rect x="327.3" y="145.6" width="10.8" height="7.4" fill="#bed3eb"/>
+<rect x="337.9" y="145.6" width="10.8" height="7.4" fill="#d3e1f1"/>
+<rect x="348.4" y="145.6" width="10.8" height="7.4" fill="#e3ecf5"/>
+<rect x="358.9" y="145.6" width="10.8" height="7.4" fill="#edf2f8"/>
+<rect x="369.5" y="145.6" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="64.0" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="138.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="138.5" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="211.5" y="138.5" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="222.0" y="138.5" width="10.8" height="7.4" fill="#f0f4f9"/>
+<rect x="232.5" y="138.5" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="243.1" y="138.5" width="10.8" height="7.4" fill="#dae6f3"/>
+<rect x="253.6" y="138.5" width="10.8" height="7.4" fill="#c6d9ed"/>
+<rect x="264.1" y="138.5" width="10.8" height="7.4" fill="#a5c0dc"/>
+<rect x="274.7" y="138.5" width="10.8" height="7.4" fill="#5b81a6"/>
+<rect x="285.2" y="138.5" width="10.8" height="7.4" fill="#295781"/>
+<rect x="295.7" y="138.5" width="10.8" height="7.4" fill="#1f4e79"/>
+<rect x="306.3" y="138.5" width="10.8" height="7.4" fill="#3e6990"/>
+<rect x="316.8" y="138.5" width="10.8" height="7.4" fill="#7e9fc0"/>
+<rect x="327.3" y="138.5" width="10.8" height="7.4" fill="#bbd1ea"/>
+<rect x="337.9" y="138.5" width="10.8" height="7.4" fill="#d1e0f0"/>
+<rect x="348.4" y="138.5" width="10.8" height="7.4" fill="#e1ebf5"/>
+<rect x="358.9" y="138.5" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="369.5" y="138.5" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="64.0" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="131.5" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="131.5" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="211.5" y="131.5" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="222.0" y="131.5" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="232.5" y="131.5" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="243.1" y="131.5" width="10.8" height="7.4" fill="#dae6f3"/>
+<rect x="253.6" y="131.5" width="10.8" height="7.4" fill="#c7d9ed"/>
+<rect x="264.1" y="131.5" width="10.8" height="7.4" fill="#a8c3df"/>
+<rect x="274.7" y="131.5" width="10.8" height="7.4" fill="#6085a9"/>
+<rect x="285.2" y="131.5" width="10.8" height="7.4" fill="#2f5c85"/>
+<rect x="295.7" y="131.5" width="10.8" height="7.4" fill="#24527d"/>
+<rect x="306.3" y="131.5" width="10.8" height="7.4" fill="#446d94"/>
+<rect x="316.8" y="131.5" width="10.8" height="7.4" fill="#83a3c3"/>
+<rect x="327.3" y="131.5" width="10.8" height="7.4" fill="#bcd2ea"/>
+<rect x="337.9" y="131.5" width="10.8" height="7.4" fill="#d1e0f0"/>
+<rect x="348.4" y="131.5" width="10.8" height="7.4" fill="#e2ebf5"/>
+<rect x="358.9" y="131.5" width="10.8" height="7.4" fill="#edf2f8"/>
+<rect x="369.5" y="131.5" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="64.0" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="124.4" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="124.4" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="211.5" y="124.4" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="124.4" width="10.8" height="7.4" fill="#f1f5f9"/>
+<rect x="232.5" y="124.4" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="243.1" y="124.4" width="10.8" height="7.4" fill="#dde8f4"/>
+<rect x="253.6" y="124.4" width="10.8" height="7.4" fill="#cbdcee"/>
+<rect x="264.1" y="124.4" width="10.8" height="7.4" fill="#b6cee8"/>
+<rect x="274.7" y="124.4" width="10.8" height="7.4" fill="#789abc"/>
+<rect x="285.2" y="124.4" width="10.8" height="7.4" fill="#4b749a"/>
+<rect x="295.7" y="124.4" width="10.8" height="7.4" fill="#416b92"/>
+<rect x="306.3" y="124.4" width="10.8" height="7.4" fill="#5e84a8"/>
+<rect x="316.8" y="124.4" width="10.8" height="7.4" fill="#98b5d3"/>
+<rect x="327.3" y="124.4" width="10.8" height="7.4" fill="#c0d5eb"/>
+<rect x="337.9" y="124.4" width="10.8" height="7.4" fill="#d4e2f1"/>
+<rect x="348.4" y="124.4" width="10.8" height="7.4" fill="#e3ecf6"/>
+<rect x="358.9" y="124.4" width="10.8" height="7.4" fill="#edf3f9"/>
+<rect x="369.5" y="124.4" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="64.0" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="117.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="117.3" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="117.3" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="232.5" y="117.3" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="243.1" y="117.3" width="10.8" height="7.4" fill="#e0eaf5"/>
+<rect x="253.6" y="117.3" width="10.8" height="7.4" fill="#d1e0f0"/>
+<rect x="264.1" y="117.3" width="10.8" height="7.4" fill="#bfd4eb"/>
+<rect x="274.7" y="117.3" width="10.8" height="7.4" fill="#a0bcd9"/>
+<rect x="285.2" y="117.3" width="10.8" height="7.4" fill="#799abc"/>
+<rect x="295.7" y="117.3" width="10.8" height="7.4" fill="#7093b5"/>
+<rect x="306.3" y="117.3" width="10.8" height="7.4" fill="#89a8c8"/>
+<rect x="316.8" y="117.3" width="10.8" height="7.4" fill="#b6cee8"/>
+<rect x="327.3" y="117.3" width="10.8" height="7.4" fill="#c8daee"/>
+<rect x="337.9" y="117.3" width="10.8" height="7.4" fill="#d9e5f3"/>
+<rect x="348.4" y="117.3" width="10.8" height="7.4" fill="#e6eef6"/>
+<rect x="358.9" y="117.3" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="369.5" y="117.3" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="64.0" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="110.3" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="110.3" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="222.0" y="110.3" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="232.5" y="110.3" width="10.8" height="7.4" fill="#edf3f9"/>
+<rect x="243.1" y="110.3" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="253.6" y="110.3" width="10.8" height="7.4" fill="#d8e5f2"/>
+<rect x="264.1" y="110.3" width="10.8" height="7.4" fill="#cadbee"/>
+<rect x="274.7" y="110.3" width="10.8" height="7.4" fill="#bcd2ea"/>
+<rect x="285.2" y="110.3" width="10.8" height="7.4" fill="#b0c9e5"/>
+<rect x="295.7" y="110.3" width="10.8" height="7.4" fill="#a9c3df"/>
+<rect x="306.3" y="110.3" width="10.8" height="7.4" fill="#b6cee8"/>
+<rect x="316.8" y="110.3" width="10.8" height="7.4" fill="#c3d6ec"/>
+<rect x="327.3" y="110.3" width="10.8" height="7.4" fill="#d1e0f0"/>
+<rect x="337.9" y="110.3" width="10.8" height="7.4" fill="#dfe9f4"/>
+<rect x="348.4" y="110.3" width="10.8" height="7.4" fill="#eaf0f7"/>
+<rect x="358.9" y="110.3" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="369.5" y="110.3" width="10.8" height="7.4" fill="#f4f7fb"/>
+<rect x="64.0" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="103.2" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="103.2" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="222.0" y="103.2" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="232.5" y="103.2" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="243.1" y="103.2" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="253.6" y="103.2" width="10.8" height="7.4" fill="#e0eaf5"/>
+<rect x="264.1" y="103.2" width="10.8" height="7.4" fill="#d5e3f1"/>
+<rect x="274.7" y="103.2" width="10.8" height="7.4" fill="#cbdcee"/>
+<rect x="285.2" y="103.2" width="10.8" height="7.4" fill="#c3d7ec"/>
+<rect x="295.7" y="103.2" width="10.8" height="7.4" fill="#c2d6ec"/>
+<rect x="306.3" y="103.2" width="10.8" height="7.4" fill="#c6d9ed"/>
+<rect x="316.8" y="103.2" width="10.8" height="7.4" fill="#d0dff0"/>
+<rect x="327.3" y="103.2" width="10.8" height="7.4" fill="#dbe6f3"/>
+<rect x="337.9" y="103.2" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="348.4" y="103.2" width="10.8" height="7.4" fill="#edf3f8"/>
+<rect x="358.9" y="103.2" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="369.5" y="103.2" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="64.0" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="96.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="96.1" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="222.0" y="96.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="232.5" y="96.1" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="243.1" y="96.1" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="253.6" y="96.1" width="10.8" height="7.4" fill="#e7eff7"/>
+<rect x="264.1" y="96.1" width="10.8" height="7.4" fill="#dfe9f4"/>
+<rect x="274.7" y="96.1" width="10.8" height="7.4" fill="#d8e5f2"/>
+<rect x="285.2" y="96.1" width="10.8" height="7.4" fill="#d3e1f1"/>
+<rect x="295.7" y="96.1" width="10.8" height="7.4" fill="#d2e0f0"/>
+<rect x="306.3" y="96.1" width="10.8" height="7.4" fill="#d5e3f1"/>
+<rect x="316.8" y="96.1" width="10.8" height="7.4" fill="#dbe7f3"/>
+<rect x="327.3" y="96.1" width="10.8" height="7.4" fill="#e3ecf6"/>
+<rect x="337.9" y="96.1" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="348.4" y="96.1" width="10.8" height="7.4" fill="#f0f5f9"/>
+<rect x="358.9" y="96.1" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="369.5" y="96.1" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="64.0" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="89.1" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="222.0" y="89.1" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="232.5" y="89.1" width="10.8" height="7.4" fill="#f4f7fa"/>
+<rect x="243.1" y="89.1" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="253.6" y="89.1" width="10.8" height="7.4" fill="#edf2f8"/>
+<rect x="264.1" y="89.1" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="274.7" y="89.1" width="10.8" height="7.4" fill="#e3ecf5"/>
+<rect x="285.2" y="89.1" width="10.8" height="7.4" fill="#dfe9f4"/>
+<rect x="295.7" y="89.1" width="10.8" height="7.4" fill="#dfe9f4"/>
+<rect x="306.3" y="89.1" width="10.8" height="7.4" fill="#e1eaf5"/>
+<rect x="316.8" y="89.1" width="10.8" height="7.4" fill="#e5edf6"/>
+<rect x="327.3" y="89.1" width="10.8" height="7.4" fill="#eaf1f8"/>
+<rect x="337.9" y="89.1" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="348.4" y="89.1" width="10.8" height="7.4" fill="#f3f6fa"/>
+<rect x="358.9" y="89.1" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="369.5" y="89.1" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="64.0" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="74.5" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="85.1" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="95.6" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="106.1" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="116.7" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="127.2" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="137.7" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="148.3" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="158.8" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="169.3" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="179.9" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="190.4" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="200.9" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="211.5" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="222.0" y="82.0" width="10.8" height="7.4" fill="#f6f9fb"/>
+<rect x="232.5" y="82.0" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="243.1" y="82.0" width="10.8" height="7.4" fill="#f3f7fa"/>
+<rect x="253.6" y="82.0" width="10.8" height="7.4" fill="#f1f5fa"/>
+<rect x="264.1" y="82.0" width="10.8" height="7.4" fill="#eef3f9"/>
+<rect x="274.7" y="82.0" width="10.8" height="7.4" fill="#ebf1f8"/>
+<rect x="285.2" y="82.0" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="295.7" y="82.0" width="10.8" height="7.4" fill="#e8eff7"/>
+<rect x="306.3" y="82.0" width="10.8" height="7.4" fill="#e9f0f7"/>
+<rect x="316.8" y="82.0" width="10.8" height="7.4" fill="#ecf2f8"/>
+<rect x="327.3" y="82.0" width="10.8" height="7.4" fill="#eff4f9"/>
+<rect x="337.9" y="82.0" width="10.8" height="7.4" fill="#f2f6fa"/>
+<rect x="348.4" y="82.0" width="10.8" height="7.4" fill="#f5f8fb"/>
+<rect x="358.9" y="82.0" width="10.8" height="7.4" fill="#f6f8fb"/>
+<rect x="369.5" y="82.0" width="10.8" height="7.4" fill="#f7f9fb"/>
+<rect x="64" y="82" width="316" height="212" fill="none" stroke="#262626" stroke-width="1.1"/>
+<text x="86.6" y="308" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">100</text>
+<text x="176.9" y="308" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">140</text>
+<text x="267.1" y="308" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">180</text>
+<text x="357.4" y="308" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">220</text>
+<text x="57" y="273.9" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="57" y="203.3" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">25</text>
+<text x="57" y="132.6" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">40</text>
+<text x="222.0" y="328" text-anchor="middle" font-size="10.5" fill="#262626">Annealing Temperature T (°C)</text>
+<circle cx="173.0" cy="279.4" r="4.2" fill="#FFFFFF" stroke="#262626" stroke-width="1.4"/>
+<circle cx="227.4" cy="250.1" r="4.2" fill="#FFFFFF" stroke="#262626" stroke-width="1.4"/>
+<circle cx="118.5" cy="206.3" r="4.2" fill="#FFFFFF" stroke="#262626" stroke-width="1.4"/>
+<circle cx="173.0" cy="155.1" r="4.2" fill="#FFFFFF" stroke="#262626" stroke-width="1.4"/>
+<circle cx="118.5" cy="272.1" r="4.5" fill="#666666" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="140.3" cy="294.0" r="4.5" fill="#666666" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="151.2" cy="294.0" r="4.5" fill="#666666" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="140.3" cy="286.7" r="4.5" fill="#666666" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="129.4" cy="257.4" r="5.0" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="118.5" cy="257.4" r="5.0" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="129.4" cy="264.8" r="5.0" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="118.5" cy="264.8" r="5.0" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="140.3" cy="250.1" r="5.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="140.3" cy="242.8" r="5.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="151.2" cy="250.1" r="5.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="151.2" cy="242.8" r="5.8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="143.0" y="236.9" text-anchor="middle" font-size="9.5" fill="#262626">Local (0.65)</text>
+<text x="301.0" y="126.5" text-anchor="middle" font-size="9.5" fill="#FFFFFF">Global (0.96 ★)</text>
+<g filter="url(#sh)"><rect x="422" y="8" width="286" height="332" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="565.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">SDL Plate Convergence</text>
+<text x="565.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">16 / 900 tested (0.2099 → 0.6431)</text>
+<line x1="438" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="474" y1="282" x2="686" y2="282" stroke="#262626" stroke-width="1.2"/>
+<line x1="474" y1="282" x2="474" y2="96" stroke="#262626" stroke-width="1.2"/>
+<line x1="474" y1="271.4" x2="686" y2="271.4" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="467" y="274.9" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.2</text>
+<line x1="474" y1="229.2" x2="686" y2="229.2" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="467" y="232.7" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.4</text>
+<line x1="474" y1="186.9" x2="686" y2="186.9" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="467" y="190.4" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.6</text>
+<line x1="474" y1="144.6" x2="686" y2="144.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="467" y="148.1" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">0.8</text>
+<line x1="474" y1="112.0" x2="686" y2="112.0" stroke="#1F4E79" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="682" y="107.0" text-anchor="end" font-size="9.5" fill="#1F4E79">Grid max 0.954</text>
+<path d="M 474.0,269.3 L 544.7,245.7 L 615.3,195.9 L 686.0,177.8" fill="none" stroke="#B84A39" stroke-width="2.4"/>
+<circle cx="474.0" cy="269.3" r="5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="474.0" y="283.3" text-anchor="start" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">0.2099</text>
+<text x="474.0" y="297" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">C0</text>
+<circle cx="544.7" cy="245.7" r="5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="544.7" y="235.7" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">0.3219</text>
+<text x="544.7" y="297" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">C1</text>
+<circle cx="615.3" cy="195.9" r="5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="615.3" y="185.9" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">0.5571</text>
+<text x="615.3" y="297" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">C2</text>
+<circle cx="686.0" cy="177.8" r="5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.2"/>
+<text x="686.0" y="192.8" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">0.6431</text>
+<text x="686.0" y="297" text-anchor="middle" font-size="9.5" font-family="Consolas, monospace" fill="#666666">C3</text>
+<text x="580.0" y="322" text-anchor="middle" font-size="10.5" fill="#262626">Robot Plate Cycle (4 wells/cycle)</text>
+<g filter="url(#sh)"><rect x="12" y="354" width="696" height="104" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="379" text-anchor="middle" font-size="14" fill="#1F4E79">Synchronous Batch vs. Asynchronous Multi-Fidelity SDL</text>
+<text x="360.0" y="397" text-anchor="middle" font-size="11.5" fill="#666666">Kriging Believer seamlessly generalizes from fixed-plate batches to continuous robotics</text>
+<line x1="28" y1="408" x2="692" y2="408" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="408" width="320" height="38" rx="6" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1"/>
+<text x="188" y="431" text-anchor="middle" font-size="11" fill="#1F4E79">Sync: wait for all 4 wells → update GP once</text>
+<rect x="364" y="408" width="328" height="38" rx="6" fill="#F8F1F0" fill-opacity="0.4" stroke="#B84A39" stroke-width="1"/>
+<text x="528" y="431" text-anchor="middle" font-size="11" fill="#B84A39">Async: hallucinate μ(x_in_flight) while running</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">04b · 2D 30×30 SDL Closed-Loop (Cell 29)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELLS 29–31</span>  </div>  <pre class="code-body" style="font-size:10.8px;"><code>obs = [<span class="tok-num">70</span>, <span class="tok-num">195</span>, <span class="tok-num">365</span>, <span class="tok-num">580</span>]  <span class="tok-cm"># Cycle 0 init 4 wells</span>
+k_2d = C(<span class="tok-num">1.0</span>) * Matern(<span class="tok-num">0.25</span>, nu=<span class="tok-num">2.5</span>)
+<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">3</span>):  <span class="tok-cm"># 3 robot plate cycles</span>
+    X_f, y_f = X_sdl[obs], y_true[obs]
+    f_cur = <span class="tok-bi">float</span>(y_f.<span class="tok-bi">max</span>())
+    pool = [i <span class="tok-kw">for</span> i <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">900</span>) <span class="tok-kw">if</span> i <span class="tok-kw">not</span> <span class="tok-kw">in</span> obs]
+    <span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">4</span>):
+        gp_r = GPR(k_2d, alpha=<span class="tok-num">1e-5</span>).fit(X_f, y_f)
+        mr, sr = gp_r.predict(
+            X_sdl[pool], return_std=<span class="tok-kw">True</span>
+        )
+        pk = <span class="tok-bi">int</span>(np.argmax(acq_ei(mr, sr, f_cur)))
+        c = pool.pop(pk)
+        obs.append(c)
+        X_f = np.vstack([X_f, X_sdl[c]])
+        y_f = np.append(y_f, mr[pk])</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Cycle 0 (Init 4) | Best Efficiency = 0.2099
+Cycle 1 (+4)     | Best Efficiency = 0.3219
+Cycle 2 (+4)     | Best Efficiency = 0.5571
+Cycle 3 (+4)     | Best Efficiency = 0.6431 (16/900)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">2D SDL &amp; ASYNC · </span>Over 3 parallel 4-well cycles (16/900 points), 2D Kriging Believer climbs from 0.2099 to 0.6431—and extends naturally to asynchronous in-flight scheduling.</div>
+      </div>
+      <div class="slide-num">14 / 15</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 04b" data-notes="让我们一起总结整个第四章的知识闭环：04a 用贝叶斯推断与高斯过程回归打造了知道自己何时不确定、何时越界的智能大脑；04b 用采集函数、5 种子催化寻优、18/270 贝叶斯超参数调优、帕累托超体积与 2D Kriging Believer，让大脑真正指挥自动化机器人高效探索。课后请大家完成 04b-1、04b-2、04b-3 三道随堂练习与 04c 八道巩固习题，下一讲 Module 05 我们将进入分子指纹与 SHAP 可解释性！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 04b</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · BO &amp; ACQ</div>
+          <div class="card-heading" style="color:#1F4E79;">Active Decision</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Surrogate (GPR) + PI/EI/UCB</li><li>Avoid κ=0 / ξ=0 local traps</li><li>1D bimodal escape in 4–6 steps</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · CATALYSIS &amp; HPO</div>
+          <div class="card-heading" style="color:#B84A39;">Real Spaces</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>BH 5-seed GP-EI: 90.6±6.9%</li><li>Mask sc[obs] = -np.inf</li><li>XGB HPO: 1.2618 in 18/270</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · PARETO &amp; HV</div>
+          <div class="card-heading" style="color:#1F4E79;">Multi-Objective</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>5/12 TCO Pareto champions</li><li>2D HV = 4927.0 (ref-based)</li><li>Invariant to dominated pts</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · PARALLEL SDL</div>
+          <div class="card-heading" style="color:#B84A39;">Robotic Loops</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Kriging Believer spreads 36×</li><li>2D 30×30 SDL: 0.21 → 0.64</li><li>Sync batch → Async in-flight</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT · 04b-1..3, 04c &amp; MODULE 05</span>
+        <span class="next-text">Complete 04b-1 (PI/EI/UCB trap), 04b-2 (BH physchem PCA18), 04b-3 (2D Kriging Believer) &amp; 04c (8 problems incl. HV) → Module 05 (Morgan FP &amp; SHAP).</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CHAPTER 04 COMPLETE · </span>Together, 04a (Bayesian GPR) and 04b (BO, HPO, Pareto HV &amp; 2D SDL) establish the active closed-loop paradigm for data-scarce materials discovery.</div>
+      </div>
+      <div class="slide-num">15 / 15</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 04b BO &amp; SDL</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 15</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

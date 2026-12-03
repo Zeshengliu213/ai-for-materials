@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02e · ML Pipelines, Validation &amp; Applicability Domain — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="ML Pipelines, Validation &amp; Applicability Domain" data-notes="欢迎进入第二章收官课 02e《科研防坑工程：流水线、交叉验证与适用域》。记住一句话：在真实材料 AI 科研和顶刊审稿里，把模型跑通只占百分之三十，另外百分之七十的成败取决于你的验证是否严谨、有没有不小心作弊、以及会不会对越界分子一本正经胡说八道。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 02E</div>
+        <h1 class="cover-title">ML Pipelines, Validation &amp; Applicability Domain</h1>
+        <p class="cover-sub">Leak-Free Preprocessing, Rigorous CV Splits &amp; Out-of-Domain Guardrails (AqSolDB, N = 8,438)</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 02e_pipelines_validation_and_ad.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 02e Roadmap: Four Research Pitfalls &amp; Fixes" data-notes="今天这节课专门帮你拆掉四个最容易导致审稿拒稿或实验翻车的大坑：第一部分用 ColumnTransformer 和 Pipeline 从代码机制上封死数据泄漏；第二部分建立训练集、五折模拟考、密封期末考的三段隔离与搜索调参规范；第三部分用结构家族 GroupKFold 和跨尺寸划分做真科研大考；第四部分给模型装上 5-NN 适用域越界报警雷达并规避部署陷阱。">
+      <h2 class="slide-title">Lecture 02e Roadmap: Four Research Pitfalls &amp; Fixes</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Pipeline &amp; Leakage</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Pre-split leakage trap</li><li>Mixed numeric + text tables</li><li>ColumnTransformer routing</li><li>Zero-leakage Pipeline</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">CV &amp; Tuning</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Seal X_test early</li><li>KFold vs. StratifiedKFold</li><li>GridSearchCV tuning</li><li>RandomizedSearchCV</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Group &amp; Size Splits</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Homologous sibling leak</li><li>GroupKFold (LOCO-CV)</li><li>Size &gt;22 extrap (+57%)</li><li>Module 05 scaffold link</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">AD &amp; Deployment</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>5-NN AD radar (Q95=1.77)</li><li>Aspirin/BTBT vs Rubrene</li><li>joblib bundle + schema</li><li>Module 02 ladder recap</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Seal test sets early, wrap every .fit() inside Pipeline, test unseen chemical families, and block out-of-domain molecules.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Zero-Leakage Heterogeneous Pipelines" data-notes="第一部分先揭穿最隐蔽也最致命的数据泄漏陷阱，并学习用 ColumnTransformer 和 Pipeline 管好带缺失值和文字类别的真实实验室脏表格。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Zero-Leakage Heterogeneous Pipelines</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Sealing test sets and handling mixed numeric + categorical lab tables</p>
+        <p class="div-desc">Data Leakage · SimpleImputer · OneHotEncoder · ColumnTransformer · Pipeline</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Pipeline &amp; Leakage</div><div class="div-step" >02 · CV &amp; Tuning</div><div class="div-step" >03 · Group &amp; Size Splits</div><div class="div-step" >04 · AD &amp; Deployment</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Data Leakage: The Silent Score Inflator" data-notes="来看这个令人警醒的实验：80 行乘 2,000 列的纯高斯白噪声，X 和 y 之间没有任何真实关系。如果你在交叉验证前先用全部数据做一次 SelectKBest 特征筛选，5 折交叉验证竟然能刷出虚假的 R² 正 0.437！一旦把特征选择塞进 make_pipeline 内部，让每一折只看训练集选特征，分数立刻恢复诚实的负 0.372。在小样本高维材料数据集上，预处理泄漏是审稿人一抓就拒的硬伤。">
+      <h2 class="slide-title">Data Leakage: The Silent Score Inflator</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">✗ Pre-CV / Pre-Split Leakage (Exam Cheating)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Fitting SelectKBest, Imputer, or Scaler before CV leaks validation targets</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="86" width="150" height="68" rx="7" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="103.0" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Pure Noise</text>
+<text x="103.0" y="136" text-anchor="middle" font-size="10.5" fill="#666666">80 × 2000</text>
+<line x1="180" y1="120" x2="208" y2="120" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="212" y="86" width="168" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="296.0" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">SelectKBest</text>
+<text x="296.0" y="136" text-anchor="middle" font-size="10.5" fill="#666666">on ALL data</text>
+<line x1="382" y1="120" x2="410" y2="120" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="414" y="86" width="128" height="68" rx="7" fill="#FFFFFF" fill-opacity="0.55" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="478.0" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">5-Fold CV</text>
+<text x="478.0" y="136" text-anchor="middle" font-size="10.5" fill="#666666">Ridge(1.0)</text>
+<line x1="544" y1="120" x2="570" y2="120" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="574" y="86" width="118" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="633.0" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">Fake R²=+0.437</text>
+<text x="633.0" y="136" text-anchor="middle" font-size="10.5" fill="#666666">Illusion!</text>
+<text x="360" y="190" text-anchor="middle" font-size="11.5" fill="#B84A39">SelectKBest saw validation y before folds were split → bogus positive R² on white noise!</text>
+<g filter="url(#sh)"><rect x="12" y="238" width="696" height="220" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="263" text-anchor="middle" font-size="14" fill="#1F4E79">✓ Zero-Leakage Pipeline (Strict Fold Isolation)</text>
+<text x="360.0" y="281" text-anchor="middle" font-size="11.5" fill="#666666">Every .fit() learns μ_train, σ_train &amp; top-k solely inside each training fold</text>
+<line x1="28" y1="292" x2="692" y2="292" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="314" width="136" height="68" rx="7" fill="#FFFFFF" fill-opacity="0.5" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="96.0" y="342" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Pure Noise</text>
+<text x="96.0" y="364" text-anchor="middle" font-size="10.5" fill="#666666">80 × 2000</text>
+<line x1="166" y1="348" x2="192" y2="348" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="196" y="314" width="126" height="68" rx="7" fill="#FFFFFF" fill-opacity="0.5" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="259.0" y="342" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">5-Fold Split</text>
+<text x="259.0" y="364" text-anchor="middle" font-size="10.5" fill="#666666">4 Tr / 1 Val</text>
+<line x1="324" y1="348" x2="350" y2="348" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="354" y="314" width="186" height="68" rx="7" fill="#FFFFFF" fill-opacity="0.5" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="447.0" y="342" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">make_pipeline</text>
+<text x="447.0" y="364" text-anchor="middle" font-size="10.5" fill="#666666">(SelectK, Ridge)</text>
+<line x1="542" y1="348" x2="568" y2="348" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="572" y="314" width="120" height="68" rx="7" fill="#D6E4F0" fill-opacity="0.5" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="632.0" y="342" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">True R²=−0.372</text>
+<text x="632.0" y="364" text-anchor="middle" font-size="10.5" fill="#666666">Honest!</text>
+<rect x="180" y="402" width="360" height="36" rx="6" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1"/>
+<text x="360" y="425" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">x̃_test = (x_test − μ_train) / σ_train</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02e · Catching Leakage on Pure Noise</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">TRAP</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code><span class="tok-kw">from</span> sklearn.feature_selection <span class="tok-kw">import</span> (
+    SelectKBest, f_regression,
+)
+rng = np.random.default_rng(<span class="tok-num">42</span>)
+X_n = rng.normal(size=(<span class="tok-num">80</span>, <span class="tok-num">2000</span>))
+y_n = rng.normal(size=<span class="tok-num">80</span>)
+<span class="tok-cm"># BAD: Select features on ALL data before CV!</span>
+X_sel = SelectKBest(f_regression, k=<span class="tok-num">20</span>).fit_transform(
+    X_n, y_n)
+r2_leak = cross_val_score(
+    Ridge(<span class="tok-num">1.0</span>), X_sel, y_n, cv=<span class="tok-num">5</span>).mean()
+<span class="tok-cm"># GOOD: Fit selector strictly inside each CV fold</span>
+pipe = make_pipeline(
+    SelectKBest(f_regression, k=<span class="tok-num">20</span>), Ridge(<span class="tok-num">1.0</span>))
+r2_clean = cross_val_score(pipe, X_n, y_n, cv=<span class="tok-num">5</span>).mean()</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Leaky pre-CV R2   = +0.437  (pure white noise!)
+Pipeline clean R2 = -0.372  (honest zero signal)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ZERO LEAKAGE · </span>Any step with .fit() (imputation, scaling, feature selection) must learn parameters solely inside training folds—never on full data.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Dirty Lab Tables: ColumnTransformer + Pipeline" data-notes="真实实验室表格常常既有漏测的 NaN 缺失值，又有像溶剂或环类型这样的文字类别列。ColumnTransformer 就像分流阀：数值列走中位数插补加标准化，文字类别列走独热编码并加上 handle_unknown 忽略未知类别防止线上报错；最后用 Pipeline 把预处理和模型焊成一根封闭水管，调用 fit 时只从训练集学习均值、标准差和中位数，从机制上实现零泄漏。">
+      <h2 class="slide-title">Dirty Lab Tables: ColumnTransformer + Pipeline</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="306" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">ColumnTransformer + Pipeline Architecture</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Routes 8% NaN numeric descriptors &amp; text categories cleanly inside one .fit()</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="128" width="144" height="122" rx="8" fill="#FFFFFF" stroke="#262626" stroke-width="1.3"/>
+<text x="100" y="154" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#1F4E79">df_dirty</text>
+<text x="100" y="174" text-anchor="middle" font-size="11" fill="#666666">8,438 × 18 cols</text>
+<line x1="42" y1="184" x2="158" y2="184" stroke="#CBD5E1" stroke-width="1"/>
+<text x="100" y="206" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">17 num (8% NaN)</text>
+<text x="100" y="228" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">RingType (str)</text>
+<line x1="172" y1="164" x2="218" y2="128" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="224" y="84" width="256" height="88" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="352" y="106" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">"num" · 17 numeric cols</text>
+<text x="352" y="128" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">SimpleImputer("median")</text>
+<text x="352" y="150" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">→ StandardScaler()</text>
+<line x1="172" y1="214" x2="218" y2="242" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="224" y="198" width="256" height="88" rx="8" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="352" y="220" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">"cat" · ["RingType"]</text>
+<text x="352" y="242" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">OneHotEncoder(</text>
+<text x="352" y="262" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">  handle_unknown="ignore")</text>
+<line x1="480" y1="128" x2="522" y2="164" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<line x1="480" y1="242" x2="522" y2="214" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="528" y="128" width="164" height="122" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="610" y="154" text-anchor="middle" font-size="12.5" fill="#1F4E79">Pipeline Model</text>
+<line x1="544" y1="166" x2="676" y2="166" stroke="#CBD5E1" stroke-width="1"/>
+<text x="610" y="192" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Ridge(50): 1.427</text>
+<text x="610" y="216" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">RF (120) : 1.052</text>
+<text x="610" y="238" text-anchor="middle" font-size="10.5" fill="#666666">Test RMSE (0 leaks)</text>
+<g filter="url(#sh)"><rect x="12" y="328" width="696" height="128" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="356" text-anchor="middle" font-size="14" fill="#B84A39">Two Real-Lab Engineering Guardrails</text>
+<line x1="28" y1="368" x2="692" y2="368" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="380" width="322" height="58" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="191" y="403" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">SimpleImputer(strategy="median")</text>
+<text x="191" y="424" text-anchor="middle" font-size="10.5" fill="#666666">Resists skewed lab outliers · fit on train only</text>
+<rect x="368" y="380" width="322" height="58" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="529" y="403" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">handle_unknown="ignore"</text>
+<text x="529" y="424" text-anchor="middle" font-size="10.5" fill="#666666">Novel solvent in test → all-zero vector, no crash</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02e · Heterogeneous Dirty-Table Pipeline</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>num_pipe = make_pipeline(
+    SimpleImputer(strategy=<span class="tok-st">&quot;median&quot;</span>), StandardScaler()
+)
+preprocess = ColumnTransformer([
+    (<span class="tok-st">&quot;num&quot;</span>, num_pipe, feature_cols),
+    (<span class="tok-st">&quot;cat&quot;</span>, OneHotEncoder(handle_unknown=<span class="tok-st">&quot;ignore&quot;</span>),
+     [<span class="tok-st">&quot;RingType&quot;</span>]),
+])
+pipe_clean = Pipeline([
+    (<span class="tok-st">&quot;prep&quot;</span>, preprocess),
+    (<span class="tok-st">&quot;model&quot;</span>, Ridge(alpha=<span class="tok-num">50.0</span>)),
+]).fit(Xd_tr, yd_tr)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Dirty Ridge Test RMSE = 1.427
+Dirty RF    Test RMSE = 1.052  (Ex 02e-2)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">MIXED TABLES · </span>ColumnTransformer routes numeric and categorical columns cleanly inside Pipeline—never leaking test stats or crashing on unseen categories.</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Cross-Validation &amp; Hyperparameter Tuning" data-notes="第二部分解决验证中的另外两大毛病：单次切分靠运气，以及拿着测试集反复调参数导致“测试集过拟合”。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Cross-Validation &amp; Hyperparameter Tuning</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Eliminating split luck and test-set overfitting</p>
+        <p class="div-desc">3-Stage Isolation · KFold vs. StratifiedKFold · GridSearchCV · RandomizedSearchCV</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Pipeline &amp; Leakage</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · CV &amp; Tuning</div><div class="div-step" >03 · Group &amp; Size Splits</div><div class="div-step" >04 · AD &amp; Deployment</div></div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Three-Stage Isolation &amp; 5-Fold Cross-Validation" data-notes="规范科研验证必须遵守三段式隔离：第一步把 20% 的 X_test 锁进保险箱；第二步在 80% 训练集上切出 5 折交叉验证做模拟考，把完整 Pipeline 放进 GridSearchCV 自动挑选最优参数，全程绝对不碰测试集；第三步最后拆封测试集，看到模拟考 1.111 与期末考 1.118 高度一致，说明模型毫无过拟合。如果是 02b 那样的分类任务，记得换成 StratifiedKFold 保持正负样本比例。">
+      <h2 class="slide-title">Three-Stage Isolation &amp; 5-Fold Cross-Validation</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="108" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="36" text-anchor="middle" font-size="14" fill="#1F4E79">Stage 1: Seal X_test Before Any Tuning</text>
+<line x1="28" y1="48" x2="692" y2="48" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="60" width="516" height="38" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="288" y="84" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">80% X_train (6,750 mols) → 5-Fold Mock Exams</text>
+<rect x="556" y="60" width="134" height="38" rx="6" fill="#F8F1F0" fill-opacity="0.7" stroke="#B84A39" stroke-width="1.3"/>
+<text x="623" y="84" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">20% SEALED (1,688)</text>
+<g filter="url(#sh)"><rect x="12" y="128" width="696" height="212" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="153" text-anchor="middle" font-size="14" fill="#1F4E79">Stage 2: 5-Fold Cross-Validation Inside X_train</text>
+<text x="360.0" y="171" text-anchor="middle" font-size="11.5" fill="#666666">Each fold fits Pipeline strictly on 4 Train blocks and scores 1 Val block</text>
+<line x1="28" y1="182" x2="692" y2="182" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="40" y="209" font-size="11" font-family="Consolas, monospace" fill="#262626">Fold 1</text>
+<rect x="104" y="194" width="80" height="20" rx="4" fill="#B84A39" fill-opacity="0.85" stroke="#B84A39" stroke-width="1"/>
+<text x="144" y="208" text-anchor="middle" font-size="10.5" fill="#FFFFFF">Val</text>
+<rect x="190" y="194" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="230" y="208" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="276" y="194" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="316" y="208" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="362" y="194" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="402" y="208" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="448" y="194" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="488" y="208" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<text x="552" y="208" font-size="10.5" font-family="Consolas, monospace" fill="#666666">→ RMSE_1</text>
+<text x="40" y="235" font-size="11" font-family="Consolas, monospace" fill="#262626">Fold 2</text>
+<rect x="104" y="220" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="144" y="234" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="190" y="220" width="80" height="20" rx="4" fill="#B84A39" fill-opacity="0.85" stroke="#B84A39" stroke-width="1"/>
+<text x="230" y="234" text-anchor="middle" font-size="10.5" fill="#FFFFFF">Val</text>
+<rect x="276" y="220" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="316" y="234" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="362" y="220" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="402" y="234" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="448" y="220" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="488" y="234" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<text x="552" y="234" font-size="10.5" font-family="Consolas, monospace" fill="#666666">→ RMSE_2</text>
+<text x="40" y="261" font-size="11" font-family="Consolas, monospace" fill="#262626">Fold 3</text>
+<rect x="104" y="246" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="144" y="260" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="190" y="246" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="230" y="260" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="276" y="246" width="80" height="20" rx="4" fill="#B84A39" fill-opacity="0.85" stroke="#B84A39" stroke-width="1"/>
+<text x="316" y="260" text-anchor="middle" font-size="10.5" fill="#FFFFFF">Val</text>
+<rect x="362" y="246" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="402" y="260" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="448" y="246" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="488" y="260" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<text x="552" y="260" font-size="10.5" font-family="Consolas, monospace" fill="#666666">→ RMSE_3</text>
+<text x="40" y="287" font-size="11" font-family="Consolas, monospace" fill="#262626">Fold 4</text>
+<rect x="104" y="272" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="144" y="286" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="190" y="272" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="230" y="286" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="276" y="272" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="316" y="286" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="362" y="272" width="80" height="20" rx="4" fill="#B84A39" fill-opacity="0.85" stroke="#B84A39" stroke-width="1"/>
+<text x="402" y="286" text-anchor="middle" font-size="10.5" fill="#FFFFFF">Val</text>
+<rect x="448" y="272" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="488" y="286" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<text x="552" y="286" font-size="10.5" font-family="Consolas, monospace" fill="#666666">→ RMSE_4</text>
+<text x="40" y="313" font-size="11" font-family="Consolas, monospace" fill="#262626">Fold 5</text>
+<rect x="104" y="298" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="144" y="312" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="190" y="298" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="230" y="312" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="276" y="298" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="316" y="312" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="362" y="298" width="80" height="20" rx="4" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1"/>
+<text x="402" y="312" text-anchor="middle" font-size="10.5" fill="#1F4E79">Train</text>
+<rect x="448" y="298" width="80" height="20" rx="4" fill="#B84A39" fill-opacity="0.85" stroke="#B84A39" stroke-width="1"/>
+<text x="488" y="312" text-anchor="middle" font-size="10.5" fill="#FFFFFF">Val</text>
+<text x="552" y="312" font-size="10.5" font-family="Consolas, monospace" fill="#666666">→ RMSE_5</text>
+<rect x="614" y="218" width="76" height="84" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="652" y="246" text-anchor="middle" font-size="11" fill="#1F4E79">Mean±Std</text>
+<text x="652" y="272" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#262626">1.111</text>
+<text x="652" y="290" text-anchor="middle" font-size="10" fill="#666666">(Test 1.118)</text>
+<g filter="url(#sh)"><rect x="12" y="352" width="696" height="104" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="380" text-anchor="middle" font-size="14" fill="#B84A39">Pick the Right Splitter for Your Task</text>
+<line x1="28" y1="392" x2="692" y2="392" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="400" width="214" height="44" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="135" y="418" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">KFold(shuffle=True)</text>
+<text x="135" y="435" text-anchor="middle" font-size="10.5" fill="#666666">Continuous regression (logS)</text>
+<rect x="252" y="400" width="214" height="44" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="359" y="418" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">StratifiedKFold</text>
+<text x="359" y="435" text-anchor="middle" font-size="10.5" fill="#666666">02b class imbalance ratio</text>
+<rect x="476" y="400" width="214" height="44" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="583" y="418" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">GroupKFold(groups)</text>
+<text x="583" y="435" text-anchor="middle" font-size="10.5" fill="#666666">Unseen chemical families</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02e · Leak-Free 5-Fold CV + GridSearchCV</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>pipe_knn = Pipeline([
+    (<span class="tok-st">&quot;scaler&quot;</span>, StandardScaler()),
+    (<span class="tok-st">&quot;knn&quot;</span>, KNeighborsRegressor()),
+])
+grid = GridSearchCV(
+    pipe_knn,
+    param_grid={<span class="tok-st">&quot;knn__n_neighbors&quot;</span>: [<span class="tok-num">3</span>, <span class="tok-num">5</span>, <span class="tok-num">7</span>, <span class="tok-num">10</span>, <span class="tok-num">15</span>]},
+    cv=KFold(n_splits=<span class="tok-num">5</span>, shuffle=<span class="tok-kw">True</span>, random_state=<span class="tok-num">42</span>),
+    scoring=<span class="tok-st">&quot;neg_root_mean_squared_error&quot;</span>,
+    n_jobs=-<span class="tok-num">1</span>,
+).fit(X_train, y_train)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Best params: {&#x27;knn__n_neighbors&#x27;: 7}
+5-Fold CV RMSE = 1.111 | Test RMSE = 1.118</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SEALED EXAM · </span>Tune hyperparameters strictly inside 5-Fold CV on X_train; touch the sealed X_test exactly once at the very end.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="GridSearchCV vs. RandomizedSearchCV" data-notes="调参传参数名时记住双下划线规则：Pipeline 里的步骤名加上两个下划线再接参数名，例如 knn__weights。同时注意练习 02e-1 的结果：加上距离加权后，kNN 的测试误差从 1.118 降到了 1.084。当超参数变成三四个连续维度（比如随机森林或 XGBoost）时，网格穷举会指数爆炸，这时请换用 RandomizedSearchCV 在相同算力预算内随机撒点，往往更容易命中窄甜区。">
+      <h2 class="slide-title">GridSearchCV vs. RandomizedSearchCV</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="272" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">GridSearchCV (4 × 4 Lattice)</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">16 evals · exact on small discrete grids</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="68" y="92" width="228" height="152" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<ellipse cx="218" cy="168" rx="18" ry="44" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.3" stroke-dasharray="4 3"/>
+<text x="218" y="171" text-anchor="middle" font-size="10" fill="#B84A39">Sweet spot</text>
+<circle cx="96" cy="114" r="4.5" fill="#1F4E79"/>
+<circle cx="96" cy="150" r="4.5" fill="#1F4E79"/>
+<circle cx="96" cy="186" r="4.5" fill="#1F4E79"/>
+<circle cx="96" cy="222" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="114" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="150" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="186" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="222" r="4.5" fill="#1F4E79"/>
+<circle cx="208" cy="114" r="4.5" fill="#1F4E79"/>
+<circle cx="208" cy="150" r="4.5" fill="#1F4E79"/>
+<circle cx="208" cy="186" r="4.5" fill="#1F4E79"/>
+<circle cx="208" cy="222" r="4.5" fill="#1F4E79"/>
+<circle cx="264" cy="114" r="4.5" fill="#1F4E79"/>
+<circle cx="264" cy="150" r="4.5" fill="#1F4E79"/>
+<circle cx="264" cy="186" r="4.5" fill="#1F4E79"/>
+<circle cx="264" cy="222" r="4.5" fill="#1F4E79"/>
+<text x="182.0" y="262" text-anchor="middle" font-size="10.5" fill="#666666">Param A (rigid 4 values)</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="272" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">RandomizedSearchCV (16 Samples)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Covers continuous ranges · finds narrow optima</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="424" y="92" width="228" height="152" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<ellipse cx="574" cy="168" rx="18" ry="44" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.3" stroke-dasharray="4 3"/>
+<circle cx="448" cy="124" r="4.2" fill="#5B84B1"/>
+<circle cx="472" cy="210" r="4.2" fill="#5B84B1"/>
+<circle cx="496" cy="154" r="4.2" fill="#5B84B1"/>
+<circle cx="520" cy="116" r="4.2" fill="#5B84B1"/>
+<circle cx="536" cy="190" r="4.2" fill="#5B84B1"/>
+<circle cx="552" cy="228" r="4.2" fill="#5B84B1"/>
+<circle cx="572" cy="146" r="5.5" fill="#B84A39"/>
+<circle cx="576" cy="178" r="5.5" fill="#B84A39"/>
+<circle cx="586" cy="204" r="5.5" fill="#B84A39"/>
+<circle cx="608" cy="130" r="4.2" fill="#5B84B1"/>
+<circle cx="630" cy="164" r="4.2" fill="#5B84B1"/>
+<circle cx="618" cy="218" r="4.2" fill="#5B84B1"/>
+<circle cx="462" cy="170" r="4.2" fill="#5B84B1"/>
+<circle cx="508" cy="224" r="4.2" fill="#5B84B1"/>
+<circle cx="568" cy="114" r="4.2" fill="#5B84B1"/>
+<circle cx="634" cy="196" r="4.2" fill="#5B84B1"/>
+<text x="538.0" y="262" text-anchor="middle" font-size="10.5" fill="#B84A39">Hits sweet spot in 16 draws!</text>
+<g filter="url(#sh)"><rect x="12" y="294" width="696" height="162" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="322" text-anchor="middle" font-size="14" fill="#1F4E79">Pipeline step__param Syntax &amp; Exercise 02e-1 Gain</text>
+<line x1="28" y1="334" x2="692" y2="334" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="348" width="318" height="90" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="189" y="372" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">"knn__n_neighbors": [3, 5, 10, 20]</text>
+<text x="189" y="396" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">"knn__weights": ["uniform","distance"]</text>
+<text x="189" y="422" text-anchor="middle" font-size="10.5" fill="#666666">Double underscore routes param to step "knn"</text>
+<rect x="366" y="348" width="324" height="90" rx="7" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="528" y="374" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Cell 06 (k=7, uniform) : CV 1.111 | Test 1.118</text>
+<text x="528" y="400" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">Ex 02e-1 (k=10, dist)  : CV 1.070 | Test 1.084</text>
+<text x="528" y="424" text-anchor="middle" font-size="10.5" fill="#1F4E79">Distance weighting rewards closer chemical neighbors</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02e-1 · Joint Grid &amp; Randomized Search</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">EX 02E-1</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>param_grid = {
+    <span class="tok-st">&quot;knn__n_neighbors&quot;</span>: [<span class="tok-num">3</span>, <span class="tok-num">5</span>, <span class="tok-num">10</span>, <span class="tok-num">20</span>],
+    <span class="tok-st">&quot;knn__weights&quot;</span>: [<span class="tok-st">&quot;uniform&quot;</span>, <span class="tok-st">&quot;distance&quot;</span>],
+}
+g2 = GridSearchCV(
+    pipe_knn, param_grid=param_grid,
+    cv=KFold(<span class="tok-num">5</span>, shuffle=<span class="tok-kw">True</span>, random_state=<span class="tok-num">42</span>),
+    scoring=<span class="tok-st">&quot;neg_root_mean_squared_error&quot;</span>, n_jobs=-<span class="tok-num">1</span>,
+).fit(X_train, y_train)
+<span class="tok-cm"># Larger spaces: RandomizedSearchCV(..., n_iter=20)</span></code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Best: {&#x27;knn__n_neighbors&#x27;: 10, &#x27;knn__weights&#x27;: &#x27;distance&#x27;}
+5-Fold CV RMSE = 1.070 | Test RMSE = 1.084</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SEARCH SMART · </span>Use GridSearchCV for small discrete grids and RandomizedSearchCV for continuous tree/SVR budgets—always with step__param prefixes.</div>
+      </div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Structure-Family &amp; Size Extrapolation" data-notes="第三部分直击材料 AI 论文最常见的“审稿人灵魂拷问”：为什么你的模型在随机划分上误差只有 0.999，换一个新化学骨架一测就暴涨？">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Structure-Family &amp; Size Extrapolation</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Why random splits overestimate generalization to novel materials</p>
+        <p class="div-desc">Homologous Siblings · GroupKFold (LOCO-CV) · HeavyAtomCount &gt; 22 · Scaffold Link</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Pipeline &amp; Leakage</div><div class="div-step" >02 · CV &amp; Tuning</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Group &amp; Size Splits</div><div class="div-step" >04 · AD &amp; Deployment</div></div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="GroupKFold &amp; Size Extrapolation: Reality Check" data-notes="看右侧这组触目惊心的真实验证阶梯：同一个随机森林，随机 5 折交叉验证误差只有 0.999，因为像萘和 2-甲基萘这样的同系物“亲兄弟”被拆散进了训练集和测试集，等于考前刷了原题变式；一旦改用按环结构家族分组的 GroupKFold（对应 Meredig 2018 著名的 LOCO-CV），误差立刻升到 1.154；如果只用重原子数小于等于 22 的小分子去外推预测大分子，误差直接暴涨超过百分之五十到 1.568！第 05 章我们还会用 Bemis-Murcko 分子骨架把家族分组做到原子级精准。">
+      <h2 class="slide-title">GroupKFold &amp; Size Extrapolation: Reality Check</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Why Random Split Overestimates: Homologous Sibling Leak</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Meredig et al., Mol. Syst. Des. Eng. 2018 (LOCO-CV): group entire families</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<g transform="translate(28,68) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 15.5,54.8 L 15.5,26.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 21.2,51.5 L 21.2,29.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 15.5,26.3 L 40.2,12.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 40.2,12.1 L 64.9,26.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 40.2,18.6 L 59.2,29.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 64.9,26.3 L 89.6,12.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 89.6,12.1 L 114.3,26.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 89.6,18.6 L 108.6,29.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 114.3,26.3 L 114.3,54.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 114.3,54.8 L 89.6,69.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 108.6,51.5 L 89.6,62.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 89.6,69.1 L 64.9,54.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 64.9,54.8 L 40.2,69.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 59.2,51.5 L 40.2,62.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-0' d='M 40.2,69.1 L 15.5,54.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-8 atom-3' d='M 64.9,54.8 L 64.9,26.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 15.5,53.4 L 15.5,54.8 L 16.8,55.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 15.5,27.7 L 15.5,26.3 L 16.8,25.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 39.0,12.8 L 40.2,12.1 L 41.5,12.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 88.3,12.8 L 89.6,12.1 L 90.8,12.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 113.0,25.6 L 114.3,26.3 L 114.3,27.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 114.3,53.4 L 114.3,54.8 L 113.0,55.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 90.8,68.3 L 89.6,69.1 L 88.3,68.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 41.5,68.3 L 40.2,69.1 L 39.0,68.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+</g>
+<text x="93" y="164" text-anchor="middle" font-size="11" fill="#1F4E79">Naphthalene</text>
+<text x="93" y="182" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">Random → Train</text>
+<text x="184" y="114" text-anchor="middle" font-size="13" fill="#B84A39">↔</text>
+<g transform="translate(206,68) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 11.5,25.0 L 36.3,34.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 36.3,34.5 L 40.5,60.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 42.1,36.8 L 45.2,57.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 40.5,60.8 L 65.3,70.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 65.3,70.4 L 86.0,53.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 64.3,64.3 L 80.3,51.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 86.0,53.7 L 110.8,63.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 110.8,63.3 L 131.5,46.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 109.9,57.2 L 125.8,44.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 131.5,46.6 L 127.4,20.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 127.4,20.3 L 102.6,10.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 122.6,24.2 L 103.5,16.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 102.6,10.7 L 81.9,27.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 81.9,27.4 L 57.1,17.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 77.1,31.3 L 58.0,23.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-1' d='M 57.1,17.8 L 36.3,34.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-9 atom-4' d='M 81.9,27.4 L 86.0,53.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 40.2,59.5 L 40.5,60.8 L 41.7,61.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 64.0,69.9 L 65.3,70.4 L 66.3,69.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 109.6,62.8 L 110.8,63.3 L 111.8,62.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 130.5,47.4 L 131.5,46.6 L 131.3,45.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 127.6,21.6 L 127.4,20.3 L 126.2,19.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 103.8,11.2 L 102.6,10.7 L 101.5,11.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 58.3,18.3 L 57.1,17.8 L 56.0,18.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+</g>
+<text x="278" y="164" text-anchor="middle" font-size="11" fill="#B84A39">2-Methylnaphthalene</text>
+<text x="278" y="182" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Random → Test (Leak!)</text>
+<line x1="364" y1="126" x2="404" y2="126" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="412" y="76" width="276" height="118" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="550" y="102" text-anchor="middle" font-size="12.5" fill="#1F4E79">GroupKFold / LOCO-CV Fix</text>
+<text x="550" y="126" text-anchor="middle" font-size="11.5" fill="#262626">Same ring-family ID → packed</text>
+<text x="550" y="146" text-anchor="middle" font-size="11.5" fill="#262626">into ONE fold (all Train or all Test)</text>
+<text x="550" y="174" text-anchor="middle" font-size="10.5" fill="#666666">Mod 05: Bemis–Murcko scaffolds</text>
+<g filter="url(#sh)"><rect x="12" y="228" width="696" height="228" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="253" text-anchor="middle" font-size="14" fill="#1F4E79">AqSolDB Random Forest Validation Ladder (Cell 08)</text>
+<text x="360.0" y="271" text-anchor="middle" font-size="11.5" fill="#666666">Extrapolating to large molecules (&gt; 22 heavy atoms) spikes error by +57%</text>
+<line x1="28" y1="282" x2="692" y2="282" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="206" y="316" text-anchor="end" font-size="11.5" fill="#262626">1. Random 5-Fold CV</text>
+<rect x="216" y="298" width="163.3" height="24" rx="4" fill="#5B84B1" opacity="0.84"/>
+<text x="387.3" y="314" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">0.999 ± 0.038</text>
+<text x="224" y="334" font-size="10" fill="#666666">Optimistic (siblings split)</text>
+<text x="206" y="364" text-anchor="end" font-size="11.5" fill="#262626">2. GroupKFold (5-Fold)</text>
+<rect x="216" y="346" width="188.6" height="24" rx="4" fill="#1F4E79" opacity="0.84"/>
+<text x="412.6" y="362" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">1.154 ± 0.098</text>
+<text x="224" y="382" font-size="10" fill="#666666">Unseen ring/hetero family</text>
+<text x="206" y="412" text-anchor="end" font-size="11.5" fill="#262626">3. Size Extrap (>22 atoms)</text>
+<rect x="216" y="394" width="256.3" height="24" rx="4" fill="#B84A39" opacity="0.84"/>
+<text x="480.3" y="410" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">1.568 (+57%!)</text>
+<text x="224" y="430" font-size="10" fill="#666666">Train ≤22 → Test >22 atoms</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02e · GroupKFold &amp; Size Split (RF)</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 08</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>rf = RandomForestRegressor(
+    n_estimators=<span class="tok-num">100</span>, max_features=<span class="tok-st">&quot;sqrt&quot;</span>, random_state=<span class="tok-num">42</span>
+)
+groups = (df[<span class="tok-st">&quot;NumAromaticRings&quot;</span>].astype(<span class="tok-bi">str</span>) + <span class="tok-st">&quot;_&quot;</span>
+          + df[<span class="tok-st">&quot;NumAliphaticRings&quot;</span>].astype(<span class="tok-bi">str</span>) + <span class="tok-st">&quot;_&quot;</span>
+          + (df[<span class="tok-st">&quot;NumHeteroatoms&quot;</span>] &gt; <span class="tok-num">2</span>).astype(<span class="tok-bi">str</span>))
+s_grp = -cross_val_score(
+    rf, X, y, cv=GroupKFold(<span class="tok-num">5</span>), groups=groups,
+    scoring=<span class="tok-st">&quot;neg_root_mean_squared_error&quot;</span>
+)
+small = df[<span class="tok-st">&quot;HeavyAtomCount&quot;</span>] &lt;= <span class="tok-num">22</span>
+rf.fit(X[small], y[small])</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>1. Random 5-Fold: 0.999 ± 0.038
+2. GroupKFold (5): 1.154 ± 0.098
+3. Size (&gt;22)    : 1.568  (+57% jump!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">HONEST SPLITS · </span>Random CV splits homologous siblings across train and test; GroupKFold (LOCO-CV) and size splits expose true out-of-family risk.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Applicability Domain &amp; Safe Deployment" data-notes="第四部分教模型学会“不懂就亮红灯拒答”——给它装上适用域雷达，并打包好一套不翻车的模型持久化部署清单。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Applicability Domain &amp; Safe Deployment</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Teaching models when to say &quot;I don&#x27;t know&quot; and shipping leak-free pipelines</p>
+        <p class="div-desc">5-NN Distance Radar · 95% Threshold · Tanimoto / Leverage · joblib Persistence</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Pipeline &amp; Leakage</div><div class="div-step" >02 · CV &amp; Tuning</div><div class="div-step" >03 · Group &amp; Size Splits</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · AD &amp; Deployment</div></div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Applicability Domain: 5-NN Out-of-Domain Radar" data-notes="任何机器学习模型遇到怪胎分子都会硬吐出一个数字，所以必须装上适用域雷达。我们在标准化后的 17 维训练空间里，计算每个训练分子到最近 5 个邻居的平均距离，取 95% 分位数 1.77 作为安全警戒线。测试四个探针分子：常见药物阿司匹林 0.27 和小核 BTBT 1.39 安全通过；而长烷基链有机半导体 C8-BTBT 达到 2.70，超大稠环并四苯衍生物 Rubrene 更是高达 4.23，雷达瞬间亮红灯拦截！实际项目中还可以配合第 05 章的 Tanimoto 指纹相似度或线性模型杠杆值共同把关。">
+      <h2 class="slide-title">Applicability Domain: 5-NN Out-of-Domain Radar</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="286" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="155.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">17D Standardized Space</text>
+<text x="155.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">95% Q_95 threshold: d &lt;= 1.77</text>
+<line x1="28" y1="62" x2="282" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<circle cx="152" cy="240" r="86" fill="#D6E4F0" fill-opacity="0.38" stroke="#1F4E79" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="152" y="142" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">AD Boundary d = 1.77</text>
+<circle cx="114" cy="218" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="134" cy="196" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="164" cy="205" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="188" cy="226" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="104" cy="254" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="130" cy="272" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="170" cy="282" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="196" cy="264" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="142" cy="232" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="180" cy="248" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="120" cy="288" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="156" cy="188" r="3.2" fill="#5B84B1" opacity="0.65"/>
+<circle cx="142" cy="252" r="5.5" fill="#1F4E79"/>
+<text x="142" y="268" text-anchor="middle" font-size="10.5" fill="#1F4E79">Aspirin (0.27)</text>
+<circle cx="198" cy="198" r="5.5" fill="#1F4E79"/>
+<text x="198" y="188" text-anchor="middle" font-size="10.5" fill="#1F4E79">BTBT (1.39)</text>
+<circle cx="234" cy="308" r="5.5" fill="#B84A39"/>
+<text x="206" y="326" text-anchor="middle" font-size="10.5" fill="#B84A39">C8-BTBT (2.70)</text>
+<circle cx="66" cy="346" r="5.5" fill="#B84A39"/>
+<text x="102" y="364" text-anchor="middle" font-size="10.5" fill="#B84A39">Rubrene (4.23)</text>
+<rect x="28" y="388" width="254" height="54" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="155" y="409" text-anchor="middle" font-size="10.5" fill="#262626">Complementary AD metrics:</text>
+<text x="155" y="428" text-anchor="middle" font-size="10.5" fill="#666666">Tanimoto FP (Mod 05) · Hat leverage h_ii</text>
+<g filter="url(#sh)"><rect x="314" y="8" width="394" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="511.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Four Probe Molecules (5-NN Distance)</text>
+<text x="511.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Refuse blind extrapolation when d &gt; 1.77</text>
+<line x1="330" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="330" y="72" width="362" height="84" rx="7" fill="#FFFFFF" fill-opacity="1.0" stroke="#1F4E79" stroke-width="1.2"/>
+<g transform="translate(336,76) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 38.7,51.1 L 51.2,39.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 53.0,40.4 L 49.9,26.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 49.7,41.1 L 46.7,26.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-1 atom-3' d='M 51.2,39.8 L 64.4,44.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 69.9,42.5 L 79.6,33.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 79.6,33.8 L 76.1,17.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 82.5,31.2 L 79.8,18.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 76.1,17.3 L 88.6,6.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 88.6,6.1 L 104.5,11.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 89.4,9.9 L 101.7,13.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 104.5,11.3 L 108.1,27.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 108.1,27.7 L 95.6,38.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 104.4,26.5 L 94.8,35.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 95.6,38.9 L 99.1,55.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 97.7,56.6 L 111.8,61.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 98.7,53.5 L 112.9,58.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-10 atom-12' d='M 99.1,55.3 L 89.4,64.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-9 atom-4' d='M 95.6,38.9 L 79.6,33.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 50.5,40.4 L 51.2,39.8 L 51.8,40.0' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 76.3,18.2 L 76.1,17.3 L 76.7,16.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 87.9,6.6 L 88.6,6.1 L 89.4,6.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 103.7,11.0 L 104.5,11.3 L 104.7,12.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 107.9,26.9 L 108.1,27.7 L 107.4,28.2' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 98.9,54.5 L 99.1,55.3 L 98.6,55.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-2' d='M 45.5 23.4
+Q 45.5 22.3, 46.0 21.6
+Q 46.6 21.0, 47.7 21.0
+Q 48.7 21.0, 49.3 21.6
+Q 49.8 22.3, 49.8 23.4
+Q 49.8 24.6, 49.3 25.2
+Q 48.7 25.9, 47.7 25.9
+Q 46.6 25.9, 46.0 25.2
+Q 45.5 24.6, 45.5 23.4
+M 47.7 25.4
+Q 48.4 25.4, 48.8 24.9
+Q 49.2 24.4, 49.2 23.4
+Q 49.2 22.5, 48.8 22.0
+Q 48.4 21.5, 47.7 21.5
+Q 46.9 21.5, 46.5 22.0
+Q 46.1 22.5, 46.1 23.4
+Q 46.1 24.4, 46.5 24.9
+Q 46.9 25.4, 47.7 25.4
+' fill='#1F4E79'/>
+<path class='atom-3' d='M 65.0 45.0
+Q 65.0 43.9, 65.5 43.2
+Q 66.1 42.6, 67.1 42.6
+Q 68.2 42.6, 68.8 43.2
+Q 69.3 43.9, 69.3 45.0
+Q 69.3 46.2, 68.8 46.8
+Q 68.2 47.5, 67.1 47.5
+Q 66.1 47.5, 65.5 46.8
+Q 65.0 46.2, 65.0 45.0
+M 67.1 46.9
+Q 67.9 46.9, 68.3 46.5
+Q 68.7 46.0, 68.7 45.0
+Q 68.7 44.1, 68.3 43.6
+Q 67.9 43.1, 67.1 43.1
+Q 66.4 43.1, 66.0 43.6
+Q 65.6 44.1, 65.6 45.0
+Q 65.6 46.0, 66.0 46.5
+Q 66.4 46.9, 67.1 46.9
+' fill='#1F4E79'/>
+<path class='atom-11' d='M 112.9 60.5
+Q 112.9 59.4, 113.5 58.8
+Q 114.0 58.1, 115.1 58.1
+Q 116.1 58.1, 116.7 58.8
+Q 117.3 59.4, 117.3 60.5
+Q 117.3 61.7, 116.7 62.3
+Q 116.1 63.0, 115.1 63.0
+Q 114.0 63.0, 113.5 62.3
+Q 112.9 61.7, 112.9 60.5
+M 115.1 62.5
+Q 115.8 62.5, 116.2 62.0
+Q 116.6 61.5, 116.6 60.5
+Q 116.6 59.6, 116.2 59.1
+Q 115.8 58.7, 115.1 58.7
+Q 114.4 58.7, 114.0 59.1
+Q 113.6 59.6, 113.6 60.5
+Q 113.6 61.5, 114.0 62.0
+Q 114.4 62.5, 115.1 62.5
+' fill='#1F4E79'/>
+<path class='atom-12' d='M 79.8 64.3
+L 80.4 64.3
+L 80.4 66.3
+L 82.8 66.3
+L 82.8 64.3
+L 83.5 64.3
+L 83.5 69.0
+L 82.8 69.0
+L 82.8 66.8
+L 80.4 66.8
+L 80.4 69.0
+L 79.8 69.0
+L 79.8 64.3
+' fill='#1F4E79'/>
+<path class='atom-12' d='M 84.4 66.6
+Q 84.4 65.5, 85.0 64.8
+Q 85.6 64.2, 86.6 64.2
+Q 87.7 64.2, 88.3 64.8
+Q 88.8 65.5, 88.8 66.6
+Q 88.8 67.8, 88.2 68.4
+Q 87.7 69.1, 86.6 69.1
+Q 85.6 69.1, 85.0 68.4
+Q 84.4 67.8, 84.4 66.6
+M 86.6 68.5
+Q 87.4 68.5, 87.7 68.1
+Q 88.1 67.6, 88.1 66.6
+Q 88.1 65.7, 87.7 65.2
+Q 87.4 64.7, 86.6 64.7
+Q 85.9 64.7, 85.5 65.2
+Q 85.1 65.7, 85.1 66.6
+Q 85.1 67.6, 85.5 68.1
+Q 85.9 68.5, 86.6 68.5
+' fill='#1F4E79'/>
+</g>
+<text x="504" y="98" font-size="12.5" fill="#1F4E79">Aspirin</text>
+<text x="504" y="118" font-size="12" font-family="Consolas, monospace" fill="#262626">d = 0.27  |  ✓ IN-DOMAIN</text>
+<rect x="504" y="130" width="168" height="10" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="504" y="130" width="10.1" height="10" rx="3" fill="#1F4E79" opacity="0.82"/>
+<line x1="570.1" y1="127" x2="570.1" y2="143" stroke="#262626" stroke-width="1.4"/>
+<rect x="330" y="166" width="362" height="84" rx="7" fill="#FFFFFF" fill-opacity="1.0" stroke="#1F4E79" stroke-width="1.2"/>
+<g transform="translate(336,170) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 12.5,43.2 L 16.8,22.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 17.1,41.7 L 20.5,25.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 16.8,22.5 L 36.9,16.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 36.9,16.0 L 52.7,30.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 35.9,20.8 L 48.0,31.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 52.7,30.1 L 48.3,50.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 48.3,50.8 L 28.2,57.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 44.7,47.5 L 29.2,52.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-4 atom-6' d='M 48.3,50.8 L 64.0,59.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 69.2,58.9 L 82.3,47.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 82.3,47.1 L 73.7,27.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 77.2,46.1 L 71.1,32.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 73.7,27.9 L 86.7,16.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 92.0,15.2 L 107.7,24.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 107.7,24.2 L 127.8,17.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 111.3,27.5 L 126.7,22.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 127.8,17.7 L 143.5,31.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 143.5,31.8 L 139.1,52.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 138.8,33.3 L 135.5,49.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 139.1,52.5 L 119.0,59.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 119.0,59.0 L 103.3,44.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 120.0,54.2 L 107.9,43.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-5 atom-0' d='M 28.2,57.3 L 12.5,43.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-15 atom-7' d='M 103.3,44.9 L 82.3,47.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-8 atom-3' d='M 73.7,27.9 L 52.7,30.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-15 atom-10' d='M 103.3,44.9 L 107.7,24.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 12.7,42.2 L 12.5,43.2 L 13.3,43.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 16.6,23.6 L 16.8,22.5 L 17.8,22.2' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 35.9,16.3 L 36.9,16.0 L 37.7,16.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 29.2,57.0 L 28.2,57.3 L 27.4,56.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 126.7,18.0 L 127.8,17.7 L 128.5,18.4' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 142.7,31.1 L 143.5,31.8 L 143.3,32.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 139.3,51.4 L 139.1,52.5 L 138.1,52.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 120.0,58.7 L 119.0,59.0 L 118.2,58.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-6' d='M 64.9 63.4
+Q 65.0 63.4, 65.3 63.5
+Q 65.5 63.6, 65.9 63.7
+Q 66.2 63.8, 66.5 63.8
+Q 67.0 63.8, 67.4 63.5
+Q 67.7 63.2, 67.7 62.7
+Q 67.7 62.4, 67.5 62.2
+Q 67.4 62.0, 67.1 61.9
+Q 66.9 61.8, 66.4 61.7
+Q 65.9 61.5, 65.6 61.3
+Q 65.3 61.2, 65.0 60.9
+Q 64.8 60.5, 64.8 60.0
+Q 64.8 59.3, 65.3 58.8
+Q 65.8 58.3, 66.9 58.3
+Q 67.5 58.3, 68.3 58.7
+L 68.1 59.3
+Q 67.4 59.0, 66.9 59.0
+Q 66.3 59.0, 66.0 59.3
+Q 65.7 59.5, 65.7 59.9
+Q 65.7 60.2, 65.8 60.4
+Q 66.0 60.6, 66.2 60.7
+Q 66.5 60.8, 66.9 61.0
+Q 67.4 61.1, 67.7 61.3
+Q 68.1 61.5, 68.3 61.8
+Q 68.5 62.2, 68.5 62.7
+Q 68.5 63.6, 68.0 64.0
+Q 67.4 64.5, 66.5 64.5
+Q 66.0 64.5, 65.6 64.3
+Q 65.2 64.2, 64.7 64.0
+L 64.9 63.4
+' fill='#1F4E79'/>
+<path class='atom-9' d='M 87.7 15.7
+Q 87.7 15.8, 88.0 15.9
+Q 88.3 16.0, 88.6 16.1
+Q 88.9 16.1, 89.2 16.1
+Q 89.8 16.1, 90.1 15.9
+Q 90.4 15.6, 90.4 15.1
+Q 90.4 14.8, 90.3 14.6
+Q 90.1 14.4, 89.8 14.3
+Q 89.6 14.2, 89.2 14.0
+Q 88.6 13.9, 88.3 13.7
+Q 88.0 13.6, 87.8 13.2
+Q 87.6 12.9, 87.6 12.4
+Q 87.6 11.6, 88.1 11.2
+Q 88.6 10.7, 89.6 10.7
+Q 90.3 10.7, 91.1 11.0
+L 90.9 11.7
+Q 90.2 11.4, 89.6 11.4
+Q 89.0 11.4, 88.7 11.6
+Q 88.4 11.9, 88.4 12.3
+Q 88.4 12.6, 88.6 12.8
+Q 88.7 13.0, 89.0 13.1
+Q 89.2 13.2, 89.6 13.3
+Q 90.2 13.5, 90.5 13.7
+Q 90.8 13.8, 91.0 14.2
+Q 91.3 14.5, 91.3 15.1
+Q 91.3 15.9, 90.7 16.4
+Q 90.2 16.8, 89.2 16.8
+Q 88.7 16.8, 88.3 16.7
+Q 87.9 16.6, 87.4 16.4
+L 87.7 15.7
+' fill='#1F4E79'/>
+</g>
+<text x="504" y="192" font-size="12.5" fill="#1F4E79">BTBT</text>
+<text x="504" y="212" font-size="12" font-family="Consolas, monospace" fill="#262626">d = 1.39  |  ✓ IN-DOMAIN</text>
+<rect x="504" y="224" width="168" height="10" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="504" y="224" width="51.9" height="10" rx="3" fill="#1F4E79" opacity="0.82"/>
+<line x1="570.1" y1="221" x2="570.1" y2="237" stroke="#262626" stroke-width="1.4"/>
+<rect x="330" y="260" width="362" height="84" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<g transform="translate(336,264) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 12.5,43.3 L 19.7,46.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 19.7,46.1 L 25.7,41.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 25.7,41.3 L 32.9,44.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 32.9,44.1 L 38.9,39.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 38.9,39.2 L 46.1,42.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 46.1,42.0 L 52.2,37.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 52.2,37.2 L 59.4,40.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 59.4,40.0 L 65.4,35.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 65.4,35.1 L 64.2,27.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 66.8,34.0 L 65.9,28.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 64.2,27.5 L 70.2,22.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 70.2,22.7 L 77.5,25.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 70.5,24.4 L 76.1,26.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 77.5,25.5 L 78.6,33.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 78.6,33.1 L 72.6,37.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 77.0,32.4 L 72.3,36.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-12 atom-14' d='M 78.6,33.1 L 84.6,34.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 87.5,32.0 L 89.8,27.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 89.8,27.5 L 84.4,22.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 87.9,27.7 L 84.1,23.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 84.4,22.0 L 86.6,17.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-17 atom-18' d='M 89.5,15.4 L 95.5,16.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 95.5,16.3 L 101.5,11.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 97.2,17.0 L 101.8,13.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-19 atom-20' d='M 101.5,11.5 L 108.8,14.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-20 atom-21' d='M 108.8,14.3 L 109.9,21.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-20 atom-21' d='M 107.4,15.4 L 108.3,21.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-21 atom-21 atom-22' d='M 109.9,21.9 L 117.1,24.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 117.1,24.7 L 118.3,32.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-23 atom-23 atom-24' d='M 118.3,32.4 L 125.5,35.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-24 atom-24 atom-25' d='M 125.5,35.2 L 126.7,42.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-25 atom-25 atom-26' d='M 126.7,42.8 L 133.9,45.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-26 atom-26 atom-27' d='M 133.9,45.6 L 135.1,53.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-27 atom-27 atom-28' d='M 135.1,53.2 L 142.3,56.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-28 atom-29' d='M 142.3,56.0 L 143.5,63.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-29 atom-21 atom-30' d='M 109.9,21.9 L 103.9,26.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-30 atom-30 atom-31' d='M 103.9,26.8 L 96.7,24.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-30 atom-30 atom-31' d='M 103.6,25.0 L 98.1,22.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-31 atom-13 atom-8' d='M 72.6,37.9 L 65.4,35.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-32 atom-31 atom-15' d='M 96.7,24.0 L 89.8,27.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-33 atom-16 atom-11' d='M 84.4,22.0 L 77.5,25.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-34 atom-31 atom-18' d='M 96.7,24.0 L 95.5,16.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 19.3,46.0 L 19.7,46.1 L 20.0,45.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 25.4,41.5 L 25.7,41.3 L 26.1,41.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 32.6,43.9 L 32.9,44.1 L 33.2,43.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 38.6,39.5 L 38.9,39.2 L 39.3,39.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 45.8,41.9 L 46.1,42.0 L 46.4,41.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 51.9,37.4 L 52.2,37.2 L 52.5,37.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 59.0,39.8 L 59.4,40.0 L 59.7,39.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 64.3,27.9 L 64.2,27.5 L 64.5,27.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 69.9,22.9 L 70.2,22.7 L 70.6,22.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 72.9,37.7 L 72.6,37.9 L 72.3,37.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 101.2,11.7 L 101.5,11.5 L 101.9,11.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 108.4,14.1 L 108.8,14.3 L 108.8,14.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 116.8,24.6 L 117.1,24.7 L 117.2,25.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 118.3,32.0 L 118.3,32.4 L 118.7,32.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 125.2,35.0 L 125.5,35.2 L 125.6,35.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 126.6,42.4 L 126.7,42.8 L 127.1,42.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 133.6,45.5 L 133.9,45.6 L 134.0,46.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 135.0,52.9 L 135.1,53.2 L 135.5,53.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 141.9,55.9 L 142.3,56.0 L 142.4,56.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 104.2,26.5 L 103.9,26.8 L 103.5,26.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-14' d='M 85.1 35.8
+Q 85.1 35.8, 85.3 35.9
+Q 85.5 36.0, 85.7 36.0
+Q 85.9 36.1, 86.2 36.1
+Q 86.6 36.1, 86.8 35.9
+Q 87.0 35.7, 87.0 35.3
+Q 87.0 35.1, 86.9 35.0
+Q 86.8 34.8, 86.6 34.7
+Q 86.4 34.7, 86.1 34.6
+Q 85.8 34.5, 85.5 34.4
+Q 85.3 34.2, 85.2 34.0
+Q 85.0 33.8, 85.0 33.4
+Q 85.0 32.9, 85.4 32.5
+Q 85.7 32.2, 86.4 32.2
+Q 86.9 32.2, 87.5 32.4
+L 87.4 32.9
+Q 86.8 32.7, 86.5 32.7
+Q 86.0 32.7, 85.8 32.9
+Q 85.6 33.0, 85.6 33.3
+Q 85.6 33.6, 85.7 33.7
+Q 85.8 33.8, 86.0 33.9
+Q 86.2 34.0, 86.5 34.1
+Q 86.8 34.2, 87.1 34.3
+Q 87.3 34.4, 87.5 34.7
+Q 87.6 34.9, 87.6 35.3
+Q 87.6 35.9, 87.2 36.2
+Q 86.8 36.6, 86.2 36.6
+Q 85.8 36.6, 85.5 36.5
+Q 85.2 36.4, 84.9 36.3
+L 85.1 35.8
+' fill='#B84A39'/>
+<path class='atom-17' d='M 86.7 16.6
+Q 86.7 16.6, 86.9 16.7
+Q 87.1 16.7, 87.4 16.8
+Q 87.6 16.8, 87.8 16.8
+Q 88.2 16.8, 88.4 16.6
+Q 88.7 16.4, 88.7 16.1
+Q 88.7 15.9, 88.5 15.7
+Q 88.4 15.6, 88.2 15.5
+Q 88.1 15.4, 87.8 15.3
+Q 87.4 15.2, 87.2 15.1
+Q 86.9 15.0, 86.8 14.8
+Q 86.6 14.6, 86.6 14.2
+Q 86.6 13.6, 87.0 13.3
+Q 87.3 13.0, 88.1 13.0
+Q 88.6 13.0, 89.1 13.2
+L 89.0 13.7
+Q 88.5 13.5, 88.1 13.5
+Q 87.7 13.5, 87.4 13.6
+Q 87.2 13.8, 87.2 14.1
+Q 87.2 14.3, 87.3 14.5
+Q 87.5 14.6, 87.6 14.7
+Q 87.8 14.8, 88.1 14.8
+Q 88.5 15.0, 88.7 15.1
+Q 88.9 15.2, 89.1 15.5
+Q 89.3 15.7, 89.3 16.1
+Q 89.3 16.7, 88.9 17.0
+Q 88.5 17.3, 87.8 17.3
+Q 87.4 17.3, 87.1 17.2
+Q 86.9 17.2, 86.5 17.0
+L 86.7 16.6
+' fill='#B84A39'/>
+</g>
+<text x="504" y="286" font-size="12.5" fill="#B84A39">C8-BTBT</text>
+<text x="504" y="306" font-size="12" font-family="Consolas, monospace" fill="#262626">d = 2.70  |  ⚠ BLOCKED</text>
+<rect x="504" y="318" width="168" height="10" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="504" y="318" width="100.8" height="10" rx="3" fill="#B84A39" opacity="0.82"/>
+<line x1="570.1" y1="315" x2="570.1" y2="331" stroke="#262626" stroke-width="1.4"/>
+<rect x="330" y="354" width="362" height="84" rx="7" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<g transform="translate(336,358) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 82.5,69.1 L 73.4,69.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 81.5,67.3 L 74.5,67.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 73.4,69.1 L 68.9,61.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 68.9,61.2 L 73.4,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 71.0,61.2 L 74.5,55.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 73.4,53.3 L 82.5,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 82.5,53.3 L 87.1,61.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 81.5,55.1 L 85.0,61.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-4 atom-6' d='M 82.5,53.3 L 87.1,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 87.1,45.5 L 96.2,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 96.2,45.5 L 100.7,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 98.3,45.5 L 101.8,51.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 100.7,53.3 L 109.8,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 109.8,53.3 L 114.4,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 108.8,51.5 L 112.3,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 114.4,45.5 L 109.8,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 109.8,37.6 L 100.7,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 108.8,39.4 L 101.8,39.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-6 atom-13' d='M 87.1,45.5 L 82.5,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-6 atom-13' d='M 85.0,45.5 L 81.5,39.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 82.5,37.6 L 87.1,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 87.1,29.7 L 96.2,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 96.2,29.7 L 100.7,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 98.3,29.7 L 101.8,35.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 100.7,37.6 L 109.8,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-17 atom-18' d='M 109.8,37.6 L 114.4,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-17 atom-18' d='M 108.8,35.8 L 112.3,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 114.4,29.7 L 109.8,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-19 atom-20' d='M 109.8,21.8 L 100.7,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-19 atom-20' d='M 108.8,23.6 L 101.8,23.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-14 atom-21' d='M 87.1,29.7 L 82.5,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-14 atom-21' d='M 85.0,29.7 L 81.5,23.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-21 atom-21 atom-22' d='M 82.5,21.8 L 87.1,14.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 87.1,14.0 L 82.5,6.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 85.0,14.0 L 81.5,7.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-23 atom-23 atom-24' d='M 82.5,6.1 L 73.4,6.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-24 atom-24 atom-25' d='M 73.4,6.1 L 68.9,14.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-24 atom-24 atom-25' d='M 74.5,7.9 L 71.0,14.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-25 atom-25 atom-26' d='M 68.9,14.0 L 73.4,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-26 atom-26 atom-27' d='M 73.4,21.8 L 68.9,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-26 atom-26 atom-27' d='M 74.5,23.6 L 71.0,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-27 atom-27 atom-28' d='M 68.9,29.7 L 59.8,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-28 atom-29' d='M 59.8,29.7 L 55.2,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-28 atom-29' d='M 57.7,29.7 L 54.2,23.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-29 atom-29 atom-30' d='M 55.2,21.8 L 46.2,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-30 atom-30 atom-31' d='M 46.2,21.8 L 41.6,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-30 atom-30 atom-31' d='M 47.2,23.6 L 43.7,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-31 atom-31 atom-32' d='M 41.6,29.7 L 46.2,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-32 atom-32 atom-33' d='M 46.2,37.6 L 55.2,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-32 atom-32 atom-33' d='M 47.2,35.8 L 54.2,35.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-33 atom-27 atom-34' d='M 68.9,29.7 L 73.4,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-34 atom-34 atom-35' d='M 73.4,37.6 L 68.9,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-34 atom-34 atom-35' d='M 74.5,39.4 L 71.0,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-35 atom-35 atom-36' d='M 68.9,45.5 L 59.8,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-36 atom-36 atom-37' d='M 59.8,45.5 L 55.2,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-36 atom-36 atom-37' d='M 57.7,45.5 L 54.2,39.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-37 atom-37 atom-38' d='M 55.2,37.6 L 46.2,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-38 atom-38 atom-39' d='M 46.2,37.6 L 41.6,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-38 atom-38 atom-39' d='M 47.2,39.4 L 43.7,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-39 atom-39 atom-40' d='M 41.6,45.5 L 46.2,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-40 atom-40 atom-41' d='M 46.2,53.3 L 55.2,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-40 atom-40 atom-41' d='M 47.2,51.5 L 54.2,51.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-41 atom-5 atom-0' d='M 87.1,61.2 L 82.5,69.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-42 atom-12 atom-7' d='M 100.7,37.6 L 96.2,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-43 atom-34 atom-13' d='M 73.4,37.6 L 82.5,37.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-44 atom-41 atom-36' d='M 55.2,53.3 L 59.8,45.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-45 atom-35 atom-3' d='M 68.9,45.5 L 73.4,53.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-46 atom-20 atom-15' d='M 100.7,21.8 L 96.2,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-47 atom-26 atom-21' d='M 73.4,21.8 L 82.5,21.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-48 atom-33 atom-28' d='M 55.2,37.6 L 59.8,29.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 82.1,69.1 L 82.5,69.1 L 82.8,68.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 73.9,69.1 L 73.4,69.1 L 73.2,68.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 69.1,61.6 L 68.9,61.2 L 69.1,60.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 86.8,60.8 L 87.1,61.2 L 86.8,61.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 100.5,52.9 L 100.7,53.3 L 101.2,53.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 109.4,53.3 L 109.8,53.3 L 110.0,52.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 114.1,45.8 L 114.4,45.5 L 114.1,45.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 110.0,38.0 L 109.8,37.6 L 109.4,37.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 101.2,37.6 L 100.7,37.6 L 100.5,37.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 100.5,37.2 L 100.7,37.6 L 101.2,37.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 109.4,37.6 L 109.8,37.6 L 110.0,37.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 114.1,30.1 L 114.4,29.7 L 114.1,29.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 110.0,22.2 L 109.8,21.8 L 109.4,21.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 101.2,21.8 L 100.7,21.8 L 100.5,22.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 86.8,14.3 L 87.1,14.0 L 86.8,13.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 82.8,6.5 L 82.5,6.1 L 82.1,6.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 73.9,6.1 L 73.4,6.1 L 73.2,6.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 69.1,13.6 L 68.9,14.0 L 69.1,14.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 55.5,22.2 L 55.2,21.8 L 54.8,21.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 46.6,21.8 L 46.2,21.8 L 45.9,22.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 41.8,29.3 L 41.6,29.7 L 41.8,30.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 45.9,37.2 L 46.2,37.6 L 46.6,37.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 54.8,37.6 L 55.2,37.6 L 55.5,38.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 55.5,38.0 L 55.2,37.6 L 54.8,37.6' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 46.6,37.6 L 46.2,37.6 L 45.9,38.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 41.8,45.1 L 41.6,45.5 L 41.8,45.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 45.9,52.9 L 46.2,53.3 L 46.6,53.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 54.8,53.3 L 55.2,53.3 L 55.5,52.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-11' d='M 109.2,37.0 L 109.2,38.2 L 110.4,38.2 L 110.4,37.0 L 109.2,37.0' style='fill:none;stroke:#FF0000;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-12' d='M 100.1,37.0 L 100.1,38.2 L 101.3,38.2 L 101.3,37.0 L 100.1,37.0' style='fill:none;stroke:#FF0000;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-32' d='M 45.5,37.0 L 45.5,38.2 L 46.8,38.2 L 46.8,37.0 L 45.5,37.0' style='fill:none;stroke:#FF0000;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-33' d='M 54.6,37.0 L 54.6,38.2 L 55.9,38.2 L 55.9,37.0 L 54.6,37.0' style='fill:none;stroke:#FF0000;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+</g>
+<text x="504" y="380" font-size="12.5" fill="#B84A39">Rubrene</text>
+<text x="504" y="400" font-size="12" font-family="Consolas, monospace" fill="#262626">d = 4.23  |  ⚠ BLOCKED</text>
+<rect x="504" y="412" width="168" height="10" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<rect x="504" y="412" width="157.9" height="10" rx="3" fill="#B84A39" opacity="0.82"/>
+<line x1="570.1" y1="409" x2="570.1" y2="425" stroke="#262626" stroke-width="1.4"/>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">02e · 5-NN AD Radar on 4 Probe Mols</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 10</span>  </div>  <pre class="code-body" style="font-size:13.0px;"><code>sc_ad = StandardScaler().fit(X_train)
+X_tr_ad = sc_ad.transform(X_train)
+
+nn = NearestNeighbors(n_neighbors=<span class="tok-num">6</span>).fit(X_tr_ad)
+tr_d = nn.kneighbors(X_tr_ad)[<span class="tok-num">0</span>][:, <span class="tok-num">1</span>:].mean(axis=<span class="tok-num">1</span>)
+ad_thresh = np.quantile(tr_d, <span class="tok-num">0.95</span>)
+
+probe_d = nn.kneighbors(
+    sc_ad.transform(X_probes), n_neighbors=<span class="tok-num">5</span>
+)[<span class="tok-num">0</span>].mean(axis=<span class="tok-num">1</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>95% AD threshold = 1.77
+Aspirin : 0.27  | ✓ IN-DOMAIN
+BTBT    : 1.39  | ✓ IN-DOMAIN
+C8-BTBT : 2.70  | ⚠️ OUT-OF-DOMAIN
+Rubrene : 4.23  | ⚠️ OUT-OF-DOMAIN</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">KNOW YOUR LIMITS · </span>Never report blind predictions outside training density—flag d_AD &gt; Q95 (or low Tanimoto / high leverage) before wet-lab synthesis.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Model Persistence &amp; Deployment Traps" data-notes="把训练好的模型交给课题组同事或上线网页时，绝对不能只保存一个裸的 RandomForest 或 Ridge！工程部署有四大暗坑：第一，漏存插补器和缩放器导致新数据尺度全乱；第二，新 CSV 列顺序打乱后直接送入 numpy 数组造成特征错位；第三，没有绑定 AD 适用域校验；第四，scikit-learn 跨大版本加载 pickle 极易报错。最稳妥的做法是用 joblib 把完整 Pipeline、AD 检测器、精确列名表 cols 和当前版本号打包成同一个字典保存。">
+      <h2 class="slide-title">Model Persistence &amp; Deployment Traps</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="206" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">✗ Bare Estimator Trap: joblib.dump(rf) Alone</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Shipping a naked model breaks silently on unscaled or reordered lab tables</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="84" width="132" height="68" rx="7" fill="#FFFFFF" fill-opacity="0.5" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="94.0" y="112" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">New Lab CSV</text>
+<text x="94.0" y="134" text-anchor="middle" font-size="10.5" fill="#666666">NaN / swapped cols</text>
+<line x1="162" y1="118" x2="202" y2="118" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="206" y="84" width="158" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.3"/>
+<text x="285.0" y="112" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">Unscaled Input</text>
+<text x="285.0" y="134" text-anchor="middle" font-size="10.5" fill="#666666">No ColumnTransform</text>
+<line x1="366" y1="118" x2="406" y2="118" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="410" y="84" width="128" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.3"/>
+<text x="474.0" y="112" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">rf.predict()</text>
+<text x="474.0" y="134" text-anchor="middle" font-size="10.5" fill="#666666">No AD check!</text>
+<line x1="540" y1="118" x2="576" y2="118" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="580" y="84" width="112" height="68" rx="7" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.3"/>
+<text x="636.0" y="112" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">Silent Garbage</text>
+<text x="636.0" y="134" text-anchor="middle" font-size="10.5" fill="#666666">Wrong logS!</text>
+<text x="360" y="186" text-anchor="middle" font-size="11.5" fill="#B84A39">Warning: sklearn pickles can also break across major scikit-learn versions!</text>
+<g filter="url(#sh)"><rect x="12" y="230" width="696" height="226" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="255" text-anchor="middle" font-size="14" fill="#1F4E79">✓ Production Bundle: Pipeline + AD + Schema + Version</text>
+<text x="360.0" y="273" text-anchor="middle" font-size="11.5" fill="#666666">Serialize one self-checking bundle with joblib.dump(bundle, &#x27;sol_v1.joblib&#x27;)</text>
+<line x1="28" y1="284" x2="692" y2="284" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="302" width="290" height="134" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="173" y="324" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">bundle = dict(...)</text>
+<line x1="42" y1="334" x2="304" y2="334" stroke="#CBD5E1" stroke-width="1"/>
+<text x="44" y="356" font-size="11" font-family="Consolas, monospace" fill="#262626">"pipe": pipe_deploy (prep + model)</text>
+<text x="44" y="378" font-size="11" font-family="Consolas, monospace" fill="#262626">"sc_ad": sc_ad, "ad_nn": nn</text>
+<text x="44" y="400" font-size="11" font-family="Consolas, monospace" fill="#262626">"thresh": 1.77, "cols": feature_cols</text>
+<text x="44" y="422" font-size="11" font-family="Consolas, monospace" fill="#B84A39">"sklearn": sklearn.__version__</text>
+<line x1="318" y1="369" x2="366" y2="369" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="372" y="326" width="132" height="86" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="438" y="356" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">predict_with_ad</text>
+<text x="438" y="378" text-anchor="middle" font-size="10.5" fill="#666666">1. Enforce df[cols]</text>
+<text x="438" y="396" text-anchor="middle" font-size="10.5" fill="#666666">2. Check d_5NN ≤ 1.77</text>
+<line x1="504" y1="348" x2="544" y2="328" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="550" y="302" width="142" height="56" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="621" y="324" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Aspirin (d=0.27)</text>
+<text x="621" y="344" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">logS = −1.94 ✓</text>
+<line x1="504" y1="390" x2="544" y2="408" stroke="#B84A39" stroke-width="1.4" marker-end="url(#aCoral)"/>
+<rect x="550" y="380" width="142" height="56" rx="7" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1.3"/>
+<text x="621" y="402" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Rubrene (d=4.23)</text>
+<text x="621" y="422" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">BLOCKED ⚠</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">02e · Safe Pipeline + AD Serialization</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">DEPLOY</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">import</span> joblib, sklearn
+pipe_deploy = make_pipeline(
+    SimpleImputer(strategy=<span class="tok-st">&quot;median&quot;</span>),
+    RandomForestRegressor(<span class="tok-num">150</span>, max_features=<span class="tok-st">&quot;sqrt&quot;</span>,
+                          random_state=<span class="tok-num">42</span>),
+).fit(X_train, y_train)
+bundle = {
+    <span class="tok-st">&quot;pipe&quot;</span>: pipe_deploy, <span class="tok-st">&quot;sc_ad&quot;</span>: sc_ad, <span class="tok-st">&quot;ad_nn&quot;</span>: nn,
+    <span class="tok-st">&quot;thresh&quot;</span>: <span class="tok-bi">float</span>(ad_thresh), <span class="tok-st">&quot;cols&quot;</span>: feature_cols,
+    <span class="tok-st">&quot;sklearn&quot;</span>: sklearn.__version__,
+}
+joblib.dump(bundle, <span class="tok-st">&quot;solubility_v1.joblib&quot;</span>)
+<span class="tok-kw">def</span> predict_with_ad(df_new, b):
+    X_in = df_new[b[<span class="tok-st">&quot;cols&quot;</span>]].values  <span class="tok-cm"># enforce schema!</span>
+    d = b[<span class="tok-st">&quot;ad_nn&quot;</span>].kneighbors(b[<span class="tok-st">&quot;sc_ad&quot;</span>].transform(X_in), <span class="tok-num">5</span>)[<span class="tok-num">0</span>]
+    <span class="tok-kw">return</span> b[<span class="tok-st">&quot;pipe&quot;</span>].predict(X_in), d.mean(<span class="tok-num">1</span>) &lt;= b[<span class="tok-st">&quot;thresh&quot;</span>]</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Saved bundle (sklearn 1.8.0)
+Aspirin: logS = -1.94 [IN-DOMAIN, d=0.27]
+Rubrene: BLOCKED      [OUT-OF-DOMAIN, d=4.23 &gt; 1.77]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SHIP THE PIPELINE · </span>Never save a bare estimator without its imputer, scaler, column schema, and AD guardrail—and always record your scikit-learn version.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Module 02 Ladder &amp; Anti-Pitfall Checklist" data-notes="到此，整个第二章监督学习圆满收官！我们一起从 2.34 的哑模型一路打榜到 1.015 的集成树，更重要的是刻下了四条防坑铁律：先封测试集、预处理焊进 Pipeline、按化学家族和尺寸做诚实验证、输出预测必带适用域雷达与完整部署包。请大家完成 02e 随堂练习与 02f 综合通关题，第三章我们将进入无监督学习，探索高维材料空间的降维与聚类！">
+      <h2 class="slide-title">Summary: Module 02 Ladder &amp; Anti-Pitfall Checklist</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · MODEL LADDER</div>
+          <div class="card-heading" style="color:#1F4E79;">AqSolDB RMSE</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Dummy 2.34 → Ridge 1.39</li><li>kNN 1.12 → RBF-SVR 1.05</li><li>RF 1.015 / XGBoost 1.029</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · PIPELINE RULE</div>
+          <div class="card-heading" style="color:#B84A39;">Zero Leakage</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Seal X_test at split 0</li><li>ColumnTransformer + Pipe</li><li>No pre-split .fit() calls</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · HONEST CV</div>
+          <div class="card-heading" style="color:#1F4E79;">Match Physics</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Report 5-Fold Mean ± Std</li><li>GroupKFold for families</li><li>Test size extrapolation</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · AD &amp; DEPLOY</div>
+          <div class="card-heading" style="color:#B84A39;">Safe Guardrails</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>5-NN Q95 radar (d=1.77)</li><li>Block C8-BTBT &amp; Rubrene</li><li>joblib bundle + ver pin</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT · 02F &amp; MODULE 03</span>
+        <span class="next-text">02f_exercises.ipynb (8 capstone problems) → Module 03: Unsupervised Learning (PCA, t-SNE, UMAP &amp; Clustering)</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete Exercises 02e-1 &amp; 02e-2 and 02f_exercises.ipynb to turn leak-free ML validation into muscle memory.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 02e Pipelines, Validation &amp; AD</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

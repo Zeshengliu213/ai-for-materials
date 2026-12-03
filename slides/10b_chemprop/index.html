@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10b · Chemprop &amp; Directed Message Passing (D-MPNN) — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Chemprop &amp; Directed Message Passing (D-MPNN)" data-notes="欢迎来到第 10 章第二节 10b《Chemprop 有向消息传递与科研实战》。我们从 10a 的手写无向图网络跨入 MIT 开发的工业级工具 Chemprop 2.x，消除消息折返震荡，并在同一测试集上完成第 02 到 10 讲的全课程模型总决算。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 10B</div>
+        <h1 class="cover-title">Chemprop &amp; Directed Message Passing (D-MPNN)</h1>
+        <p class="cover-sub">Production Molecular GNNs, 10-Module Course Leaderboard &amp; the Halicin Discovery</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 10b_chemprop.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 10b Roadmap: D-MPNN to Antibiotic Discovery" data-notes="10b 节分为四大板块：先用非回溯矩阵定量证明有向消息传递如何消灭来回震荡；再掌握 Chemprop v2.2 的标准命令行工作流与 splits-file 锁死测试集方法；随后揭晓横跨十讲的八大模型总榜单；最后回到有机半导体与抗生素 Halicin 发现实战。">
+      <h2 class="slide-title">Lecture 10b Roadmap: D-MPNN to Antibiotic Discovery</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">D-MPNN Mechanism</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Undirected tottering</li><li>Directed bond states</li><li>Exclude reverse j→i</li><li>Tr(A²)=10 vs Tr(B²)=0</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Chemprop CLI</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Lock splits (--splits-file)</li><li>1-line chemprop train</li><li>config.toml provenance</li><li>chemprop predict parity</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Course Leaderboard</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>8 models (02a–10b)</li><li>1,896 identical test mols</li><li>Graph wins (1.04–1.05)</li><li>Label noise floor (~0.52)</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">OSCs &amp; Halicin</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>8 organic semiconductors</li><li>C8-BTBT domain warning</li><li>107M ZINC15 funnel</li><li>Halicin Tanimoto proof</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Eliminate undirected tottering with directed bond messages and benchmark all course models fairly on 1,896 molecules.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Why Directed Message Passing (D-MPNN)?" data-notes="第一部分直击 10a 无向消息传递的一个隐蔽数学缺陷：消息在相邻两个原子间反复原路弹跳，浪费感受野并引发震荡。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Why Directed Message Passing (D-MPNN)?</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Moving hidden states from atoms to directed bonds to stop tottering</p>
+        <p class="div-desc">Tottering echoes · h_{v→w} · excluding reverse edge w→v · non-backtracking matrix B</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · D-MPNN Mechanism</div><div class="div-step" >02 · Chemprop CLI</div><div class="div-step" >03 · Course Leaderboard</div><div class="div-step" >04 · OSCs &amp; Halicin</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Eliminating Tottering: Undirected MPNN vs. D-MPNN" data-notes="Chemprop 的核心绝招在于：把隐藏状态从“原子”搬到“有向化学键”上。更新从 i 指向 j 的消息时，只汇集来自其他邻居 k 指向 i 的信息，明确剔除反方向 j 指向 i 的那条边。在噻吩环上算一下转移矩阵平方的迹，无向图有 10 条回声路径，有向图精确为 0！">
+      <h2 class="slide-title">Eliminating Tottering: Undirected MPNN vs. D-MPNN</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Undirected MPNN (10a): Tottering</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Atom states bounce i → j → i back and forth</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<circle cx="98" cy="128" r="22" fill="#F8F1F0" stroke="#B84A39" stroke-width="1.5"/>
+<text x="98" y="133" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#B84A39">i</text>
+<circle cx="244" cy="128" r="22" fill="#FFFFFF" stroke="#262626" stroke-width="1.3"/>
+<text x="244" y="133" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">j</text>
+<path d="M 122 114 Q 171 86 220 114" fill="none" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<path d="M 220 142 Q 171 170 122 142" fill="none" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<text x="171" y="82" text-anchor="middle" font-size="10.5" fill="#B84A39">1. i → j</text>
+<text x="171" y="182" text-anchor="middle" font-size="10.5" fill="#B84A39">2. j → i (echo!)</text>
+<rect x="34" y="192" width="296" height="28" rx="6" fill="#F8F1F0" fill-opacity="0.55" stroke="#B84A39" stroke-width="1"/>
+<text x="182" y="210" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Thiophene Tr(A²) = 10 echoes</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Directed D-MPNN (Chemprop)</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Hidden states live on directed bonds h_{v→w}</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<circle cx="404" cy="128" r="17" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="404" y="132" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">k</text>
+<circle cx="478" cy="128" r="17" fill="#D6E4F0" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="478" y="132" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">i</text>
+<circle cx="552" cy="128" r="17" fill="#FFFFFF" stroke="#262626" stroke-width="1.3"/>
+<text x="552" y="132" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">j</text>
+<line x1="422" y1="128" x2="457" y2="128" stroke="#1F4E79" stroke-width="1.9" marker-end="url(#aNavy)"/>
+<line x1="496" y1="128" x2="531" y2="128" stroke="#1F4E79" stroke-width="1.9" marker-end="url(#aNavy)"/>
+<line x1="534" y1="146" x2="496" y2="146" stroke="#666666" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="515" y="162" text-anchor="middle" font-size="10" fill="#B84A39">j→i blocked ✗</text>
+<g transform="translate(576,74) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 79.7,47.7 L 64.7,27.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 64.7,27.1 L 40.5,34.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 62.8,33.0 L 45.6,38.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 40.5,34.9 L 40.5,56.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 43.6,61.5 L 64.7,68.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-0' d='M 64.7,68.3 L 79.7,47.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-0' d='M 62.8,62.3 L 73.4,47.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 79.0,46.6 L 79.7,47.7 L 79.0,48.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 65.5,28.1 L 64.7,27.1 L 63.5,27.4' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 41.7,34.5 L 40.5,34.9 L 40.5,36.0' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 63.7,68.0 L 64.7,68.3 L 65.5,67.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-3' d='M 38.4 62.9
+Q 38.5 62.9, 38.9 63.1
+Q 39.2 63.2, 39.6 63.3
+Q 39.9 63.4, 40.3 63.4
+Q 41.0 63.4, 41.4 63.1
+Q 41.8 62.7, 41.8 62.2
+Q 41.8 61.8, 41.6 61.5
+Q 41.4 61.3, 41.1 61.1
+Q 40.8 61.0, 40.3 60.8
+Q 39.6 60.7, 39.2 60.5
+Q 38.9 60.3, 38.6 59.9
+Q 38.3 59.5, 38.3 58.9
+Q 38.3 58.0, 38.9 57.4
+Q 39.5 56.8, 40.8 56.8
+Q 41.6 56.8, 42.6 57.2
+L 42.3 58.0
+Q 41.5 57.7, 40.8 57.7
+Q 40.1 57.7, 39.7 58.0
+Q 39.3 58.2, 39.3 58.7
+Q 39.3 59.1, 39.5 59.4
+Q 39.7 59.6, 40.0 59.7
+Q 40.3 59.9, 40.8 60.0
+Q 41.5 60.2, 41.8 60.4
+Q 42.2 60.6, 42.5 61.0
+Q 42.8 61.4, 42.8 62.2
+Q 42.8 63.2, 42.1 63.7
+Q 41.5 64.2, 40.3 64.2
+Q 39.7 64.2, 39.2 64.1
+Q 38.7 63.9, 38.2 63.7
+L 38.4 62.9
+' fill='#1F4E79'/>
+</g>
+<rect x="390" y="192" width="296" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.55" stroke="#1F4E79" stroke-width="1"/>
+<text x="538" y="210" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">Thiophene Tr(B²) = 0 (no echo!)</text>
+<g filter="url(#sh)"><rect x="12" y="246" width="696" height="210" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="274" text-anchor="middle" font-size="14" fill="#1F4E79">Architectural Shift: Atom-Based (10a) vs. Directed Bond-Based (10b)</text>
+<line x1="28" y1="286" x2="692" y2="286" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="36" y="308" font-size="11.5" fill="#666666">Dimension</text>
+<text x="176" y="308" font-size="11.5" fill="#B84A39">Undirected MPNN (10a)</text>
+<text x="408" y="308" font-size="11.5" fill="#1F4E79">Chemprop D-MPNN (10b)</text>
+<line x1="30" y1="316" x2="688" y2="316" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="30" y="328" width="658" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="44" y="346" font-size="11.5" fill="#262626">Hidden state</text>
+<text x="176" y="346" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">h_v on atoms (N nodes)</text>
+<text x="408" y="346" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">h_{v→w} on directed bonds (2E edges)</text>
+<rect x="30" y="366" width="658" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="44" y="384" font-size="11.5" fill="#262626">Message update</text>
+<text x="176" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">All neighbors j ∈ N(i)</text>
+<text x="408" y="384" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">k ∈ N(v) \ {w} (excludes reverse!)</text>
+<rect x="30" y="404" width="658" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="44" y="422" font-size="11.5" fill="#262626">Atom readout</text>
+<text x="176" y="422" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">Directly pool h_v</text>
+<text x="408" y="422" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Sum incoming h_{k→v}, then pool</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">10b · Non-Backtracking Verification</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 07</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>mol_t = Chem.MolFromSmiles(<span class="tok-st">&quot;c1ccsc1&quot;</span>)
+A = Chem.GetAdjacencyMatrix(mol_t).astype(<span class="tok-bi">int</span>)
+
+<span class="tok-cm"># B: (u-&gt;v)-&gt;(w-&gt;x) only if v==w and u!=x</span>
+<span class="tok-kw">for</span> e1, (u, v) <span class="tok-kw">in</span> <span class="tok-bi">enumerate</span>(dir_edges):
+    <span class="tok-kw">for</span> e2, (w, x) <span class="tok-kw">in</span> <span class="tok-bi">enumerate</span>(dir_edges):
+        <span class="tok-kw">if</span> v == w <span class="tok-kw">and</span> u != x:
+            B_dir[e1, e2] = <span class="tok-num">1</span>
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Tr(A^2) =&quot;</span>, np.trace(A @ A))
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Tr(B^2) =&quot;</span>, np.trace(B_dir @ B_dir))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Tr(A^2) = 10  (10 i-&gt;j-&gt;i backtracking echoes!)
+Tr(B^2) = 0   (zero backtracking, pure exploration!)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">NO BACKTRACKING · </span>Storing states on directed bonds h_{i→j} and excluding the reverse edge j→i guarantees every hop explores new chemistry.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Reproducible Chemprop v2.2 CLI Pipeline" data-notes="第二部分展示科研工程化的 Chemprop v2.2 标准工作流：只需两行命令就能完成训练与预测，并用 splits.json 和 config.toml 实现百分百可复现。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Reproducible Chemprop v2.2 CLI Pipeline</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Exact split alignment (--splits-file), training, config.toml, and prediction</p>
+        <p class="div-desc">solubility_clean.csv · splits.json · chemprop train · config.toml · chemprop predict</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · D-MPNN Mechanism</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Chemprop CLI</div><div class="div-step" >03 · Course Leaderboard</div><div class="div-step" >04 · OSCs &amp; Halicin</div></div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Locking Identical Test Splits with --splits-file" data-notes="科研对比打榜的头号铁律是“绝对不能在两套不同测试集上比分数”。如果不传 splits-file，Chemprop 会按自己的种子重新切分数据。所以我们把从 02a 到 10a 一脉相承的 6825、759、1896 索引号导出成 splits.json 严格锁死。">
+      <h2 class="slide-title">Locking Identical Test Splits with --splits-file</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="224" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Fair Benchmarking Protocol: --splits-file Locking</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Every module from 02a through 10b evaluates on the exact same 1,896 test molecules</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="86" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<text x="99" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">solubility.csv</text>
+<text x="99" y="136" text-anchor="middle" font-size="10.5" fill="#666666">9,482 raw rows</text>
+<line x1="172" y1="120" x2="190" y2="120" stroke="#666666" stroke-width="1.5" marker-end="url(#aSlate)"/>
+<rect x="194" y="86" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="265" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">RDKit Filter</text>
+<text x="265" y="136" text-anchor="middle" font-size="10.5" fill="#666666">9,480 valid SMILES</text>
+<line x1="338" y1="120" x2="356" y2="120" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="360" y="86" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="431" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#B84A39">seed=42 Split</text>
+<text x="431" y="136" text-anchor="middle" font-size="10.5" fill="#666666">6825 / 759 / 1896</text>
+<line x1="504" y1="120" x2="522" y2="120" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="526" y="86" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="597" y="114" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">splits.json</text>
+<text x="597" y="136" text-anchor="middle" font-size="10.5" fill="#666666">Locked via --splits-file</text>
+<rect x="34" y="182" width="98" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1"/>
+<text x="83" y="200" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">02a Ridge</text>
+<rect x="144" y="182" width="98" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1"/>
+<text x="193" y="200" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">02c RF</text>
+<rect x="254" y="182" width="98" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1"/>
+<text x="303" y="200" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">05a CountFP</text>
+<rect x="364" y="182" width="98" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1"/>
+<text x="413" y="200" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">07a MLP</text>
+<rect x="474" y="182" width="98" height="28" rx="6" fill="#D6E4F0" fill-opacity="0.48" stroke="#1F4E79" stroke-width="1"/>
+<text x="523" y="200" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">10a MPNN/GAT</text>
+<rect x="584" y="182" width="98" height="28" rx="6" fill="#F8F1F0" fill-opacity="0.48" stroke="#B84A39" stroke-width="1"/>
+<text x="633" y="200" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">10b D-MPNN</text>
+<g filter="url(#sh)"><rect x="12" y="246" width="696" height="210" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="274" text-anchor="middle" font-size="14" fill="#B84A39">Why Default Random Splitting Invalidates Comparisons</text>
+<line x1="28" y1="286" x2="692" y2="286" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="304" width="318" height="134" rx="8" fill="#F8F1F0" fill-opacity="0.38" stroke="#B84A39" stroke-width="1.2"/>
+<text x="189" y="330" text-anchor="middle" font-size="12.5" fill="#B84A39">✗ Chemprop Default (data-seed=0)</text>
+<text x="189" y="356" text-anchor="middle" font-size="11.5" fill="#262626">Generates a brand-new 80/10/10 split</text>
+<text x="189" y="378" text-anchor="middle" font-size="11.5" fill="#262626">Different test molecules from 02a–10a</text>
+<text x="189" y="410" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Apples vs. oranges (uncomparable!)</text>
+<rect x="372" y="304" width="316" height="134" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="530" y="330" text-anchor="middle" font-size="12.5" fill="#1F4E79">✓ Explicit --splits-file splits.json</text>
+<text x="530" y="356" text-anchor="middle" font-size="11.5" fill="#262626">Pins exact [train, val, test] indices</text>
+<text x="530" y="378" text-anchor="middle" font-size="11.5" fill="#262626">Zero data leakage across all 10 modules</text>
+<text x="530" y="410" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">True apples-to-apples leaderboard</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">10b · Exporting Clean Data &amp; Exact Split</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 10–12</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Filter 2 invalid SMILES -&gt; 9,480 molecules</span>
+valid = df[<span class="tok-st">&quot;SMILES&quot;</span>].apply(Chem.MolFromSmiles)
+df = df[valid.notna()].reset_index(drop=<span class="tok-kw">True</span>)
+df[[<span class="tok-st">&quot;SMILES&quot;</span>, <span class="tok-st">&quot;Solubility&quot;</span>]].to_csv(
+    <span class="tok-st">&quot;chemprop_data/solubility_clean.csv&quot;</span>,
+    index=<span class="tok-kw">False</span>,
+)
+<span class="tok-cm"># Same random_state=42 split as 02a–10a</span>
+idx_trv, idx_te = train_test_split(
+    np.arange(<span class="tok-bi">len</span>(df)), test_size=<span class="tok-num">0.2</span>,
+    random_state=<span class="tok-num">42</span>,
+)
+idx_tr, idx_va = train_test_split(
+    idx_trv, test_size=<span class="tok-num">0.1</span>, random_state=<span class="tok-num">42</span>
+)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>9480 molecules written to solubility_clean.csv
+train: 6825  |  val: 759  |  test: 1896 -&gt; splits.json</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">FAIR BENCHMARKING · </span>Never compare models across different random splits—--splits-file locks the exact 1,896 held-out molecules from Module 02a.</div>
+      </div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="One-Command Training &amp; config.toml Reproducibility" data-notes="只需要一行终端命令 chemprop train，它就会自动完成 300 维隐层 D-MPNN 构建、前 2 轮学习率预热到 1e-3 再衰减、验证集早停保存 best.pt，并把包括隐式默认参数在内的全部配置写进 config.toml，写论文写方法部分时直接照抄即可。">
+      <h2 class="slide-title">One-Command Training &amp; config.toml Reproducibility</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="340" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Chemprop v2.2 Training Schedule</text>
+<text x="182.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">2-epoch linear warmup → cosine/linear decay</text>
+<line x1="28" y1="62" x2="336" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="240" x2="324" y2="240" stroke="#262626" stroke-width="1.2"/>
+<line x1="64" y1="240" x2="64" y2="96" stroke="#262626" stroke-width="1.2"/>
+<text x="64.0" y="256" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="81.3" y="256" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="150.7" y="256" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="237.3" y="256" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">20</text>
+<text x="324.0" y="256" text-anchor="middle" font-size="10" font-family="Consolas, monospace" fill="#666666">30</text>
+<text x="58" y="230.5" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#666666">1e-4</text>
+<text x="58" y="117.8" text-anchor="end" font-size="9.5" font-family="Consolas, monospace" fill="#1F4E79">1e-3</text>
+<path d="M 64.0,227.5 L 68.3,199.3 L 72.7,171.1 L 77.0,143.0 L 81.3,114.8 L 85.7,119.8 L 90.0,124.7 L 94.3,129.3 L 98.7,133.8 L 103.0,138.1 L 107.3,142.2 L 111.7,146.1 L 116.0,149.9 L 120.3,153.5 L 124.7,157.0 L 129.0,160.3 L 133.3,163.5 L 137.7,166.6 L 142.0,169.6 L 146.3,172.4 L 150.7,175.1 L 155.0,177.8 L 159.3,180.3 L 163.7,182.7 L 168.0,185.0 L 172.3,187.2 L 176.7,189.3 L 181.0,191.4 L 185.3,193.3 L 189.7,195.2 L 194.0,197.0 L 198.3,198.7 L 202.7,200.4 L 207.0,202.0 L 211.3,203.5 L 215.7,205.0 L 220.0,206.4 L 224.3,207.8 L 228.7,209.1 L 233.0,210.3 L 237.3,211.5 L 241.7,212.7 L 246.0,213.8 L 250.3,214.8 L 254.7,215.8 L 259.0,216.8 L 263.3,217.7 L 267.7,218.6 L 272.0,219.5 L 276.3,220.3 L 280.7,221.1 L 285.0,221.9 L 289.3,222.6 L 293.7,223.3 L 298.0,224.0 L 302.3,224.6 L 306.7,225.2 L 311.0,225.8 L 315.3,226.4 L 319.7,227.0 L 324.0,227.5 L 324.0,240 L 64.0,240 Z" fill="url(#gNavy)"/>
+<path d="M 64.0,227.5 L 68.3,199.3 L 72.7,171.1 L 77.0,143.0 L 81.3,114.8 L 85.7,119.8 L 90.0,124.7 L 94.3,129.3 L 98.7,133.8 L 103.0,138.1 L 107.3,142.2 L 111.7,146.1 L 116.0,149.9 L 120.3,153.5 L 124.7,157.0 L 129.0,160.3 L 133.3,163.5 L 137.7,166.6 L 142.0,169.6 L 146.3,172.4 L 150.7,175.1 L 155.0,177.8 L 159.3,180.3 L 163.7,182.7 L 168.0,185.0 L 172.3,187.2 L 176.7,189.3 L 181.0,191.4 L 185.3,193.3 L 189.7,195.2 L 194.0,197.0 L 198.3,198.7 L 202.7,200.4 L 207.0,202.0 L 211.3,203.5 L 215.7,205.0 L 220.0,206.4 L 224.3,207.8 L 228.7,209.1 L 233.0,210.3 L 237.3,211.5 L 241.7,212.7 L 246.0,213.8 L 250.3,214.8 L 254.7,215.8 L 259.0,216.8 L 263.3,217.7 L 267.7,218.6 L 272.0,219.5 L 276.3,220.3 L 280.7,221.1 L 285.0,221.9 L 289.3,222.6 L 293.7,223.3 L 298.0,224.0 L 302.3,224.6 L 306.7,225.2 L 311.0,225.8 L 315.3,226.4 L 319.7,227.0 L 324.0,227.5" fill="none" stroke="#1F4E79" stroke-width="2.2"/>
+<circle cx="81.3" cy="114.8" r="4" fill="#B84A39"/>
+<text x="91.3" y="116.8" font-size="10" fill="#B84A39">warmup peak (ep 2)</text>
+<text x="194.0" y="274" text-anchor="middle" font-size="11" fill="#262626">Training Epoch (0..30)</text>
+<rect x="30" y="296" width="304" height="38" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="44" y="319" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">best.pt</text>
+<text x="320" y="319" text-anchor="end" font-size="10.5" fill="#666666">Lowest validation RMSE checkpoint</text>
+<rect x="30" y="344" width="304" height="38" rx="6" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.1"/>
+<text x="44" y="367" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">config.toml</text>
+<text x="320" y="367" text-anchor="end" font-size="10.5" fill="#666666">Full hyperparameter provenance</text>
+<rect x="30" y="392" width="304" height="38" rx="6" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="44" y="415" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">test_predictions.csv</text>
+<text x="320" y="415" text-anchor="end" font-size="10.5" fill="#666666">Held-out test predictions</text>
+<g filter="url(#sh)"><rect x="368" y="8" width="340" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">config.toml Defaults &amp; Metrics</text>
+<text x="538.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Logged automatically by Chemprop v2.2.3</text>
+<line x1="384" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="386" y="80" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="98" font-size="11" font-family="Consolas, monospace" fill="#262626">depth</text>
+<text x="678" y="98" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">[3]  (3 bond hops)</text>
+<rect x="386" y="116" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="134" font-size="11" font-family="Consolas, monospace" fill="#262626">message-hidden-dim</text>
+<text x="678" y="134" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">[300]</text>
+<rect x="386" y="152" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="170" font-size="11" font-family="Consolas, monospace" fill="#262626">aggregation</text>
+<text x="678" y="170" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">norm (÷ 100)</text>
+<rect x="386" y="188" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="206" font-size="11" font-family="Consolas, monospace" fill="#262626">activation</text>
+<text x="678" y="206" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">RELU</text>
+<rect x="386" y="224" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="242" font-size="11" font-family="Consolas, monospace" fill="#262626">batch-size</text>
+<text x="678" y="242" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">64</text>
+<rect x="386" y="260" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="278" font-size="11" font-family="Consolas, monospace" fill="#262626">epochs / seed</text>
+<text x="678" y="278" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">30  /  pytorch-seed=0</text>
+<rect x="386" y="296" width="304" height="28" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9"/>
+<text x="398" y="314" font-size="11" font-family="Consolas, monospace" fill="#262626">multi-hot-atom</text>
+<text x="678" y="314" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">V2 featurizer</text>
+<rect x="386" y="344" width="304" height="96" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.3"/>
+<text x="538" y="368" text-anchor="middle" font-size="12" fill="#B84A39">Held-Out Test Metrics (N = 1,896)</text>
+<text x="538" y="394" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#262626">test/rmse = 1.047 logS</text>
+<text x="538" y="416" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">mae = 0.709  |  R² = 0.813</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">10b · Chemprop Train CLI &amp; Outputs</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 15–19</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>chemprop train \
+  -i chemprop_data/solubility_clean.csv \
+  -s SMILES --target-columns Solubility \
+  --task-<span class="tok-bi">type</span> regression \
+  --splits-file chemprop_data/splits.json \
+  --epochs <span class="tok-num">30</span> --pytorch-seed <span class="tok-num">0</span> \
+  --metrics rmse mae r2 \
+  -o chemprop_runs/solubility</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>test/rmse: 1.0469 | test/mae: 0.7087 | test/r2: 0.8126
+Saved: config.toml, model_0/best.pt, test_predictions.csv</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">AUTO-ARCHIVING · </span>Chemprop v2 automatically logs every default hyperparameter into config.toml and checkpoints best.pt on validation loss.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="chemprop predict: Test Set Parity &amp; Performance" data-notes="部署推理同样只需要一行 chemprop predict：输入任意包含 SMILES 列的 CSV 表格，模型加载 best.pt 后按原行序输出预测的 logS。在 1,896 个未见测试分子上，测试 RMSE 达到 1.05、决定系数 R² 为 0.81，与 10a 手写图网络高度一致。">
+      <h2 class="slide-title">chemprop predict: Test Set Parity &amp; Performance</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Chemprop Test Parity Plot (N = 1,896 Held-Out Molecules)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">RMSE = 1.05 logS · MAE = 0.71 logS · R² = 0.81 (matching 10a&#x27;s custom GNN)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="112" y1="386" x2="438" y2="386" stroke="#262626" stroke-width="1.3"/>
+<line x1="112" y1="386" x2="112" y2="92" stroke="#262626" stroke-width="1.3"/>
+<line x1="122.9" y1="92" x2="122.9" y2="386" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<line x1="112" y1="376.2" x2="438" y2="376.2" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<text x="122.9" y="404" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-12</text>
+<text x="104" y="380.2" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-12</text>
+<line x1="209.8" y1="92" x2="209.8" y2="386" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<line x1="112" y1="297.8" x2="438" y2="297.8" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<text x="209.8" y="404" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-8</text>
+<text x="104" y="301.8" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-8</text>
+<line x1="296.7" y1="92" x2="296.7" y2="386" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<line x1="112" y1="219.4" x2="438" y2="219.4" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<text x="296.7" y="404" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-4</text>
+<text x="104" y="223.4" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-4</text>
+<line x1="383.7" y1="92" x2="383.7" y2="386" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<line x1="112" y1="141.0" x2="438" y2="141.0" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<text x="383.7" y="404" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="104" y="145.0" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0</text>
+<line x1="427.1" y1="92" x2="427.1" y2="386" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<line x1="112" y1="101.8" x2="438" y2="101.8" stroke="#CBD5E1" stroke-width="0.6" stroke-dasharray="3 3"/>
+<text x="427.1" y="404" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="104" y="105.8" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2</text>
+<circle cx="265.9" cy="269.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="284.8" cy="221.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="282.0" cy="234.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="334.4" cy="173.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="308.6" cy="208.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="327.4" cy="176.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="363.2" cy="179.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="364.0" cy="174.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="344.8" cy="191.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="298.5" cy="219.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="283.3" cy="231.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="280.3" cy="207.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="303.9" cy="230.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="318.5" cy="199.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="272.5" cy="257.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="264.4" cy="268.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="336.4" cy="198.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="228.5" cy="296.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="312.2" cy="202.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="342.4" cy="196.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="271.8" cy="245.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="265.4" cy="232.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="283.1" cy="198.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="353.5" cy="184.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="314.6" cy="240.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="227.6" cy="276.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="299.9" cy="214.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="371.8" cy="139.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="370.2" cy="162.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="352.6" cy="191.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="309.2" cy="190.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="228.9" cy="247.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="329.6" cy="195.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="312.3" cy="199.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="324.9" cy="188.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="398.2" cy="101.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="330.3" cy="202.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="334.9" cy="195.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="351.3" cy="177.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="308.2" cy="194.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="287.9" cy="228.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="284.2" cy="216.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="359.4" cy="152.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="346.3" cy="142.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="296.6" cy="219.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="378.7" cy="160.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="330.3" cy="197.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="254.1" cy="282.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="351.4" cy="197.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="314.1" cy="200.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="254.7" cy="244.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="346.8" cy="130.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="303.8" cy="187.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="301.5" cy="198.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="350.6" cy="148.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="211.5" cy="292.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="257.2" cy="256.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="299.9" cy="227.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="333.5" cy="191.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="287.8" cy="182.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="271.3" cy="240.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="268.5" cy="249.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="315.2" cy="201.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="354.8" cy="157.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="248.6" cy="243.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="217.1" cy="259.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="306.2" cy="231.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="302.0" cy="228.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="275.6" cy="236.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="351.7" cy="173.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="361.3" cy="142.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="292.9" cy="242.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="303.9" cy="198.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="349.6" cy="180.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="299.6" cy="202.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="250.9" cy="262.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="317.7" cy="226.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="275.9" cy="209.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="337.3" cy="179.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="295.8" cy="252.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="311.6" cy="191.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="347.0" cy="196.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="314.8" cy="204.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="289.4" cy="221.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="270.8" cy="260.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="407.1" cy="112.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="376.4" cy="166.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="245.9" cy="223.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="268.5" cy="227.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="350.3" cy="166.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="291.7" cy="214.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="321.8" cy="160.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="361.8" cy="186.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="327.5" cy="207.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="314.6" cy="214.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="297.4" cy="193.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="316.8" cy="181.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="340.4" cy="181.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="407.8" cy="127.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="374.3" cy="188.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="311.1" cy="177.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="366.9" cy="167.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="326.9" cy="190.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="247.0" cy="258.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="315.7" cy="189.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="370.8" cy="164.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="291.3" cy="217.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="367.9" cy="160.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="305.7" cy="218.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="322.4" cy="207.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="261.5" cy="234.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="422.8" cy="114.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="343.7" cy="166.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="371.5" cy="132.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="298.4" cy="237.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="247.9" cy="286.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="381.6" cy="159.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="285.5" cy="200.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="403.7" cy="136.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="312.5" cy="237.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="402.3" cy="106.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="284.6" cy="215.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="232.9" cy="291.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="356.0" cy="186.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="317.7" cy="198.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="320.9" cy="207.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="373.5" cy="160.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="277.0" cy="220.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="256.4" cy="245.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="262.7" cy="214.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="237.0" cy="263.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="230.7" cy="237.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="256.8" cy="256.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="272.4" cy="255.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="298.1" cy="253.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="260.4" cy="259.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="313.6" cy="201.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="357.6" cy="152.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="308.5" cy="271.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="340.1" cy="183.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="273.2" cy="251.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="332.9" cy="175.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="341.3" cy="191.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="285.2" cy="218.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="240.3" cy="223.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="306.9" cy="205.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="315.2" cy="205.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="386.2" cy="130.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="294.0" cy="212.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="395.4" cy="145.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="194.1" cy="322.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="297.7" cy="221.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="288.2" cy="253.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="293.3" cy="214.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="285.7" cy="213.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="309.5" cy="205.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="393.0" cy="109.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="304.1" cy="231.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="370.5" cy="152.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="306.8" cy="207.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="316.8" cy="222.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="193.9" cy="283.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="315.7" cy="186.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="341.3" cy="161.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="255.1" cy="250.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="281.1" cy="215.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="269.0" cy="248.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="415.8" cy="101.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="262.6" cy="207.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="275.4" cy="228.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="177.0" cy="301.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="233.0" cy="283.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="321.0" cy="197.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="247.6" cy="259.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="174.4" cy="302.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="296.2" cy="242.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="315.5" cy="168.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="323.6" cy="191.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="328.5" cy="171.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="280.3" cy="218.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="422.8" cy="126.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="282.9" cy="189.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="332.1" cy="168.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="247.6" cy="279.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="279.6" cy="228.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="235.0" cy="265.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="320.9" cy="212.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="290.6" cy="179.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="260.9" cy="265.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="211.5" cy="250.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="337.6" cy="216.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="350.8" cy="149.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="351.8" cy="184.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="306.3" cy="250.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="345.0" cy="174.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="355.9" cy="162.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="336.3" cy="202.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="382.0" cy="131.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="303.5" cy="241.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="321.9" cy="175.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="236.9" cy="248.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="415.4" cy="101.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="275.4" cy="238.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="328.8" cy="174.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="344.1" cy="190.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="273.1" cy="217.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="311.3" cy="199.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="347.6" cy="161.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="309.2" cy="229.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="299.0" cy="204.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="298.5" cy="206.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="279.2" cy="199.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="306.0" cy="214.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="332.7" cy="191.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="337.2" cy="172.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="368.9" cy="151.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="317.6" cy="246.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="289.8" cy="225.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="356.9" cy="153.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="332.7" cy="194.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="365.1" cy="198.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="325.0" cy="200.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="342.2" cy="181.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="335.3" cy="204.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="352.1" cy="172.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="267.9" cy="257.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="311.0" cy="208.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="325.1" cy="192.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="401.1" cy="104.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="312.8" cy="196.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="339.0" cy="159.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="307.6" cy="203.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="214.4" cy="298.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="378.0" cy="176.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="349.9" cy="160.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="378.1" cy="184.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="249.2" cy="280.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="330.4" cy="173.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="325.1" cy="209.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="239.0" cy="280.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="339.5" cy="152.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="286.4" cy="239.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="340.8" cy="171.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="234.4" cy="262.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="272.9" cy="230.9" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="281.4" cy="226.2" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="241.1" cy="238.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="319.2" cy="171.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="381.2" cy="169.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="315.5" cy="173.0" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="347.7" cy="181.6" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="389.3" cy="149.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="343.9" cy="167.5" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="298.1" cy="224.8" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="221.7" cy="289.1" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="334.0" cy="159.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="300.4" cy="223.7" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="294.0" cy="257.3" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="352.7" cy="235.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<circle cx="343.8" cy="174.4" r="2.4" fill="#1F4E79" fill-opacity="0.45"/>
+<line x1="122.9" y1="376.2" x2="427.1" y2="101.8" stroke="#B84A39" stroke-width="2.0" stroke-dasharray="5 3"/>
+<line x1="144.6" y1="376.2" x2="427.1" y2="121.4" stroke="#666666" stroke-width="1.0" stroke-dasharray="2 3"/>
+<line x1="122.9" y1="356.6" x2="405.4" y2="101.8" stroke="#666666" stroke-width="1.0" stroke-dasharray="2 3"/>
+<text x="275.0" y="424" text-anchor="middle" font-size="11.5" fill="#262626">Measured logS (log mol/L)</text>
+<text x="58" y="239.0" text-anchor="middle" font-size="11.5" fill="#262626" transform="rotate(-90 58 239.0)">Predicted logS</text>
+<rect x="466" y="102" width="218" height="132" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="575" y="130" text-anchor="middle" font-size="13" fill="#1F4E79">Chemprop v2.2 Parity</text>
+<line x1="484" y1="140" x2="666" y2="140" stroke="#CBD5E1" stroke-width="1"/>
+<text x="575" y="166" text-anchor="middle" font-size="13.5" font-family="Consolas, monospace" fill="#262626">RMSE = 1.05 logS</text>
+<text x="575" y="190" text-anchor="middle" font-size="13.5" font-family="Consolas, monospace" fill="#1F4E79">R²   = 0.81</text>
+<text x="575" y="214" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#666666">MAE  = 0.71 logS</text>
+<rect x="466" y="254" width="218" height="132" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="575" y="282" text-anchor="middle" font-size="12.5" fill="#B84A39">Production Advantages</text>
+<line x1="484" y1="292" x2="666" y2="292" stroke="#CBD5E1" stroke-width="1"/>
+<text x="484" y="316" font-size="11.5" fill="#262626">· Row-aligned SMILES inference</text>
+<text x="484" y="338" font-size="11.5" fill="#262626">· Auto target scaling &amp; LR decay</text>
+<text x="484" y="360" font-size="11.5" fill="#262626">· Ensemble / RDKit concat ready</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">10b · Out-of-Sample Prediction</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 21–24</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>chemprop predict \
+  -i chemprop_data/test_smiles.csv -s SMILES \
+  --model-paths chemprop_runs/sol/best.pt \
+  -o chemprop_runs/sol/test_pred.csv
+
+<span class="tok-cm"># Evaluate against held-out ground truth</span>
+rmse = np.sqrt(np.mean((y_true - y_pred) ** <span class="tok-num">2</span>))
+ss_res = np.<span class="tok-bi">sum</span>((y_true - y_pred) ** <span class="tok-num">2</span>)
+ss_tot = np.<span class="tok-bi">sum</span>((y_true - y_true.mean()) ** <span class="tok-num">2</span>)
+r2 = <span class="tok-num">1.0</span> - ss_res / ss_tot</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>chemprop test RMSE = 1.05,  R^2 = 0.81
+(Matches 10a custom PyTorch MPNN/GAT ~1.04–1.06)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRODUCTION INFERENCE · </span>chemprop predict scores any clean SMILES CSV in row order using best.pt—matching 10a&#x27;s custom PyTorch GNN.</div>
+      </div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · 10-Module Course Leaderboard" data-notes="第三部分迎来了全课程最震撼的同台大决算：把从第 2 讲到第 10 讲的八种经典机器学习与深度学习方法，全部放在这 1,896 个分子上统一算账。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">10-Module Course Leaderboard</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Apples-to-apples showdown from Dummy baseline (02a) to Chemprop (10b)</p>
+        <p class="div-desc">Dummy 2.42 · Ridge 1.64 · kNN/SVR 1.24 · RF/MLP 1.17 · RF+FP 1.11 · GNNs 1.04–1.05</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · D-MPNN Mechanism</div><div class="div-step" >02 · Chemprop CLI</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Course Leaderboard</div><div class="div-step" >04 · OSCs &amp; Halicin</div></div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Grand Leaderboard: 02a Baseline to 10b D-MPNN" data-notes="看这张横跨十讲的总榜单：在只用 17 个人工描述符时，无论换树模型还是 MLP，误差都卡死在 1.17；加入计数摩根指纹后降到 1.11；而无需人工设计特征的图神经网络直接突破到 1.04 到 1.05。但也要清醒看到：受限于数据库约 0.52 的实验测量噪声天花板，没有模型能降到零。">
+      <h2 class="slide-title">Grand Leaderboard: 02a Baseline to 10b D-MPNN</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">10-Module Grand Leaderboard on AqSolDB (1,896 Test Molecules)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Every model from Module 02a through 10b evaluated on the identical split</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="212" y="76" width="80.8" height="328" fill="#F8F1F0" fill-opacity="0.45"/>
+<line x1="292.8" y1="76" x2="292.8" y2="404" stroke="#B84A39" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="296.8" y="92" font-size="10.5" fill="#B84A39">Exp. Noise Floor (~0.52 logS)</text>
+<text x="202" y="120" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Dummy Mean (02a)</text>
+<rect x="212" y="106" width="376.2" height="22" rx="4" fill="#666666" fill-opacity="0.82"/>
+<text x="220" y="121" font-size="10" fill="#FFFFFF">—</text>
+<text x="596.2" y="121" font-size="12" font-family="Consolas, monospace" fill="#666666">2.42</text>
+<text x="202" y="158" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Linear / Ridge (02a)</text>
+<rect x="212" y="144" width="255.0" height="22" rx="4" fill="#666666" fill-opacity="0.82"/>
+<text x="220" y="159" font-size="10" fill="#FFFFFF">17 RDKit desc</text>
+<text x="475.0" y="159" font-size="12" font-family="Consolas, monospace" fill="#666666">1.64</text>
+<text x="202" y="196" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">kNN / RBF-SVR (02b)</text>
+<rect x="212" y="182" width="192.8" height="22" rx="4" fill="#5B84B1" fill-opacity="0.82"/>
+<text x="220" y="197" font-size="10" fill="#FFFFFF">17 RDKit desc</text>
+<text x="412.8" y="197" font-size="12" font-family="Consolas, monospace" fill="#5B84B1">1.24</text>
+<text x="202" y="234" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">RF / XGBoost (02c)</text>
+<rect x="212" y="220" width="181.9" height="22" rx="4" fill="#5B84B1" fill-opacity="0.82"/>
+<text x="220" y="235" font-size="10" fill="#FFFFFF">17 RDKit desc</text>
+<text x="401.9" y="235" font-size="12" font-family="Consolas, monospace" fill="#5B84B1">1.17</text>
+<text x="202" y="272" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Feedforward MLP (07a)</text>
+<rect x="212" y="258" width="181.9" height="22" rx="4" fill="#5B84B1" fill-opacity="0.82"/>
+<text x="220" y="273" font-size="10" fill="#FFFFFF">17 RDKit desc</text>
+<text x="401.9" y="273" font-size="12" font-family="Consolas, monospace" fill="#5B84B1">1.17</text>
+<text x="202" y="310" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">RF + Count FP (05a)</text>
+<rect x="212" y="296" width="172.6" height="22" rx="4" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="220" y="311" font-size="10" fill="#FFFFFF">Desc + Morgan FP</text>
+<text x="392.6" y="311" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">1.11</text>
+<text x="202" y="348" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Hand MPNN / GAT (10a)</text>
+<rect x="212" y="334" width="161.7" height="22" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="220" y="349" font-size="10" fill="#FFFFFF">2D Mol Graph</text>
+<text x="381.7" y="349" font-size="12" font-family="Consolas, monospace" fill="#B84A39">1.04</text>
+<text x="202" y="386" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Chemprop D-MPNN (10b)</text>
+<rect x="212" y="372" width="163.2" height="22" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="220" y="387" font-size="10" fill="#FFFFFF">Directed Bonds</text>
+<text x="383.2" y="387" font-size="12" font-family="Consolas, monospace" fill="#B84A39">1.05</text>
+<text x="360" y="434" text-anchor="middle" font-size="11.5" fill="#666666">Test RMSE (logS) ↓ · Graph models break the 1.11 descriptor ceiling without manual features</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">10b · Full-Course AqSolDB Benchmark</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 26</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Same 1,896 test mols across Modules 02–10:</span>
+results = pd.DataFrame([
+    (<span class="tok-st">&quot;Dummy Mean (02a)&quot;</span>,      <span class="tok-st">&quot;—&quot;</span>,         <span class="tok-num">2.42</span>),
+    (<span class="tok-st">&quot;Linear / Ridge (02a)&quot;</span>,  <span class="tok-st">&quot;17 RDKit&quot;</span>,  <span class="tok-num">1.64</span>),
+    (<span class="tok-st">&quot;kNN / RBF-SVR (02b)&quot;</span>,   <span class="tok-st">&quot;17 RDKit&quot;</span>,  <span class="tok-num">1.24</span>),
+    (<span class="tok-st">&quot;RF / XGB / MLP (02/07)&quot;</span>,<span class="tok-st">&quot;17 RDKit&quot;</span>,  <span class="tok-num">1.17</span>),
+    (<span class="tok-st">&quot;RF + Count FP (05a)&quot;</span>,   <span class="tok-st">&quot;Desc + FP&quot;</span>, <span class="tok-num">1.11</span>),
+    (<span class="tok-st">&quot;Hand MPNN / GAT (10a)&quot;</span>, <span class="tok-st">&quot;Mol Graph&quot;</span>, <span class="tok-num">1.04</span>),
+    (<span class="tok-st">&quot;Chemprop D-MPNN (10b)&quot;</span>, <span class="tok-st">&quot;Dir Bonds&quot;</span>, <span class="tok-num">1.05</span>),
+])</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Graph models reach 1.04–1.05 without manual feature tuning.
+Experimental label RMS noise floor ≈ 0.52 logS (Mod 01)!</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">DIMINISHING RETURNS · </span>GNNs win (1.04–1.05) without manual descriptors, yet experimental logS noise (~0.52) caps how low any model can go.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Organic Semiconductors &amp; Halicin" data-notes="第四部分把模型带回材料与药物发现最前沿：先检验有机半导体溶解度预测的适用域边界，再完整复盘 Cell 2020 封面成果 Halicin 是如何融合全课程技术发现全新抗生素的。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Organic Semiconductors &amp; Halicin</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Domain boundaries on π-conjugated molecules and Cell 2020 scaffold hopping</p>
+        <p class="div-desc">8 organic semiconductors · BTBT vs C8-BTBT · ZINC15 107M screen · Halicin Tanimoto</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · D-MPNN Mechanism</div><div class="div-step" >02 · Chemprop CLI</div><div class="div-step" >03 · Course Leaderboard</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · OSCs &amp; Halicin</div></div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Organic Semiconductor Predictions &amp; Domain Limits" data-notes="把模型用来预测 8 种经典有机半导体：噻吩预测负 1.43 与实测负 1.45 极度吻合；咔唑偏差稍大。更值得注意的是 BTBT 接上两条长辛基链变成 C8-BTBT 后，水溶解度预测如期从负 6.35 跌到负 7.49——由于水溶数据库里极少含长链稠环分子，这个数字只能做定性参考。">
+      <h2 class="slide-title">Organic Semiconductor Predictions &amp; Domain Limits</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="392" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="208.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Chemprop Predictions on 8 Organic Semiconductors</text>
+<text x="208.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Predicted logS (NAVY) vs. AqSolDB measured (CORAL dots)</text>
+<line x1="28" y1="62" x2="388" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="140" y="101" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">thiophene</text>
+<rect x="148" y="88" width="35.3" height="18" rx="4" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="191.8" y="101" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">-1.43</text>
+<circle cx="183.8" cy="97" r="4" fill="#FFFFFF" stroke="#B84A39" stroke-width="2"/>
+<text x="190.8" y="114" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">meas -1.45</text>
+<text x="140" y="143" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">EDOT</text>
+<rect x="148" y="130" width="47.9" height="18" rx="4" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="201.9" y="143" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">-1.94</text>
+<text x="140" y="185" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">carbazole</text>
+<rect x="148" y="172" width="110.2" height="18" rx="4" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="252.2" y="185" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#FFFFFF">-4.46</text>
+<circle cx="276.7" cy="181" r="4" fill="#FFFFFF" stroke="#B84A39" stroke-width="2"/>
+<text x="283.7" y="198" font-size="9.5" font-family="Consolas, monospace" fill="#B84A39">meas -5.21</text>
+<text x="140" y="227" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">triphenylamine</text>
+<rect x="148" y="214" width="111.7" height="18" rx="4" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="265.7" y="227" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">-4.52</text>
+<text x="140" y="269" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">3-hexylthiophene</text>
+<rect x="148" y="256" width="121.8" height="18" rx="4" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="275.8" y="269" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">-4.93</text>
+<text x="140" y="311" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">BTBT</text>
+<rect x="148" y="298" width="156.9" height="18" rx="4" fill="#B84A39" fill-opacity="0.78"/>
+<text x="310.9" y="311" font-size="11" font-family="Consolas, monospace" fill="#B84A39">-6.35</text>
+<text x="140" y="353" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">pentacene</text>
+<rect x="148" y="340" width="183.3" height="18" rx="4" fill="#B84A39" fill-opacity="0.78"/>
+<text x="337.3" y="353" font-size="11" font-family="Consolas, monospace" fill="#B84A39">-7.42</text>
+<text x="140" y="395" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#262626">C8-BTBT</text>
+<rect x="148" y="382" width="185.0" height="18" rx="4" fill="#B84A39" fill-opacity="0.78"/>
+<text x="339.0" y="395" font-size="11" font-family="Consolas, monospace" fill="#B84A39">-7.49</text>
+<text x="208" y="438" text-anchor="middle" font-size="10.5" fill="#666666">Side chains drop solubility: BTBT (-6.35) → C8-BTBT (-7.49)</text>
+<g filter="url(#sh)"><rect x="418" y="8" width="290" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="563.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Side-Chain Drop &amp; Domain Alert</text>
+<text x="563.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Sparse long-chain fused rings in water data</text>
+<line x1="434" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="563" y="84" text-anchor="middle" font-size="11.5" fill="#1F4E79">BTBT Core (pred: −6.35)</text>
+<g transform="translate(456,88) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 32.2,52.3 L 37.2,28.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 37.5,50.5 L 41.3,32.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 37.2,28.8 L 60.0,21.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 60.0,21.3 L 77.9,37.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 58.9,26.8 L 72.6,39.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 77.9,37.4 L 72.9,60.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 72.9,60.8 L 50.1,68.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 68.8,57.1 L 51.2,62.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-4 atom-6' d='M 72.9,60.8 L 90.7,71.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 96.7,70.1 L 111.5,56.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 111.5,56.7 L 135.4,54.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 135.4,54.2 L 153.2,70.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 140.7,52.5 L 154.4,64.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 153.2,70.2 L 176.1,62.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 176.1,62.8 L 181.0,39.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 171.9,59.1 L 175.7,41.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 181.0,39.3 L 163.1,23.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 163.1,23.2 L 140.3,30.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 162.0,28.7 L 144.5,34.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 140.3,30.7 L 122.5,20.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 116.6,21.4 L 101.7,34.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-5 atom-0' d='M 50.1,68.3 L 32.2,52.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-15 atom-7' d='M 101.7,34.8 L 111.5,56.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-15 atom-7' d='M 98.8,40.0 L 105.7,55.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-15 atom-3' d='M 101.7,34.8 L 77.9,37.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-13 atom-8' d='M 140.3,30.7 L 135.4,54.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 32.5,51.1 L 32.2,52.3 L 33.1,53.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 36.9,30.0 L 37.2,28.8 L 38.3,28.4' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 58.9,21.7 L 60.0,21.3 L 60.9,22.1' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 51.2,67.9 L 50.1,68.3 L 49.2,67.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 152.4,69.4 L 153.2,70.2 L 154.4,69.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 174.9,63.1 L 176.1,62.8 L 176.3,61.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 180.8,40.4 L 181.0,39.3 L 180.1,38.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 164.0,24.0 L 163.1,23.2 L 162.0,23.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-6' d='M 91.8 75.1
+Q 91.9 75.2, 92.2 75.3
+Q 92.5 75.4, 92.8 75.5
+Q 93.2 75.6, 93.5 75.6
+Q 94.2 75.6, 94.6 75.3
+Q 94.9 75.0, 94.9 74.4
+Q 94.9 74.1, 94.7 73.8
+Q 94.6 73.6, 94.3 73.5
+Q 94.0 73.3, 93.5 73.2
+Q 92.9 73.0, 92.5 72.8
+Q 92.2 72.7, 91.9 72.3
+Q 91.7 71.9, 91.7 71.3
+Q 91.7 70.5, 92.2 70.0
+Q 92.8 69.4, 94.0 69.4
+Q 94.8 69.4, 95.7 69.8
+L 95.4 70.5
+Q 94.6 70.2, 94.0 70.2
+Q 93.4 70.2, 93.0 70.5
+Q 92.6 70.7, 92.6 71.2
+Q 92.6 71.6, 92.8 71.8
+Q 93.0 72.0, 93.3 72.1
+Q 93.6 72.3, 94.0 72.4
+Q 94.6 72.6, 95.0 72.8
+Q 95.4 73.0, 95.6 73.4
+Q 95.9 73.8, 95.9 74.4
+Q 95.9 75.4, 95.3 75.9
+Q 94.6 76.4, 93.6 76.4
+Q 93.0 76.4, 92.5 76.2
+Q 92.1 76.1, 91.5 75.9
+L 91.8 75.1
+' fill='#1F4E79'/>
+<path class='atom-14' d='M 117.6 21.1
+Q 117.7 21.1, 118.0 21.2
+Q 118.3 21.4, 118.7 21.4
+Q 119.0 21.5, 119.4 21.5
+Q 120.0 21.5, 120.4 21.2
+Q 120.8 20.9, 120.8 20.3
+Q 120.8 20.0, 120.6 19.7
+Q 120.4 19.5, 120.1 19.4
+Q 119.8 19.3, 119.3 19.1
+Q 118.7 18.9, 118.4 18.8
+Q 118.0 18.6, 117.7 18.2
+Q 117.5 17.9, 117.5 17.2
+Q 117.5 16.4, 118.1 15.9
+Q 118.7 15.3, 119.8 15.3
+Q 120.6 15.3, 121.5 15.7
+L 121.3 16.5
+Q 120.5 16.1, 119.8 16.1
+Q 119.2 16.1, 118.8 16.4
+Q 118.4 16.7, 118.5 17.1
+Q 118.5 17.5, 118.6 17.7
+Q 118.8 17.9, 119.1 18.1
+Q 119.4 18.2, 119.8 18.3
+Q 120.5 18.5, 120.8 18.7
+Q 121.2 18.9, 121.4 19.3
+Q 121.7 19.7, 121.7 20.3
+Q 121.7 21.3, 121.1 21.8
+Q 120.5 22.3, 119.4 22.3
+Q 118.8 22.3, 118.3 22.2
+Q 117.9 22.0, 117.4 21.8
+L 117.6 21.1
+' fill='#1F4E79'/>
+</g>
+<line x1="563" y1="184" x2="563" y2="210" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<text x="563" y="226" text-anchor="middle" font-size="11.5" fill="#B84A39">C8-BTBT (pred: −7.49 ≈ 3×10⁻⁸ M)</text>
+<g transform="translate(430,230) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 21.3,41.6 L 30.0,48.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 30.0,48.6 L 40.5,44.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 40.5,44.6 L 49.2,51.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 49.2,51.6 L 59.7,47.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 59.7,47.6 L 68.5,54.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 68.5,54.7 L 78.9,50.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 78.9,50.6 L 87.7,57.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 87.7,57.7 L 98.2,53.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 98.2,53.6 L 99.9,42.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 100.6,52.7 L 101.9,44.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 99.9,42.5 L 110.4,38.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 110.4,38.5 L 119.1,45.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 110.0,41.1 L 116.7,46.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 119.1,45.6 L 117.4,56.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 117.4,56.7 L 106.9,60.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 115.4,55.0 L 107.3,58.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-12 atom-14' d='M 117.4,56.7 L 125.7,60.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 129.1,60.0 L 135.3,53.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 135.3,53.8 L 146.4,52.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 146.4,52.0 L 155.2,59.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 148.9,51.1 L 155.6,56.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-17 atom-18' d='M 155.2,59.1 L 165.7,55.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 165.7,55.0 L 167.4,43.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 163.6,53.4 L 165.0,44.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-19 atom-20' d='M 167.4,43.9 L 177.9,39.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-20 atom-21' d='M 177.9,39.9 L 186.6,46.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-21 atom-21 atom-22' d='M 186.6,46.9 L 197.1,42.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 197.1,42.9 L 205.8,50.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-23 atom-23 atom-24' d='M 205.8,50.0 L 216.3,45.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-24 atom-24 atom-25' d='M 216.3,45.9 L 225.1,53.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-25 atom-25 atom-26' d='M 225.1,53.0 L 235.5,48.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-26 atom-26 atom-27' d='M 235.5,48.9 L 244.3,56.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-27 atom-19 atom-28' d='M 167.4,43.9 L 158.7,36.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-28 atom-29' d='M 158.7,36.9 L 148.2,40.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-28 atom-28 atom-29' d='M 158.3,39.4 L 150.2,42.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-29 atom-29 atom-30' d='M 148.2,40.9 L 139.9,36.7' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-30 atom-30 atom-31' d='M 136.4,37.6 L 130.2,43.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-31 atom-13 atom-8' d='M 106.9,60.7 L 98.2,53.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-32 atom-31 atom-15' d='M 130.2,43.8 L 135.3,53.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-32 atom-31 atom-15' d='M 129.0,46.3 L 132.6,53.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-33 atom-31 atom-11' d='M 130.2,43.8 L 119.1,45.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-34 atom-29 atom-16' d='M 148.2,40.9 L 146.4,52.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 29.6,48.3 L 30.0,48.6 L 30.5,48.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 40.0,44.8 L 40.5,44.6 L 40.9,44.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 48.8,51.3 L 49.2,51.6 L 49.8,51.4' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 59.2,47.8 L 59.7,47.6 L 60.2,48.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 68.0,54.3 L 68.5,54.7 L 69.0,54.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 78.4,50.8 L 78.9,50.6 L 79.4,51.0' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 87.2,57.3 L 87.7,57.7 L 88.2,57.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 99.8,43.1 L 99.9,42.5 L 100.4,42.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 109.9,38.7 L 110.4,38.5 L 110.8,38.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 107.4,60.5 L 106.9,60.7 L 106.5,60.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 154.7,58.7 L 155.2,59.1 L 155.7,58.9' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 165.1,55.2 L 165.7,55.0 L 165.7,54.5' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 177.4,40.1 L 177.9,39.9 L 178.3,40.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 186.2,46.6 L 186.6,46.9 L 187.1,46.7' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 196.6,43.1 L 197.1,42.9 L 197.5,43.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 205.4,49.6 L 205.8,50.0 L 206.4,49.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 215.8,46.1 L 216.3,45.9 L 216.8,46.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 224.6,52.6 L 225.1,53.0 L 225.6,52.8' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 235.0,49.1 L 235.5,48.9 L 236.0,49.3' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 159.1,37.2 L 158.7,36.9 L 158.1,37.1' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-14' d='M 126.2 63.2
+Q 126.3 63.2, 126.5 63.3
+Q 126.6 63.4, 126.9 63.4
+Q 127.1 63.5, 127.3 63.5
+Q 127.7 63.5, 127.9 63.3
+Q 128.2 63.1, 128.2 62.8
+Q 128.2 62.5, 128.1 62.4
+Q 127.9 62.2, 127.8 62.2
+Q 127.6 62.1, 127.3 62.0
+Q 126.9 61.9, 126.7 61.8
+Q 126.5 61.7, 126.3 61.4
+Q 126.1 61.2, 126.1 60.8
+Q 126.1 60.3, 126.5 60.0
+Q 126.9 59.6, 127.6 59.6
+Q 128.1 59.6, 128.6 59.9
+L 128.5 60.3
+Q 128.0 60.1, 127.6 60.1
+Q 127.2 60.1, 127.0 60.3
+Q 126.7 60.4, 126.7 60.7
+Q 126.7 61.0, 126.8 61.1
+Q 127.0 61.2, 127.1 61.3
+Q 127.3 61.4, 127.6 61.5
+Q 128.0 61.6, 128.2 61.7
+Q 128.4 61.9, 128.6 62.1
+Q 128.8 62.3, 128.8 62.8
+Q 128.8 63.3, 128.4 63.7
+Q 128.0 64.0, 127.3 64.0
+Q 126.9 64.0, 126.7 63.9
+Q 126.4 63.8, 126.0 63.7
+L 126.2 63.2
+' fill='#B84A39'/>
+<path class='atom-30' d='M 137.0 37.3
+Q 137.0 37.3, 137.2 37.4
+Q 137.4 37.5, 137.6 37.5
+Q 137.8 37.6, 138.1 37.6
+Q 138.5 37.6, 138.7 37.4
+Q 138.9 37.2, 138.9 36.8
+Q 138.9 36.6, 138.8 36.5
+Q 138.7 36.3, 138.5 36.2
+Q 138.3 36.2, 138.0 36.1
+Q 137.7 36.0, 137.4 35.9
+Q 137.2 35.7, 137.0 35.5
+Q 136.9 35.3, 136.9 34.9
+Q 136.9 34.4, 137.2 34.0
+Q 137.6 33.7, 138.3 33.7
+Q 138.8 33.7, 139.4 33.9
+L 139.2 34.4
+Q 138.7 34.2, 138.3 34.2
+Q 137.9 34.2, 137.7 34.4
+Q 137.5 34.5, 137.5 34.8
+Q 137.5 35.1, 137.6 35.2
+Q 137.7 35.3, 137.9 35.4
+Q 138.1 35.5, 138.3 35.6
+Q 138.7 35.7, 139.0 35.8
+Q 139.2 35.9, 139.3 36.2
+Q 139.5 36.4, 139.5 36.8
+Q 139.5 37.4, 139.1 37.7
+Q 138.7 38.1, 138.1 38.1
+Q 137.7 38.1, 137.4 38.0
+Q 137.1 37.9, 136.8 37.8
+L 137.0 37.3
+' fill='#B84A39'/>
+</g>
+<rect x="434" y="340" width="258" height="100" rx="8" fill="#F8F1F0" fill-opacity="0.45" stroke="#B84A39" stroke-width="1.2"/>
+<text x="563" y="362" text-anchor="middle" font-size="12" fill="#B84A39">Applicability Domain Warning</text>
+<text x="563" y="384" text-anchor="middle" font-size="10.5" fill="#262626">AqSolDB has very few C8-alkyl fused</text>
+<text x="563" y="402" text-anchor="middle" font-size="10.5" fill="#262626">rings; −7.49 is qualitatively right</text>
+<text x="563" y="420" text-anchor="middle" font-size="10.5" fill="#666666">but quantitatively extrapolated!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">10b · Screening 8 Organic Semiconductors</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 28–29</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>chemprop predict -i chemprop_data/osc.csv \
+  -s SMILES --model-paths best.pt \
+  -o chemprop_data/osc_predictions.csv</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>name              predicted logS   measured logS
+thiophene               -1.43          -1.45
+EDOT                    -1.94            NaN
+3-hexylthiophene        -4.93            NaN
+carbazole               -4.46          -5.21
+triphenylamine          -4.52            NaN
+pentacene               -7.42            NaN
+BTBT                    -6.35            NaN
+C8-BTBT                 -7.49            NaN</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">APPLICABILITY DOMAIN · </span>Alkyl chains lower aqueous logS as expected, yet sparse long-chain fused rings make C8-BTBT&#x27;s -7.49 qualitative only.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Course Synthesis: Cell 2020 Halicin Discovery Funnel" data-notes="2020 年登上 Cell 封面的抗生素 Halicin，正是本课程所有模块的集大成者：先用两千多个湿实验样本训练混合 RDKit 描述符的 Chemprop 集成模型，再对一亿多个 ZINC15 分子做虚拟筛选，并用 Tanimoto 低于 0.40 的新颖性阈值锁死结构创新，最终找到了与传统抗生素骨架相似度仅 0.05 的全新广谱抗菌分子。">
+      <h2 class="slide-title">Course Synthesis: Cell 2020 Halicin Discovery Funnel</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="368" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="196.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Cell 2020 Halicin Discovery Funnel</text>
+<text x="196.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Stokes et al. — Course modules 01–10b in action</text>
+<line x1="28" y1="62" x2="364" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="36.0" y="76" width="320" height="52" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="196" y="97" text-anchor="middle" font-size="11.5" fill="#1F4E79">1 · Train D-MPNN + 200 RDKit Desc</text>
+<text x="196" y="116" text-anchor="middle" font-size="10" fill="#666666">2,335 wet-lab E. coli compounds (01, 02d, 10b)</text>
+<line x1="196" y1="128" x2="196" y2="148" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="56.0" y="150" width="280" height="52" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="196" y="171" text-anchor="middle" font-size="11.5" fill="#1F4E79">2 · Train 20-Model Ensemble</text>
+<text x="196" y="190" text-anchor="middle" font-size="10" fill="#666666">6,111 Drug Repurposing Hub screen (04b)</text>
+<line x1="196" y1="202" x2="196" y2="222" stroke="#1F4E79" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="76.0" y="224" width="240" height="52" rx="7" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.3"/>
+<text x="196" y="245" text-anchor="middle" font-size="11.5" fill="#5B84B1">3 · Screen 107,349,233 ZINC15</text>
+<text x="196" y="264" text-anchor="middle" font-size="10" fill="#666666">107M virtual molecules → top scores</text>
+<line x1="196" y1="276" x2="196" y2="296" stroke="#5B84B1" stroke-width="1.4" marker-end="url(#aNavy)"/>
+<rect x="96.0" y="298" width="200" height="52" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="196" y="319" text-anchor="middle" font-size="11.5" fill="#B84A39">4 · Filter Novelty &amp; Toxicity</text>
+<text x="196" y="338" text-anchor="middle" font-size="10" fill="#666666">Tanimoto ≤ 0.40 → 23 candidates (05a)</text>
+<line x1="196" y1="350" x2="196" y2="370" stroke="#B84A39" stroke-width="1.4" marker-end="url(#aCoral)"/>
+<rect x="112.0" y="372" width="168" height="52" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="196" y="393" text-anchor="middle" font-size="11.5" fill="#B84A39">5 · Wet-Lab Validation: Halicin</text>
+<text x="196" y="412" text-anchor="middle" font-size="10" fill="#666666">1 broad-spectrum antibiotic hit!</text>
+<g filter="url(#sh)"><rect x="394" y="8" width="314" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="551.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Scaffold Hopping Proof (Tanimoto)</text>
+<text x="551.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Completely distinct core from known antibiotics</text>
+<line x1="410" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="551" y="82" text-anchor="middle" font-size="12" fill="#B84A39">Halicin (MW 261.3, TPSA 107.8)</text>
+<g transform="translate(434,86) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 43.8,57.0 L 63.1,53.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 63.1,53.6 L 76.3,66.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 68.7,52.7 L 79.5,63.2' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-2 atom-3' d='M 82.7,67.9 L 96.5,60.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 99.0,54.9 L 95.8,36.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 94.5,55.7 L 91.9,40.4' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 95.8,36.4 L 108.9,22.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 114.6,20.7 L 133.9,25.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 133.9,25.6 L 148.3,13.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 139.4,26.9 L 151.2,17.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 154.7,12.9 L 170.8,23.1' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 170.8,23.1 L 165.2,45.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-8 atom-9' d='M 165.6,25.2 L 161.6,40.9' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 165.2,45.3 L 176.7,59.0' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 187.5,63.8 L 199.1,61.8' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 186.7,59.3 L 198.3,57.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-10 atom-12' d='M 178.4,66.8 L 173.5,80.3' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-9 atom-13' d='M 165.2,45.3 L 145.3,46.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-4 atom-14' d='M 95.8,36.4 L 76.0,33.5' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-1' d='M 71.1,37.3 L 63.1,53.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-13 atom-6' d='M 140.8,42.8 L 133.9,25.6' style='fill:none;fill-rule:evenodd;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 170.0,22.6 L 170.8,23.1 L 170.6,24.2' style='fill:none;stroke:#B84A39;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-0' d='M 28.0 54.3
+L 28.9 54.3
+L 28.9 57.0
+L 32.2 57.0
+L 32.2 54.3
+L 33.1 54.3
+L 33.1 60.8
+L 32.2 60.8
+L 32.2 57.8
+L 28.9 57.8
+L 28.9 60.8
+L 28.0 60.8
+L 28.0 54.3
+' fill='#B84A39'/>
+<path class='atom-0' d='M 34.4 60.5
+Q 34.5 60.1, 34.9 59.9
+Q 35.3 59.7, 35.8 59.7
+Q 36.5 59.7, 36.8 60.0
+Q 37.2 60.4, 37.2 61.0
+Q 37.2 61.6, 36.7 62.2
+Q 36.2 62.8, 35.3 63.5
+L 37.2 63.5
+L 37.2 64.0
+L 34.4 64.0
+L 34.4 63.6
+Q 35.2 63.0, 35.6 62.6
+Q 36.1 62.2, 36.3 61.8
+Q 36.6 61.4, 36.6 61.0
+Q 36.6 60.6, 36.4 60.4
+Q 36.2 60.2, 35.8 60.2
+Q 35.5 60.2, 35.2 60.3
+Q 35.0 60.4, 34.8 60.8
+L 34.4 60.5
+' fill='#B84A39'/>
+<path class='atom-0' d='M 39.1 54.3
+L 41.2 57.7
+Q 41.4 58.1, 41.8 58.7
+Q 42.1 59.3, 42.1 59.3
+L 42.1 54.3
+L 43.0 54.3
+L 43.0 60.8
+L 42.1 60.8
+L 39.8 57.0
+Q 39.6 56.6, 39.3 56.1
+Q 39.0 55.6, 38.9 55.4
+L 38.9 60.8
+L 38.1 60.8
+L 38.1 54.3
+L 39.1 54.3
+' fill='#B84A39'/>
+<path class='atom-2' d='M 78.1 66.3
+L 80.2 69.8
+Q 80.4 70.1, 80.7 70.7
+Q 81.1 71.3, 81.1 71.4
+L 81.1 66.3
+L 81.9 66.3
+L 81.9 72.8
+L 81.1 72.8
+L 78.8 69.1
+Q 78.5 68.6, 78.2 68.1
+Q 77.9 67.6, 77.9 67.5
+L 77.9 72.8
+L 77.0 72.8
+L 77.0 66.3
+L 78.1 66.3
+' fill='#B84A39'/>
+<path class='atom-3' d='M 98.3 55.7
+L 100.4 59.1
+Q 100.6 59.4, 100.9 60.0
+Q 101.3 60.7, 101.3 60.7
+L 101.3 55.7
+L 102.2 55.7
+L 102.2 62.1
+L 101.3 62.1
+L 99.0 58.4
+Q 98.7 57.9, 98.5 57.4
+Q 98.2 56.9, 98.1 56.8
+L 98.1 62.1
+L 97.3 62.1
+L 97.3 55.7
+L 98.3 55.7
+' fill='#B84A39'/>
+<path class='atom-5' d='M 109.9 22.2
+Q 110.0 22.2, 110.3 22.3
+Q 110.6 22.5, 110.9 22.5
+Q 111.3 22.6, 111.6 22.6
+Q 112.2 22.6, 112.6 22.3
+Q 112.9 22.0, 112.9 21.5
+Q 112.9 21.1, 112.7 20.9
+Q 112.6 20.7, 112.3 20.6
+Q 112.0 20.5, 111.6 20.3
+Q 111.0 20.2, 110.6 20.0
+Q 110.3 19.8, 110.0 19.5
+Q 109.8 19.1, 109.8 18.6
+Q 109.8 17.7, 110.4 17.2
+Q 110.9 16.7, 112.0 16.7
+Q 112.8 16.7, 113.6 17.1
+L 113.4 17.8
+Q 112.6 17.5, 112.0 17.5
+Q 111.4 17.5, 111.1 17.7
+Q 110.7 18.0, 110.7 18.4
+Q 110.7 18.8, 110.9 19.0
+Q 111.1 19.2, 111.3 19.3
+Q 111.6 19.4, 112.0 19.6
+Q 112.6 19.8, 113.0 20.0
+Q 113.3 20.1, 113.6 20.5
+Q 113.8 20.9, 113.8 21.5
+Q 113.8 22.4, 113.2 22.9
+Q 112.6 23.4, 111.6 23.4
+Q 111.1 23.4, 110.6 23.2
+Q 110.2 23.1, 109.7 22.9
+L 109.9 22.2
+' fill='#B84A39'/>
+<path class='atom-7' d='M 150.1 7.7
+L 152.2 11.1
+Q 152.4 11.4, 152.7 12.1
+Q 153.1 12.7, 153.1 12.7
+L 153.1 7.7
+L 153.9 7.7
+L 153.9 14.2
+L 153.1 14.2
+L 150.8 10.4
+Q 150.5 10.0, 150.2 9.5
+Q 150.0 9.0, 149.9 8.8
+L 149.9 14.2
+L 149.0 14.2
+L 149.0 7.7
+L 150.1 7.7
+' fill='#B84A39'/>
+<path class='atom-10' d='M 178.5 59.6
+L 180.6 63.0
+Q 180.8 63.4, 181.1 64.0
+Q 181.5 64.6, 181.5 64.6
+L 181.5 59.6
+L 182.3 59.6
+L 182.3 66.1
+L 181.5 66.1
+L 179.2 62.3
+Q 178.9 61.9, 178.6 61.4
+Q 178.4 60.9, 178.3 60.7
+L 178.3 66.1
+L 177.4 66.1
+L 177.4 59.6
+L 178.5 59.6
+' fill='#B84A39'/>
+<path class='atom-10' d='M 183.6 60.8
+L 184.7 60.8
+L 184.7 59.6
+L 185.2 59.6
+L 185.2 60.8
+L 186.4 60.8
+L 186.4 61.2
+L 185.2 61.2
+L 185.2 62.4
+L 184.7 62.4
+L 184.7 61.2
+L 183.6 61.2
+L 183.6 60.8
+' fill='#B84A39'/>
+<path class='atom-11' d='M 199.4 59.0
+Q 199.4 57.4, 200.2 56.5
+Q 201.0 55.7, 202.4 55.7
+Q 203.9 55.7, 204.6 56.5
+Q 205.4 57.4, 205.4 59.0
+Q 205.4 60.5, 204.6 61.4
+Q 203.8 62.3, 202.4 62.3
+Q 201.0 62.3, 200.2 61.4
+Q 199.4 60.5, 199.4 59.0
+M 202.4 61.6
+Q 203.4 61.6, 203.9 60.9
+Q 204.5 60.3, 204.5 59.0
+Q 204.5 57.7, 203.9 57.0
+Q 203.4 56.4, 202.4 56.4
+Q 201.4 56.4, 200.9 57.0
+Q 200.4 57.7, 200.4 59.0
+Q 200.4 60.3, 200.9 60.9
+Q 201.4 61.6, 202.4 61.6
+' fill='#B84A39'/>
+<path class='atom-12' d='M 169.0 84.3
+Q 169.0 82.8, 169.8 81.9
+Q 170.6 81.0, 172.0 81.0
+Q 173.4 81.0, 174.2 81.9
+Q 175.0 82.8, 175.0 84.3
+Q 175.0 85.9, 174.2 86.8
+Q 173.4 87.7, 172.0 87.7
+Q 170.6 87.7, 169.8 86.8
+Q 169.0 85.9, 169.0 84.3
+M 172.0 86.9
+Q 173.0 86.9, 173.5 86.3
+Q 174.1 85.6, 174.1 84.3
+Q 174.1 83.1, 173.5 82.4
+Q 173.0 81.8, 172.0 81.8
+Q 171.0 81.8, 170.5 82.4
+Q 169.9 83.0, 169.9 84.3
+Q 169.9 85.6, 170.5 86.3
+Q 171.0 86.9, 172.0 86.9
+' fill='#B84A39'/>
+<path class='atom-12' d='M 175.9 82.1
+L 178.1 82.1
+L 178.1 82.6
+L 175.9 82.6
+L 175.9 82.1
+' fill='#B84A39'/>
+<path class='atom-13' d='M 140.6 49.0
+Q 140.7 49.0, 141.0 49.2
+Q 141.3 49.3, 141.6 49.4
+Q 141.9 49.5, 142.3 49.5
+Q 142.9 49.5, 143.2 49.2
+Q 143.6 48.9, 143.6 48.3
+Q 143.6 48.0, 143.4 47.8
+Q 143.2 47.5, 143.0 47.4
+Q 142.7 47.3, 142.2 47.2
+Q 141.7 47.0, 141.3 46.8
+Q 141.0 46.7, 140.7 46.3
+Q 140.5 46.0, 140.5 45.4
+Q 140.5 44.6, 141.0 44.1
+Q 141.6 43.6, 142.7 43.6
+Q 143.4 43.6, 144.3 43.9
+L 144.1 44.6
+Q 143.3 44.3, 142.7 44.3
+Q 142.1 44.3, 141.7 44.6
+Q 141.4 44.8, 141.4 45.3
+Q 141.4 45.6, 141.6 45.8
+Q 141.8 46.0, 142.0 46.2
+Q 142.3 46.3, 142.7 46.4
+Q 143.3 46.6, 143.6 46.8
+Q 144.0 47.0, 144.2 47.3
+Q 144.5 47.7, 144.5 48.3
+Q 144.5 49.2, 143.9 49.7
+Q 143.3 50.2, 142.3 50.2
+Q 141.7 50.2, 141.3 50.1
+Q 140.9 50.0, 140.3 49.7
+L 140.6 49.0
+' fill='#B84A39'/>
+<path class='atom-14' d='M 71.3 35.3
+Q 71.4 35.4, 71.7 35.5
+Q 72.0 35.6, 72.3 35.7
+Q 72.7 35.8, 73.0 35.8
+Q 73.6 35.8, 74.0 35.5
+Q 74.3 35.2, 74.3 34.7
+Q 74.3 34.3, 74.2 34.1
+Q 74.0 33.9, 73.7 33.7
+Q 73.4 33.6, 73.0 33.5
+Q 72.4 33.3, 72.1 33.1
+Q 71.7 33.0, 71.5 32.6
+Q 71.2 32.3, 71.2 31.7
+Q 71.2 30.9, 71.8 30.4
+Q 72.3 29.9, 73.4 29.9
+Q 74.2 29.9, 75.0 30.2
+L 74.8 30.9
+Q 74.1 30.6, 73.5 30.6
+Q 72.8 30.6, 72.5 30.9
+Q 72.1 31.1, 72.1 31.6
+Q 72.1 31.9, 72.3 32.1
+Q 72.5 32.4, 72.8 32.5
+Q 73.0 32.6, 73.5 32.7
+Q 74.1 32.9, 74.4 33.1
+Q 74.7 33.3, 75.0 33.7
+Q 75.2 34.0, 75.2 34.7
+Q 75.2 35.5, 74.6 36.0
+Q 74.1 36.5, 73.1 36.5
+Q 72.5 36.5, 72.0 36.4
+Q 71.6 36.3, 71.1 36.1
+L 71.3 35.3
+' fill='#B84A39'/>
+</g>
+<text x="551" y="198" text-anchor="middle" font-size="11.5" fill="#1F4E79">vs. Ciprofloxacin (Quinolone, 0.053)</text>
+<g transform="translate(434,202) scale(1.0)">
+<!-- END OF HEADER -->
+<path class='bond-0 atom-0 atom-1' d='M 51.6,44.7 L 60.1,34.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-0 atom-0 atom-1' d='M 54.0,46.7 L 62.5,36.9' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-1 atom-1 atom-2' d='M 60.7,36.6 L 56.6,24.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-2 atom-1 atom-3' d='M 60.7,36.6 L 76.2,39.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 76.2,39.6 L 81.3,54.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-3 atom-3 atom-4' d='M 79.7,40.3 L 83.7,51.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-4 atom-4 atom-5' d='M 81.3,54.4 L 94.5,57.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-5 atom-5 atom-6' d='M 97.7,60.1 L 101.9,72.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-6 atom-6 atom-7' d='M 101.9,72.3 L 113.7,82.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-7 atom-7 atom-8' d='M 113.7,82.5 L 98.9,87.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-8 atom-5 atom-9' d='M 98.9,54.9 L 107.0,45.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 107.0,45.5 L 122.4,48.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-9 atom-9 atom-10' d='M 109.4,42.8 L 121.3,45.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-10 atom-10 atom-11' d='M 122.4,48.5 L 132.7,36.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-11 atom-11 atom-12' d='M 132.7,36.6 L 146.0,39.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-12 atom-12 atom-13' d='M 149.1,42.4 L 153.3,54.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-13 atom-13 atom-14' d='M 153.3,54.5 L 168.7,57.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-14 atom-14 atom-15' d='M 168.7,57.4 L 176.8,48.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-15 atom-15 atom-16' d='M 178.1,42.8 L 173.9,30.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-16 atom-16 atom-17' d='M 173.9,30.7 L 158.5,27.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-11 atom-18' d='M 132.7,36.6 L 127.6,21.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-17 atom-11 atom-18' d='M 129.2,35.9 L 125.2,24.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-18 atom-18 atom-19' d='M 127.6,21.8 L 136.0,12.0' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-19 atom-18 atom-20' d='M 127.6,21.8 L 112.2,18.8' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-20 atom-21' d='M 112.2,18.8 L 101.9,30.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-20 atom-20 atom-21' d='M 113.4,22.2 L 105.4,31.4' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-21 atom-21 atom-22' d='M 101.9,30.7 L 86.4,27.7' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 88.2,28.0 L 83.8,15.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-22 atom-22 atom-23' d='M 85.3,29.1 L 80.8,16.2' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-23 atom-22 atom-3' d='M 86.4,27.7 L 76.2,39.6' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-24 atom-8 atom-6' d='M 98.9,87.7 L 101.9,72.3' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-25 atom-21 atom-9' d='M 101.9,30.7 L 107.0,45.5' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path class='bond-26 atom-17 atom-12' d='M 158.5,27.7 L 150.4,37.1' style='fill:none;fill-rule:evenodd;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<path d='M 60.5,36.0 L 60.7,36.6 L 61.5,36.7' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 81.0,53.7 L 81.3,54.4 L 81.9,54.5' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 113.1,82.0 L 113.7,82.5 L 113.0,82.8' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 99.6,87.4 L 98.9,87.7 L 99.0,86.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 121.7,48.4 L 122.4,48.5 L 123.0,47.9' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 153.1,53.9 L 153.3,54.5 L 154.1,54.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 168.0,57.3 L 168.7,57.4 L 169.1,57.0' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 174.1,31.3 L 173.9,30.7 L 173.1,30.6' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 159.2,27.9 L 158.5,27.7 L 158.1,28.2' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 112.9,18.9 L 112.2,18.8 L 111.7,19.4' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path d='M 87.2,27.8 L 86.4,27.7 L 85.9,28.3' style='fill:none;stroke:#1F4E79;stroke-width:1.9px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
+<path class='atom-0' d='M 48.4 48.5
+Q 48.4 47.4, 48.9 46.8
+Q 49.4 46.2, 50.4 46.2
+Q 51.4 46.2, 51.9 46.8
+Q 52.5 47.4, 52.5 48.5
+Q 52.5 49.6, 51.9 50.2
+Q 51.4 50.8, 50.4 50.8
+Q 49.4 50.8, 48.9 50.2
+Q 48.4 49.6, 48.4 48.5
+M 50.4 50.3
+Q 51.1 50.3, 51.5 49.8
+Q 51.8 49.4, 51.8 48.5
+Q 51.8 47.6, 51.5 47.2
+Q 51.1 46.7, 50.4 46.7
+Q 49.7 46.7, 49.4 47.2
+Q 49.0 47.6, 49.0 48.5
+Q 49.0 49.4, 49.4 49.8
+Q 49.7 50.3, 50.4 50.3
+' fill='#1F4E79'/>
+<path class='atom-2' d='M 53.5 21.8
+Q 53.5 20.7, 54.1 20.1
+Q 54.6 19.5, 55.6 19.5
+Q 56.6 19.5, 57.1 20.1
+Q 57.6 20.7, 57.6 21.8
+Q 57.6 22.8, 57.1 23.5
+Q 56.6 24.1, 55.6 24.1
+Q 54.6 24.1, 54.1 23.5
+Q 53.5 22.8, 53.5 21.8
+M 55.6 23.6
+Q 56.3 23.6, 56.6 23.1
+Q 57.0 22.6, 57.0 21.8
+Q 57.0 20.9, 56.6 20.4
+Q 56.3 20.0, 55.6 20.0
+Q 54.9 20.0, 54.5 20.4
+Q 54.2 20.9, 54.2 21.8
+Q 54.2 22.7, 54.5 23.1
+Q 54.9 23.6, 55.6 23.6
+' fill='#1F4E79'/>
+<path class='atom-2' d='M 58.3 19.5
+L 58.9 19.5
+L 58.9 21.4
+L 61.2 21.4
+L 61.2 19.5
+L 61.8 19.5
+L 61.8 24.0
+L 61.2 24.0
+L 61.2 21.9
+L 58.9 21.9
+L 58.9 24.0
+L 58.3 24.0
+L 58.3 19.5
+' fill='#1F4E79'/>
+<path class='atom-5' d='M 95.7 55.2
+L 97.2 57.5
+Q 97.3 57.8, 97.6 58.2
+Q 97.8 58.6, 97.8 58.6
+L 97.8 55.2
+L 98.4 55.2
+L 98.4 59.6
+L 97.8 59.6
+L 96.2 57.0
+Q 96.0 56.7, 95.9 56.4
+Q 95.7 56.1, 95.6 55.9
+L 95.6 59.6
+L 95.0 59.6
+L 95.0 55.2
+L 95.7 55.2
+' fill='#1F4E79'/>
+<path class='atom-12' d='M 147.2 37.4
+L 148.6 39.7
+Q 148.8 40.0, 149.0 40.4
+Q 149.2 40.8, 149.3 40.8
+L 149.3 37.4
+L 149.8 37.4
+L 149.8 41.8
+L 149.2 41.8
+L 147.7 39.3
+Q 147.5 39.0, 147.3 38.6
+Q 147.1 38.3, 147.1 38.2
+L 147.1 41.8
+L 146.5 41.8
+L 146.5 37.4
+L 147.2 37.4
+' fill='#1F4E79'/>
+<path class='atom-15' d='M 178.0 43.3
+L 179.5 45.7
+Q 179.6 45.9, 179.9 46.3
+Q 180.1 46.8, 180.1 46.8
+L 180.1 43.3
+L 180.7 43.3
+L 180.7 47.8
+L 180.1 47.8
+L 178.5 45.2
+Q 178.4 44.9, 178.2 44.6
+Q 178.0 44.2, 177.9 44.1
+L 177.9 47.8
+L 177.3 47.8
+L 177.3 43.3
+L 178.0 43.3
+' fill='#1F4E79'/>
+<path class='atom-15' d='M 181.6 43.3
+L 182.2 43.3
+L 182.2 45.2
+L 184.5 45.2
+L 184.5 43.3
+L 185.1 43.3
+L 185.1 47.8
+L 184.5 47.8
+L 184.5 45.7
+L 182.2 45.7
+L 182.2 47.8
+L 181.6 47.8
+L 181.6 43.3
+' fill='#1F4E79'/>
+<path class='atom-19' d='M 136.6 7.7
+L 139.2 7.7
+L 139.2 8.2
+L 137.2 8.2
+L 137.2 9.5
+L 139.0 9.5
+L 139.0 10.1
+L 137.2 10.1
+L 137.2 12.1
+L 136.6 12.1
+L 136.6 7.7
+' fill='#1F4E79'/>
+<path class='atom-23' d='M 79.3 12.9
+Q 79.3 11.8, 79.8 11.2
+Q 80.3 10.6, 81.3 10.6
+Q 82.3 10.6, 82.8 11.2
+Q 83.4 11.8, 83.4 12.9
+Q 83.4 13.9, 82.8 14.6
+Q 82.3 15.2, 81.3 15.2
+Q 80.3 15.2, 79.8 14.6
+Q 79.3 13.9, 79.3 12.9
+M 81.3 14.7
+Q 82.0 14.7, 82.4 14.2
+Q 82.7 13.8, 82.7 12.9
+Q 82.7 12.0, 82.4 11.5
+Q 82.0 11.1, 81.3 11.1
+Q 80.6 11.1, 80.3 11.5
+Q 79.9 12.0, 79.9 12.9
+Q 79.9 13.8, 80.3 14.2
+Q 80.6 14.7, 81.3 14.7
+' fill='#1F4E79'/>
+</g>
+<text x="508" y="330" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Ciprofloxacin</text>
+<rect x="516" y="319" width="17.8" height="15" rx="3" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="539.8" y="330" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.053</text>
+<text x="508" y="362" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Ampicillin</text>
+<rect x="516" y="351" width="33.2" height="15" rx="3" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="555.2" y="362" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.099</text>
+<text x="508" y="394" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Chloramphen.</text>
+<rect x="516" y="383" width="43.9" height="15" rx="3" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="565.9" y="394" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.131</text>
+<text x="508" y="426" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#262626">Metronidazole</text>
+<rect x="516" y="415" width="71.0" height="15" rx="3" fill="#1F4E79" fill-opacity="0.78"/>
+<text x="593.0" y="426" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">0.212</text>
+<text x="551" y="444" text-anchor="middle" font-size="10" fill="#666666">All Tanimoto &lt; 0.22 → genuine novel scaffold!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">10b · Halicin Novelty Check (Tanimoto)</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 33</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> rdkit <span class="tok-kw">import</span> Chem, DataStructs
+<span class="tok-kw">from</span> rdkit.Chem <span class="tok-kw">import</span> AllChem
+
+fp_h = AllChem.GetMorganFingerprintAsBitVect(
+    halicin, <span class="tok-num">2</span>
+)
+<span class="tok-kw">for</span> name, mol <span class="tok-kw">in</span> antibiotics_ref.items():
+    fp = AllChem.GetMorganFingerprintAsBitVect(
+        mol, <span class="tok-num">2</span>
+    )
+    sim = DataStructs.TanimotoSimilarity(fp_h, fp)
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{name:16s} -&gt; {sim:.3f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Molecule           MW    cLogP   TPSA   Tanimoto
+Halicin (Hit)    261.3    1.64  107.8    1.000
+Ciprofloxacin    331.3    1.58   74.6    0.053
+Ampicillin       349.4    0.32  112.7    0.099
+Metronidazole    171.2    0.09   81.2    0.212
+Chloramphenicol  323.1    0.91  112.7    0.131</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SCAFFOLD HOPPING · </span>Combining D-MPNN + RDKit descriptors + 20-model ensemble + low-Tanimoto filtering discovered a novel antibiotic.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 10b" data-notes="到这里，我们彻底打通了二维分子图神经网络与 Chemprop 工业实战。但无论是 10a 还是 10b，都只看到二维化学键拓扑，看不见三维坐标、键角和晶体周期性。下一节 10c，我们将跃迁进三维空间，进入晶体图网络与自动微分机器学习原子间势函数！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 10b</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · D-MPNN</div>
+          <div class="card-heading" style="color:#1F4E79;">Directed Bond States</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Hidden states on bonds h_{v→w}</li><li>Blocks reverse edge w→v</li><li>Tr(A²)=10 → Tr(B²)=0</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · WORKFLOW</div>
+          <div class="card-heading" style="color:#B84A39;">Chemprop v2.2 CLI</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>--splits-file pins 1,896 test</li><li>config.toml logs all defaults</li><li>best.pt → chemprop predict</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · LEADERBOARD</div>
+          <div class="card-heading" style="color:#1F4E79;">02a–10b Verdict</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Descriptors plateau at 1.17</li><li>GNNs reach 1.04–1.05 RMSE</li><li>Noise floor caps at ~0.52</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · HALICIN</div>
+          <div class="card-heading" style="color:#B84A39;">2D Graph Boundary</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>OSC C8-BTBT domain alert</li><li>D-MPNN + RDKit + Tanimoto</li><li>2D graphs still miss 3D!</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 10c</span>
+        <span class="next-text">10c_crystal_gnn_and_mlips.ipynb — Crystal GNNs (CGCNN), E(3) Equivariance &amp; Conservative Force MLIPs</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete Exercises 10b-1 (logS &lt; -4 classification) and 10b-2 (SCAFFOLD_BALANCED split) before 10c.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 10b Chemprop (D-MPNN)</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

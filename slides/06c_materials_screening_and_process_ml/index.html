@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06c · Materials Screening &amp; Process ML — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="Materials Screening &amp; Process ML" data-notes="欢迎来到第六讲最后一节 06c。前两节我们掌握了晶体编码与热力学稳定判据；本节我们将串联 SMACT 化学过滤、Magpie 组成特征外推陷阱、NOMAD 多晶型几何感知以及真实铝合金热机械工艺建模，打通从百万化学空间到车间工程材料的链路。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 06C</div>
+        <h1 class="cover-title">Materials Screening &amp; Process ML</h1>
+        <p class="cover-sub">SMACT Chemical Rules, CBFV Extrapolation, Polymorph Geometry &amp; Alloy Process History</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 06c_materials_screening_and_process_ml.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 06c Roadmap: From Combinatorial Space to Real Alloys" data-notes="06c 分四步走：第一部分用 SMACT 与 110 维 Magpie 特征表示化学式；第二部分用留出含氟化合物揭穿随机划分虚高并做 PBE 校准筛选；第三部分用 NOMAD 晶胞几何与径向对称函数攻克多晶型盲区；第四部分融入铝合金工艺历史，做 SHAP 归因、GroupKFold 审计与强韧帕累托权衡。">
+      <h2 class="slide-title">Lecture 06c Roadmap: From Combinatorial Space to Real Alloys</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">SMACT &amp; CBFV</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Charge neutrality Σnᵢqᵢ = 0</li><li>Pauling χ_anion &gt; χ_cation</li><li>110-D Magpie CBFV (22×5)</li><li>2-stage AFLOW Eg split</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Validation &amp; HTVS</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Random split illusion</li><li>Leave-F-out extrapolation</li><li>Multi-stage HTVS funnel</li><li>PBE [0.5, 1.2] eV window</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Polymorph Geometry</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Composition blind spot</li><li>NOMAD (Al,Ga,In)2O3 cell</li><li>Vol/atom + SG one-hot</li><li>Radial G² bridge to GNNs</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">Process &amp; Pareto</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>4-D comp vs 9-D process</li><li>SHAP &amp; GroupKFold alloy CV</li><li>AA7075 T6 aging peak</li><li>Strength-ductility Pareto</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Match representation to physics—from fast composition screening to structure-aware and process-history models.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Chemical Heuristics &amp; Composition Featurization" data-notes="第一部分解决晶体三维结构未知时的两个前置难题：如何在跑 DFT 前一秒钟淘汰九成伪化学式？又如何把长度不一的化学式转换成定长的机器学习特征向量？">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Chemical Heuristics &amp; Composition Featurization</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Pruning impossible stoichiometries with SMACT before encoding formulas via Magpie CBFV</p>
+        <p class="div-desc">A_a B_b O_c neutrality · Pauling electronegativity · Weighted elemental statistics · Two-stage AFLOW Eg</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · SMACT &amp; CBFV</div><div class="div-step" >02 · Validation &amp; HTVS</div><div class="div-step" >03 · Polymorph Geometry</div><div class="div-step" >04 · Process &amp; Pareto ML</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="SMACT Gate: Charge Neutrality &amp; Electronegativity" data-notes="面对上千乃至百万级元素组合，第一道防线不需要深度学习，而是化学常识。直接调用 pymatgen Element 的常见氧化态和鲍林电负性做双重过滤，不到五毫秒就砍掉了 1,620 个组合中的 1,467 个（剔除率 90.6%），精准保留 153 个电中性且电负性合理的候选配方。">
+      <h2 class="slide-title">SMACT Gate: Charge Neutrality &amp; Electronegativity</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="114" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Combinatorial Oxide Pool: A_a B_b O_c</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">9 cations × a,b in {1..3} × c in {1..5}  =  1,620 brute-force formulas</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="360" y="96" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">e.g. Na1Mg1O2 · Mg1Ti1O3 · Al2Zr1O5 · Li1Fe1O2 · Ca1Ti1O3 ...</text>
+<line x1="190" y1="122" x2="190" y2="140" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<line x1="530" y1="122" x2="530" y2="140" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<g filter="url(#sh)"><rect x="12" y="144" width="336" height="170" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="180.0" y="169" text-anchor="middle" font-size="14" fill="#1F4E79">Gate 1 · Charge Neutrality</text>
+<text x="180.0" y="187" text-anchor="middle" font-size="11.5" fill="#666666">a·q_A + b·q_B + c·q_O = 0</text>
+<line x1="28" y1="198" x2="332" y2="198" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="30" y="214" width="300" height="36" rx="6" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="180" y="237" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">Mg²⁺Ti⁴⁺O²⁻₃: +2+4−6 = 0 ✓</text>
+<rect x="30" y="260" width="300" height="36" rx="6" fill="#F8F1F0" fill-opacity="0.52" stroke="#B84A39" stroke-width="1.1"/>
+<text x="180" y="283" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Na⁺Mg²⁺O²⁻₂: +1+2−4 = −1 ✗</text>
+<g filter="url(#sh)"><rect x="372" y="144" width="336" height="170" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="540.0" y="169" text-anchor="middle" font-size="14" fill="#B84A39">Gate 2 · Pauling Electronegativity</text>
+<text x="540.0" y="187" text-anchor="middle" font-size="11.5" fill="#666666">χ_anion &amp;gt; χ_cation (ionic electron transfer)</text>
+<line x1="388" y1="198" x2="692" y2="198" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="390" y="214" width="300" height="36" rx="6" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="540" y="237" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">χ(O)=3.44 &gt; Mg(1.31), Ti(1.54) ✓</text>
+<rect x="390" y="260" width="300" height="36" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="540" y="283" text-anchor="middle" font-size="11.5" fill="#666666">Rejects inverted anion/cation pairs</text>
+<line x1="190" y1="314" x2="260" y2="334" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<line x1="530" y1="314" x2="460" y2="334" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<g filter="url(#sh)"><rect x="12" y="338" width="696" height="118" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="366" text-anchor="middle" font-size="14" fill="#B84A39">SMACT Chemical Filter Output (&amp;lt; 5 ms in Pure Python)</text>
+<line x1="28" y1="378" x2="692" y2="378" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="392" width="320" height="48" rx="7" fill="#F8F1F0" fill-opacity="0.52" stroke="#B84A39" stroke-width="1.2"/>
+<text x="194" y="421" text-anchor="middle" font-size="13.5" font-family="Consolas, monospace" fill="#B84A39">90.6% Pruned (1,467 unphysical)</text>
+<rect x="370" y="392" width="316" height="48" rx="7" fill="#D6E4F0" fill-opacity="0.45" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="528" y="421" text-anchor="middle" font-size="13.5" font-family="Consolas, monospace" fill="#1F4E79">153 Valid Candidates Retained ✓</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06c · SMACT Filter via pymatgen Element</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 07</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.core <span class="tok-kw">import</span> Element
+<span class="tok-kw">def</span> smact_ok(els, st, check_en=<span class="tok-kw">True</span>):
+    es = [Element(s) <span class="tok-kw">for</span> s <span class="tok-kw">in</span> els]
+    xs = [e.X <span class="tok-kw">for</span> e <span class="tok-kw">in</span> es]
+    oxs = [e.common_oxidation_states <span class="tok-kw">for</span> e <span class="tok-kw">in</span> es]
+    <span class="tok-kw">for</span> ox <span class="tok-kw">in</span> itertools.product(*oxs):
+        <span class="tok-kw">if</span> <span class="tok-bi">sum</span>(n * q <span class="tok-kw">for</span> n, q <span class="tok-kw">in</span> <span class="tok-bi">zip</span>(st, ox)) != <span class="tok-num">0</span>:
+            continue
+        <span class="tok-kw">if</span> <span class="tok-kw">not</span> check_en <span class="tok-kw">or</span> all(xs[i] &gt; xs[j]
+            <span class="tok-kw">for</span> i <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">3</span>) <span class="tok-kw">for</span> j <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">3</span>)
+            <span class="tok-kw">if</span> ox[i] &lt; <span class="tok-num">0</span> &lt; ox[j]): <span class="tok-kw">return</span> <span class="tok-kw">True</span>
+    <span class="tok-kw">return</span> <span class="tok-kw">False</span>
+<span class="tok-cm"># 9 cations, a,b in 1..3, c in 1..5 -&gt; 1,620</span>
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;{tot:,d} -&gt; neutral {n_q} -&gt; &quot;</span>
+      <span class="tok-st">f&quot;valid {n_v} (cut {1-n_v/tot:.1%})&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>1,620 -&gt; neutral 153 -&gt; valid 153 (cut 90.6%)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">SMACT PRIOR · </span>Checking pymatgen common_oxidation_states and Pauling electronegativity cuts 90.6% of unphysical formulas (1,467 of 1,620) in milliseconds.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Magpie 110-D CBFV &amp; Two-Stage Band-Gap Modeling" data-notes="完整版 Magpie CBFV 对 22 种元素物理化学属性计算均值、平均绝对偏差、最小值、最大值与极差，得到 110 维定长向量。在随机抽取的 4,000 条样本中金属占比高达 49.3%，因此第一阶段先用随机森林做金属二分类（ROC-AUC 0.961、F1 0.899），第二阶段再专门回归非金属带隙。">
+      <h2 class="slide-title">Magpie 110-D CBFV &amp; Two-Stage Band-Gap Modeling</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="232" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Magpie Composition-Based Feature Vector (CBFV)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Maps any variable-length formula into a fixed-length vector without 3D coordinates</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="84" width="144" height="132" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="100" y="112" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">Al₂O₃</text>
+<text x="100" y="138" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">w = [0.40, 0.60]</text>
+<text x="100" y="164" text-anchor="middle" font-size="11" fill="#666666">Element fractions</text>
+<text x="100" y="186" text-anchor="middle" font-size="11" fill="#666666">sum(w) = 1.0</text>
+<line x1="176" y1="150" x2="212" y2="150" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aNavy)"/>
+<rect x="218" y="84" width="194" height="132" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="315" y="108" text-anchor="middle" font-size="12" fill="#1F4E79">Magpie Table (97 × 22)</text>
+<text x="315" y="132" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">Z · r_cov · χ · N_val</text>
+<text x="315" y="152" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">T_melt · d_elec · M</text>
+<text x="315" y="182" text-anchor="middle" font-size="11" fill="#666666">P matrix: (n_el × 22)</text>
+<line x1="416" y1="150" x2="452" y2="150" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aCoral)"/>
+<rect x="458" y="84" width="230" height="132" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="573" y="108" text-anchor="middle" font-size="12" fill="#B84A39">110-D (22 × 5 stats)</text>
+<text x="573" y="132" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">mean    = w @ P</text>
+<text x="573" y="152" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">avg_dev = w @ |P − μ|</text>
+<text x="573" y="172" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">min, max, range</text>
+<text x="573" y="198" text-anchor="middle" font-size="11" fill="#1F4E79">X_110: (4000, 110)</text>
+<g filter="url(#sh)"><rect x="12" y="256" width="696" height="200" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="281" text-anchor="middle" font-size="14" fill="#B84A39">Why Two-Stage Band-Gap Modeling on AFLOW (N = 27,767)?</text>
+<text x="360.0" y="299" text-anchor="middle" font-size="11.5" fill="#666666">49.3% of 4,000 sample (49.5% full) are metals—mixing them smears Eg!</text>
+<line x1="28" y1="310" x2="692" y2="310" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="44" y="328" width="312" height="36" rx="4" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="200" y="351" text-anchor="middle" font-size="12" fill="#FFFFFF">49.5% Metals (Eg ≤ 0.05 eV)</text>
+<rect x="358" y="328" width="318" height="36" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="517" y="351" text-anchor="middle" font-size="12" fill="#FFFFFF">50.5% Non-Metals (14,012 crystals)</text>
+<rect x="44" y="384" width="280" height="52" rx="7" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="184" y="406" text-anchor="middle" font-size="11.5" fill="#1F4E79">Stage 1 · RF Metal Classifier</text>
+<text x="184" y="424" text-anchor="middle" font-size="10.5" fill="#666666">ROC-AUC = 0.961 · F1 = 0.899</text>
+<line x1="328" y1="410" x2="388" y2="410" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aCoral)"/>
+<rect x="396" y="384" width="280" height="52" rx="7" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="536" y="406" text-anchor="middle" font-size="11.5" fill="#B84A39">Stage 2 · Eg Regressor</text>
+<text x="536" y="424" text-anchor="middle" font-size="10.5" fill="#666666">Train on Eg &gt; 0.05 eV semiconductors only</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06c · 110-D Magpie CBFV &amp; Metal Classifier</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 10–12</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>mag = pd.read_csv(
+    <span class="tok-st">&quot;data/magpie_element_properties.csv&quot;</span>
+).set_index(<span class="tok-st">&quot;element&quot;</span>)
+bg = pd.read_csv(<span class="tok-st">&quot;data/bandgap_aflow.csv&quot;</span>).dropna()
+sub = bg.sample(<span class="tok-num">4000</span>, random_state=<span class="tok-num">42</span>)
+<span class="tok-kw">def</span> cbfv_110(f):
+    d = parse_f(f)
+    els = [e <span class="tok-kw">for</span> e <span class="tok-kw">in</span> d <span class="tok-kw">if</span> e <span class="tok-kw">in</span> mag.index]
+    w = np.array([d[e] <span class="tok-kw">for</span> e <span class="tok-kw">in</span> els], <span class="tok-bi">float</span>)
+    w /= w.<span class="tok-bi">sum</span>(); P = mag.loc[els].values; mu = w@P
+    dev = w @ np.abs(P - mu)
+    mn, mx = P.<span class="tok-bi">min</span>(<span class="tok-num">0</span>), P.<span class="tok-bi">max</span>(<span class="tok-num">0</span>)
+    <span class="tok-kw">return</span> np.r_[mu, dev, mn, mx, mx - mn]
+X = np.vstack([cbfv_110(f) <span class="tok-kw">for</span> f <span class="tok-kw">in</span> sub[<span class="tok-st">&quot;formula&quot;</span>]])
+m_pct = (sub[<span class="tok-st">&quot;band_gap&quot;</span>] &lt;= <span class="tok-num">1e-3</span>).mean()
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;X_110: {X.shape} | Metals: {m_pct:.1%}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>X_110: (4000, 110) | Metals: 49.3%
+Stage 1 Metal RF: ROC-AUC=0.961, F1=0.899</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">110-D CBFV &amp; ZERO-INFLATION · </span>22 elemental properties × 5 stats give a 110-D CBFV; Stage 1 RF separates metals (ROC-AUC 0.961, F1 0.899) before Eg regression.</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Honest Validation &amp; Multi-Stage Screening" data-notes="第二部分直击材料机器学习最容易自欺欺人的评估误区：随机划分与跨化学族外推到底差多少？又该如何把廉价规则与 DFT 串成靠谱的多级高通量漏斗？">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Honest Validation &amp; Multi-Stage Screening</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Exposing random-split leakage with Leave-Group-Out CV and chaining filters into an HTVS funnel</p>
+        <p class="div-desc">Random split vs. Leave-F-out · Extrapolation cliff · PBE gap sanity calibration · Multi-stage funnel</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · SMACT &amp; CBFV</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Validation &amp; HTVS</div><div class="div-step" >03 · Polymorph Geometry</div><div class="div-step" >04 · Process &amp; Pareto ML</div></div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="The Extrapolation Cliff: Random Split vs. Leave-F-Out" data-notes="在 110 维非金属特征上，随机切分能拿到 0.725 的 R 方（MAE 0.641 eV），但一旦把全部 218 个含氟化合物留作测试集，R 方骤降 59.4% 至 0.294，MAE 飙升到 1.178 eV。极端电负性 χ(F)=3.98 超出训练集分布域，树模型无法外推。">
+      <h2 class="slide-title">The Extrapolation Cliff: Random Split vs. Leave-F-Out</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="332" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="178.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Random 80/20 Split (Interpolation)</text>
+<text x="178.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Near-identical stoichiometries leak across folds</text>
+<line x1="28" y1="62" x2="328" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="84" width="288" height="126" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="178" y="108" text-anchor="middle" font-size="12" fill="#1F4E79">Train &amp; Test Mix Siblings</text>
+<text x="178" y="136" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Train: CaTiO3, LiFeO2, MgO</text>
+<text x="178" y="160" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">Test : SrTiO3, Li0.98Fe1.02O2</text>
+<text x="178" y="188" text-anchor="middle" font-size="11" fill="#666666">Easy interpolation between neighbors</text>
+<text x="178" y="252" text-anchor="middle" font-size="13" fill="#1F4E79">Test R² = 0.725 (110-D)</text>
+<rect x="54" y="268" width="248" height="28" rx="6" fill="#CBD5E1" fill-opacity="0.35"/>
+<rect x="54" y="268" width="180" height="28" rx="6" fill="#1F4E79"/>
+<rect x="54" y="324" width="248" height="58" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="178" y="350" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#262626">MAE = 0.641 eV</text>
+<text x="178" y="370" text-anchor="middle" font-size="11" fill="#666666">Looks deceptively usable!</text>
+<text x="178" y="424" text-anchor="middle" font-size="11.5" fill="#1F4E79">Inorganic analog of random SMILES split</text>
+<g filter="url(#sh)"><rect x="376" y="8" width="332" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="542.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Leave-Fluorides-Out (n = 218)</text>
+<text x="542.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">All F-containing crystals held out as Test set</text>
+<line x1="392" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="398" y="84" width="288" height="126" rx="8" fill="#F8F1F0" fill-opacity="0.48" stroke="#B84A39" stroke-width="1.1"/>
+<text x="542" y="108" text-anchor="middle" font-size="12" fill="#B84A39">Strict Chemical-Group Wall</text>
+<text x="542" y="136" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Train (~has_F): Oxides, Sulfides</text>
+<text x="542" y="160" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Test  ( has_F): ALL Fluorides</text>
+<text x="542" y="188" text-anchor="middle" font-size="11" fill="#666666">Extreme χ(F)=3.98 lies out-of-domain</text>
+<text x="542" y="252" text-anchor="middle" font-size="13" fill="#B84A39">Test R² = 0.294 (−59.4%!)</text>
+<rect x="418" y="268" width="248" height="28" rx="6" fill="#CBD5E1" fill-opacity="0.35"/>
+<rect x="418" y="268" width="73" height="28" rx="6" fill="#B84A39"/>
+<rect x="418" y="324" width="248" height="58" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="542" y="350" text-anchor="middle" font-size="14" font-family="Consolas, monospace" fill="#B84A39">MAE = 1.178 eV</text>
+<text x="542" y="370" text-anchor="middle" font-size="11" fill="#666666">Random Forest cannot extrapolate χ</text>
+<text x="542" y="424" text-anchor="middle" font-size="11.5" fill="#B84A39">Always test discovery with Group CV</text>
+<line x1="342" y1="282" x2="376" y2="282" stroke="#B84A39" stroke-width="2.2" marker-end="url(#aCoral)"/>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06c · Random Split vs. Leave-F-Out Audit</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 14</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># 1. Random 80/20 split (interpolation)</span>
+X_tr, X_te, y_tr, y_te = train_test_split(
+    X_nm, y_nm, test_size=<span class="tok-num">0.2</span>, random_state=<span class="tok-num">42</span>)
+rf1 = RandomForestRegressor(<span class="tok-num">120</span>, random_state=<span class="tok-num">42</span>)
+p_rnd = rf1.fit(X_tr, y_tr).predict(X_te)
+
+<span class="tok-cm"># 2. Leave-One-Element-Out: hold out ALL F (n=218)</span>
+rf2 = RandomForestRegressor(<span class="tok-num">120</span>, random_state=<span class="tok-num">42</span>)
+rf2.fit(X_nm[~has_F], y_nm[~has_F])
+p_ext = rf2.predict(X_nm[has_F])
+
+r2_r = r2_score(y_te, p_rnd)
+mae_r = mean_absolute_error(y_te, p_rnd)
+r2_e = r2_score(y_nm[has_F], p_ext)
+mae_e = mean_absolute_error(y_nm[has_F], p_ext)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Random: R2={r2_r:.3f}, MAE={mae_r:.3f} eV&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;No-F  : R2={r2_e:.3f}, MAE={mae_e:.3f} eV&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Random: R2=0.725, MAE=0.641 eV
+No-F  : R2=0.294, MAE=1.178 eV  (-59.4%)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">HONEST SPLITS · </span>Random splits measure interpolation between near-identical compositions; always audit discovery models with Leave-One-Group-Out splits.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Multi-Stage HTVS Funnel &amp; PBE Gap Calibration" data-notes="高通量筛选漏斗遵循低成本优先原则：从 27,767 条全库出发，经无毒过滤（18,137）、三元及以下（12,770）与形成能 Ef&lt;-0.2（10,506）。由于 PBE 低估带隙 30%-50%，朴素 [1.1, 1.6] eV（679 命中）会漏掉 Si、CdTe 与 Cu2O，校准到 [0.5, 1.2] eV 可成功捕获 841 个候选。">
+      <h2 class="slide-title">Multi-Stage HTVS Funnel &amp; PBE Gap Calibration</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Multi-Stage HTVS Funnel &amp; PBE Gap Sanity Calibration</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Put millisecond rules on top; save expensive DFT Ehull &amp; lab synthesis for the bottom</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="50.0" y="82" width="620" height="52" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="360" y="103" text-anchor="middle" font-size="12" fill="#1F4E79">Stage 0 · Full AFLOW Pool (bg + E_f)</text>
+<text x="360" y="122" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">27,767 crystals (raw combinatorial pool)</text>
+<line x1="360" y1="134" x2="360" y2="154" stroke="#1F4E79" stroke-width="1.5" marker-end="url(#aSlate)"/>
+<rect x="110.0" y="156" width="500" height="52" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.5"/>
+<text x="360" y="177" text-anchor="middle" font-size="12" fill="#5B84B1">Stage 1 · Non-Toxic &amp; ≤ 3 Elements</text>
+<text x="360" y="196" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">18,137 non-toxic → 12,770 binary/ternary</text>
+<line x1="360" y1="208" x2="360" y2="228" stroke="#5B84B1" stroke-width="1.5" marker-end="url(#aSlate)"/>
+<rect x="165.0" y="230" width="390" height="52" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.5"/>
+<text x="360" y="251" text-anchor="middle" font-size="12" fill="#B84A39">Stage 2 · Thermodynamic Proxy (E_f &lt; −0.2 eV/at)</text>
+<text x="360" y="270" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">10,506 energetically favorable candidates</text>
+<line x1="360" y1="282" x2="360" y2="302" stroke="#B84A39" stroke-width="1.5" marker-end="url(#aSlate)"/>
+<rect x="205.0" y="304" width="310" height="52" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.5"/>
+<text x="360" y="325" text-anchor="middle" font-size="12" fill="#B84A39">Stage 3 · Calibrated PBE PV [0.5, 1.2] eV</text>
+<text x="360" y="344" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">841 hits (captures Si, CdTe, Cu2O!)</text>
+<rect x="44" y="382" width="632" height="54" rx="8" fill="#F8F1F0" fill-opacity="0.52" stroke="#B84A39" stroke-width="1.2"/>
+<text x="360" y="405" text-anchor="middle" font-size="12" fill="#B84A39">PBE Sanity Calibration: Avoid Naive [1.1, 1.6] eV</text>
+<text x="360" y="425" text-anchor="middle" font-size="11" fill="#262626">Naive [1.1, 1.6] eV (679 hits) misses Si/CdTe/Cu2O; PBE [0.5, 1.2] eV gives 841 hits!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06c · AFLOW HTVS Filter + PBE Sanity</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 18</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>df = bg.merge(ea[[<span class="tok-st">&quot;formula&quot;</span>, <span class="tok-st">&quot;E_f&quot;</span>]], on=<span class="tok-st">&quot;formula&quot;</span>)
+s1 = df[df[<span class="tok-st">&quot;els&quot;</span>].map(lambda e: <span class="tok-kw">not</span> (e &amp; TOXIC))]
+s2 = s1[s1[<span class="tok-st">&quot;n_el&quot;</span>] &lt;= <span class="tok-num">3</span>]
+s3 = s2[s2[<span class="tok-st">&quot;E_f&quot;</span>] &lt; -<span class="tok-num">0.2</span>]
+
+g = s3[<span class="tok-st">&quot;band_gap&quot;</span>]
+naive = s3[(g &gt;= <span class="tok-num">1.1</span>) &amp; (g &lt;= <span class="tok-num">1.6</span>)]  <span class="tok-cm"># misses Si</span>
+pbe_w = s3[(g &gt;= <span class="tok-num">0.5</span>) &amp; (g &lt;= <span class="tok-num">1.2</span>)]  <span class="tok-cm"># PBE bias</span>
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;All:{len(df):,d}-&gt;NT:{len(s1):,d}&quot;</span>
+      <span class="tok-st">f&quot;-&gt;3el:{len(s2):,d}-&gt;Ef:{len(s3):,d}&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Naive [1.1,1.6]: {len(naive)} | &quot;</span>
+      <span class="tok-st">f&quot;PBE [0.5,1.2]: {len(pbe_w)} hits&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>All:27,767-&gt;NT:18,137-&gt;3el:12,770-&gt;Ef:10,506
+Naive [1.1,1.6]: 679 | PBE [0.5,1.2]: 841 hits</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">COST-LAYERED FUNNEL · </span>Put millisecond rules at the top and calibrate for PBE underestimation: [0.5, 1.2] eV captures 841 hits including Si/CdTe/Cu2O.</div>
+      </div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Polymorph Blindness &amp; 3D Crystal Geometry" data-notes="第三部分直指纯组成特征的另一大死穴：面对化学式完全相同的多晶型，纯成分模型彻底脸盲。我们看如何引入三维晶胞几何与径向对称函数打破精度天花板。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Polymorph Blindness &amp; 3D Crystal Geometry</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Why pure stoichiometry fails on polymorphs—and how cell geometry &amp; radial G² fingerprints break the ceiling</p>
+        <p class="div-desc">Graphite vs. Diamond · NOMAD (Al,Ga,In)2O3 · Lattice &amp; spacegroup · Behler–Parrinello G²</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · SMACT &amp; CBFV</div><div class="div-step" >02 · Validation &amp; HTVS</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Polymorph Geometry</div><div class="div-step" >04 · Process &amp; Pareto ML</div></div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="NOMAD (Al,Ga,In)2O3: Cell Geometry &amp; Radial G²" data-notes="在 2,400 个铝镓铟氧化物多晶型上，仅靠成分预测形成能 R 方只有 0.431（MAE 58.2 meV/at）；加入单原子体积、完整 6 维晶格参数与空间群独热编码后，R 方跃升至 0.784、MAE 腰斩至 28.6 meV/at（逼近室温热涨落 26 meV），带隙 R 方从 0.844（0.27 eV）升至 0.935（0.15 eV）；Behler–Parrinello G² 在 1×1×1 与 2×2×2 超胞间最大误差严格为 0.00e+00。">
+      <h2 class="slide-title">NOMAD (Al,Ga,In)2O3: Cell Geometry &amp; Radial G²</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="218" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">NOMAD (Al,Ga,In)2O3 Polymorphs (N = 2,400 · 6 Space Groups)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Adding cell geometry &amp; spacegroup cuts formation-energy MAE in half!</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="34" y="102" font-size="12" fill="#262626">Formation Energy R²</text>
+<rect x="210" y="86" width="112.1" height="18" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="330.1" y="99" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Comp only: 0.431</text>
+<rect x="210" y="110" width="203.8" height="18" rx="4" fill="#1F4E79" fill-opacity="0.88"/>
+<text x="421.8" y="123" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">+Struct: 0.784</text>
+<text x="34" y="168" font-size="12" fill="#262626">Band Gap (eV) R²</text>
+<rect x="210" y="152" width="219.4" height="18" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="437.4" y="165" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Comp only: 0.844</text>
+<rect x="210" y="176" width="243.1" height="18" rx="4" fill="#1F4E79" fill-opacity="0.88"/>
+<text x="461.1" y="189" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">+Struct: 0.935</text>
+<text x="360" y="212" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">ΔEf MAE: 58.2→28.6 meV/at (≈k_B T) · Eg: 0.27→0.15 eV · G² err=0.00</text>
+<g filter="url(#sh)"><rect x="12" y="242" width="696" height="214" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="267" text-anchor="middle" font-size="14" fill="#B84A39">Crystal Representation Ladder → Behler–Parrinello G²</text>
+<text x="360.0" y="285" text-anchor="middle" font-size="11.5" fill="#666666">From polymorph-blind formulas to supercell-invariant local radial shells</text>
+<line x1="28" y1="296" x2="692" y2="296" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="28" y="312" width="208" height="122" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.3"/>
+<text x="132" y="336" text-anchor="middle" font-size="12.5" fill="#B84A39">1 · Composition</text>
+<line x1="42" y1="346" x2="222" y2="346" stroke="#CBD5E1" stroke-width="1"/>
+<text x="132" y="374" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">CBFV (w @ P)</text>
+<text x="132" y="408" text-anchor="middle" font-size="10.5" fill="#666666">Blind to diamond vs. graphite</text>
+<line x1="236" y1="373" x2="254" y2="373" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="256" y="312" width="208" height="122" rx="8" fill="#FFFFFF" stroke="#5B84B1" stroke-width="1.3"/>
+<text x="360" y="336" text-anchor="middle" font-size="12.5" fill="#5B84B1">2 · Cell Geometry</text>
+<line x1="270" y1="346" x2="450" y2="346" stroke="#CBD5E1" stroke-width="1"/>
+<text x="360" y="374" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">a,b,c,α,β,γ, V/N, SG</text>
+<text x="360" y="408" text-anchor="middle" font-size="10.5" fill="#666666">Breaks polymorph tie; cell-dependent</text>
+<line x1="464" y1="373" x2="482" y2="373" stroke="#1F4E79" stroke-width="1.6" marker-end="url(#aNavy)"/>
+<rect x="484" y="312" width="208" height="122" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.3"/>
+<text x="588" y="336" text-anchor="middle" font-size="12.5" fill="#1F4E79">3 · Radial G²(i)</text>
+<line x1="498" y1="346" x2="678" y2="346" stroke="#CBD5E1" stroke-width="1"/>
+<text x="588" y="374" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Σ exp(−η(r−R_s)²) f_c</text>
+<text x="588" y="408" text-anchor="middle" font-size="10.5" fill="#666666">1×1×1 == 2×2×2 supercell invariant!</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06c · NOMAD Geometry &amp; G² Invariance</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 21–24</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>df = pd.read_csv(<span class="tok-st">&quot;data/tco_algaino_nomad.csv&quot;</span>)
+sg_oh = pd.get_dummies(df[<span class="tok-st">&quot;spacegroup&quot;</span>], prefix=<span class="tok-st">&quot;sg&quot;</span>)
+fc = [<span class="tok-st">&quot;percent_atom_al&quot;</span>, <span class="tok-st">&quot;percent_atom_ga&quot;</span>,
+      <span class="tok-st">&quot;percent_atom_in&quot;</span>]
+lat = [<span class="tok-st">f&quot;lattice_vector_{i}_ang&quot;</span> <span class="tok-kw">for</span> i <span class="tok-kw">in</span> (<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>)]
+ang = [<span class="tok-st">f&quot;lattice_angle_{k}_degree&quot;</span>
+       <span class="tok-kw">for</span> k <span class="tok-kw">in</span> (<span class="tok-st">&quot;alpha&quot;</span>, <span class="tok-st">&quot;beta&quot;</span>, <span class="tok-st">&quot;gamma&quot;</span>)]
+cols_g = fc + [<span class="tok-st">&quot;number_of_total_atoms&quot;</span>,
+               <span class="tok-st">&quot;vol_per_atom&quot;</span>]
+X_s = pd.concat([df[cols_g + lat + ang], sg_oh],
+                axis=<span class="tok-num">1</span>)
+<span class="tok-cm"># Behler-Parrinello G^2(i) supercell invariance:</span>
+g2_u = bp_g2_atom(sto, ti_1)
+g2_s = bp_g2_atom(sto * (<span class="tok-num">2</span>, <span class="tok-num">2</span>, <span class="tok-num">2</span>), ti_2)
+err = np.<span class="tok-bi">max</span>(np.abs(g2_u - g2_s))
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;G2 1x1x1 vs 2x2x2 max err = {err:.2e}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Ef: Comp 0.431 (58.2) -&gt; +Struct 0.784 (28.6 meV/at)
+Eg: Comp 0.844 (0.27) -&gt; +Struct 0.935 (0.15 eV)
+G2 1x1x1 vs 2x2x2 max err = 0.00e+00</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GEOMETRY &amp; INVARIANCE · </span>Adding unit-cell geometry + spacegroup one-hot halves ΔEf MAE to 28.6 meV/at (~k_BT); radial G² adds strict 0.00e+00 supercell invariance.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Process History &amp; Multi-Objective Alloy ML" data-notes="第四部分离开理想单晶的 DFT 世界，走进真实工厂车间。材料是有记忆的，工艺历史决定最终力学性能，我们还将用多目标帕累托前沿平衡强韧性权衡。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Process History &amp; Multi-Objective Alloy ML</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Crossing the ideal-crystal gap: coupling composition with thermomechanical processing and Pareto ranking</p>
+        <p class="div-desc">al_alloy_processing.csv · 4-D vs 9-D HGBDT · AA7075 T6 aging peak · Strength-ductility Pareto</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · SMACT &amp; CBFV</div><div class="div-step" >02 · Validation &amp; HTVS</div><div class="div-step" >03 · Polymorph Geometry</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · Process &amp; Pareto ML</div></div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Materials Have a Memory: Comp vs. Process History" data-notes="在 360 条铝合金数据上，只输入四维成分时屈服强度预测 R 方仅 0.003；拼上固溶、淬火、时效与冷轧五维工艺特征后，R 方飙升至 0.889 并学出 AA7075 在 12 小时达到 634.4 MPa 的 T6 峰值时效。Cell 29 进一步结合 SHAP 特征归因确认工艺特征主导预测，并用 GroupKFold 留一合金牌号交叉验证检验跨牌号外推风险。">
+      <h2 class="slide-title">Materials Have a Memory: Comp vs. Process History</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="174" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Materials Have a Memory: Al Alloy Yield Strength (N = 360)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">6 grades (AA2024–AA7075): missing heat-treatment history turns physics into noise!</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="196" y="96" text-anchor="end" font-size="12" fill="#B84A39">4-D Comp Only (Mg,Si,Cu,Zn)</text>
+<rect x="208" y="80" width="280" height="22" rx="4" fill="#CBD5E1" fill-opacity="0.35"/>
+<rect x="208" y="80" width="6" height="22" rx="2" fill="#B84A39"/>
+<text x="498" y="96" font-size="12" font-family="Consolas, monospace" fill="#B84A39">R²=0.003 | MAE=72.3 MPa</text>
+<text x="196" y="138" text-anchor="end" font-size="12" fill="#1F4E79">9-D Comp + 5-D Process</text>
+<rect x="208" y="122" width="280" height="22" rx="4" fill="#CBD5E1" fill-opacity="0.35"/>
+<rect x="208" y="122" width="249" height="22" rx="4" fill="#1F4E79"/>
+<text x="498" y="138" font-size="12" font-family="Consolas, monospace" fill="#1F4E79">R²=0.889 | MAE=22.6 MPa</text>
+<text x="360" y="168" text-anchor="middle" font-size="11" fill="#666666">5-D process: T_sol, quench_rate, T_age, t_age, cold_work_pct</text>
+<g filter="url(#sh)"><rect x="12" y="198" width="696" height="258" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="223" text-anchor="middle" font-size="14" fill="#B84A39">Learned AA7075 Aging Curve at 120 °C: T6 Peak &amp; Over-Aging</text>
+<text x="360.0" y="241" text-anchor="middle" font-size="11.5" fill="#666666">HGBDT automatically recovers precipitate-hardening peak (12 h) &amp; coarsening drop</text>
+<line x1="28" y1="252" x2="692" y2="252" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="86" y1="408" x2="660" y2="408" stroke="#262626" stroke-width="1.3"/>
+<line x1="86" y1="408" x2="86" y2="268" stroke="#262626" stroke-width="1.3"/>
+<line x1="86" y1="389.6" x2="660" y2="389.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="78" y="393.6" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">350</text>
+<line x1="86" y1="352.7" x2="660" y2="352.7" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="78" y="356.7" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">450</text>
+<line x1="86" y1="315.9" x2="660" y2="315.9" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="78" y="319.9" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">550</text>
+<line x1="86" y1="279.1" x2="660" y2="279.1" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="78" y="283.1" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">650</text>
+<polyline points="122.0,390.9 222.0,305.0 322.0,286.5 422.0,284.8 522.0,328.0 622.0,332.2" fill="none" stroke="#1F4E79" stroke-width="2.4"/>
+<circle cx="122.0" cy="390.9" r="5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="122.0" y="424" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.5h</text>
+<text x="122.0" y="379.9" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">346.5</text>
+<circle cx="222.0" cy="305.0" r="5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="222.0" y="424" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">2.0h</text>
+<text x="222.0" y="294.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">579.7</text>
+<circle cx="322.0" cy="286.5" r="5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="322.0" y="424" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">6.0h</text>
+<text x="322.0" y="275.5" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">629.9</text>
+<circle cx="422.0" cy="284.8" r="7" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="422.0" y="424" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">12.0h</text>
+<text x="422.0" y="273.8" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">634.4 (T6)</text>
+<circle cx="522.0" cy="328.0" r="5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="522.0" y="424" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">24.0h</text>
+<text x="522.0" y="317.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">517.2</text>
+<circle cx="622.0" cy="332.2" r="5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="622.0" y="424" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">48.0h</text>
+<text x="622.0" y="321.2" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">505.7</text>
+<text x="373.0" y="444" text-anchor="middle" font-size="11.5" fill="#262626">Aging time at 120 °C  →  Under-aged → T6 Peak (634.4 MPa) → Over-aged softening</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06c · Composition vs. 9-D Process HGBDT</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 26–31</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>df = pd.read_csv(<span class="tok-st">&quot;data/al_alloy_processing.csv&quot;</span>)
+comp = [<span class="tok-st">&quot;Mg_wt_pct&quot;</span>, <span class="tok-st">&quot;Si_wt_pct&quot;</span>,
+        <span class="tok-st">&quot;Cu_wt_pct&quot;</span>, <span class="tok-st">&quot;Zn_wt_pct&quot;</span>]
+proc = [<span class="tok-st">&quot;solution_temp_C&quot;</span>, <span class="tok-st">&quot;quench_rate_C_s&quot;</span>,
+        <span class="tok-st">&quot;aging_temp_C&quot;</span>, <span class="tok-st">&quot;aging_time_h&quot;</span>,
+        <span class="tok-st">&quot;cold_work_pct&quot;</span>]
+cols = comp + proc
+tr, te = train_test_split(df.index, test_size=<span class="tok-num">0.2</span>,
+                          random_state=<span class="tok-num">42</span>)
+y_tr = df.loc[tr, <span class="tok-st">&quot;yield_strength_MPa&quot;</span>]
+kw = <span class="tok-bi">dict</span>(max_depth=<span class="tok-num">5</span>, random_state=<span class="tok-num">42</span>)
+m_f = HistGradientBoostingRegressor(**kw).fit(
+    df.loc[tr, cols], y_tr)
+b75 = df[df[<span class="tok-st">&quot;alloy_grade&quot;</span>]==<span class="tok-st">&quot;AA7075&quot;</span>][cols].median()
+base_7075 = {**b75.to_dict(), <span class="tok-st">&quot;aging_temp_C&quot;</span>: <span class="tok-num">120.0</span>}
+<span class="tok-kw">for</span> t <span class="tok-kw">in</span> [<span class="tok-num">0.5</span>, <span class="tok-num">2.0</span>, <span class="tok-num">6.0</span>, <span class="tok-num">12.0</span>, <span class="tok-num">24.0</span>, <span class="tok-num">48.0</span>]:
+    r = {**base_7075, <span class="tok-st">&quot;aging_time_h&quot;</span>: t}
+    ys = m_f.predict([[r[c] <span class="tok-kw">for</span> c <span class="tok-kw">in</span> cols]])[<span class="tok-num">0</span>]
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{t:4.1f}h -&gt; {ys:.1f} MPa&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Comp only (4D): R2 = 0.003 | MAE = 72.3 MPa
+Comp+Proc (9D): R2 = 0.889 | MAE = 22.6 MPa
+AA7075 @120C  : 346.5 -&gt; 634.4 (12h) -&gt; 505.7 (48h)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PROCESS-STRUCTURE-PROPERTY · </span>Without processing history, heat-treatment variance looks like label noise (R² = 0.003); 9-D PSP features recover T6 peak + SHAP/GroupKFold insights.</div>
+      </div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Multi-Objective Pareto Ranking: Strength vs. Ductility" data-notes="工程选材几乎从来不是单目标极值问题：强度越高，延伸率往往越低。通过十行非支配排序，我们从 360 条合金里筛出 29 个帕累托最优配方——从高延展的 6063 一直覆盖到高强的 7075，完美呼应随堂练习与第 11 章多目标闭环。">
+      <h2 class="slide-title">Multi-Objective Pareto Ranking: Strength vs. Ductility</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Multi-Objective Pareto Frontier: Strength vs. Ductility (N = 360)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">29 non-dominated recipes expose optimal trade-offs across AA6063, AA6061, AA7050 &amp; AA7075</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="84" y1="388" x2="670" y2="388" stroke="#262626" stroke-width="1.3"/>
+<line x1="84" y1="388" x2="84" y2="102" stroke="#262626" stroke-width="1.3"/>
+<text x="149.1" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">200</text>
+<text x="257.6" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">300</text>
+<text x="366.1" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">400</text>
+<text x="474.7" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">500</text>
+<text x="583.2" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">600</text>
+<line x1="84" y1="375.6" x2="670" y2="375.6" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="76" y="379.6" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#666666">5%</text>
+<line x1="84" y1="313.4" x2="670" y2="313.4" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="76" y="317.4" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#666666">10%</text>
+<line x1="84" y1="251.2" x2="670" y2="251.2" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="76" y="255.2" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#666666">15%</text>
+<line x1="84" y1="189.0" x2="670" y2="189.0" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="76" y="193.0" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#666666">20%</text>
+<line x1="84" y1="126.9" x2="670" y2="126.9" stroke="#CBD5E1" stroke-width="0.7" stroke-dasharray="3 3"/>
+<text x="76" y="130.9" text-anchor="end" font-size="11" font-family="Consolas, monospace" fill="#666666">25%</text>
+<circle cx="239.1" cy="207.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="207.7" cy="331.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="289.6" cy="329.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="453.1" cy="354.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="568.3" cy="338.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="112.6" cy="245.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="165.6" cy="312.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="323.8" cy="304.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="349.9" cy="252.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="243.1" cy="332.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="453.1" cy="290.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="581.8" cy="342.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="144.0" cy="172.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="442.3" cy="292.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="319.3" cy="334.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="515.6" cy="329.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="508.4" cy="352.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="179.7" cy="218.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="121.4" cy="161.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="180.0" cy="249.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="324.8" cy="321.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="198.0" cy="221.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="577.6" cy="344.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="417.3" cy="298.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="384.6" cy="304.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="573.3" cy="355.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="224.5" cy="201.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="592.2" cy="354.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="519.6" cy="326.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="595.3" cy="361.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="569.2" cy="348.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="340.1" cy="278.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="425.6" cy="324.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="259.6" cy="219.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="528.8" cy="358.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="317.4" cy="262.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="559.5" cy="331.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="233.9" cy="214.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="465.5" cy="358.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="218.6" cy="330.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="150.6" cy="224.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="269.3" cy="257.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="152.8" cy="188.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="465.9" cy="307.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="420.4" cy="321.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="209.6" cy="196.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="185.3" cy="265.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="173.1" cy="342.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="466.5" cy="300.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="346.3" cy="267.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="549.5" cy="343.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="506.7" cy="347.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="187.7" cy="328.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="114.7" cy="347.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="494.2" cy="309.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="140.3" cy="214.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="507.8" cy="326.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="365.6" cy="308.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="465.4" cy="345.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="495.0" cy="351.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="129.1" cy="166.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="157.3" cy="324.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="139.7" cy="361.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="174.4" cy="186.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="465.9" cy="334.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="114.5" cy="184.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="358.4" cy="264.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="368.3" cy="354.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="148.7" cy="203.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="224.6" cy="337.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="319.9" cy="328.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="252.3" cy="236.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="350.5" cy="244.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="161.3" cy="305.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="560.6" cy="349.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="503.6" cy="339.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="318.2" cy="246.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="271.1" cy="280.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="399.1" cy="358.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="161.6" cy="316.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="112.5" cy="214.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="406.2" cy="330.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="324.9" cy="357.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="315.6" cy="251.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="130.4" cy="226.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="463.7" cy="347.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="261.8" cy="335.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="399.8" cy="326.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="177.5" cy="308.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="235.8" cy="199.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="422.4" cy="320.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="360.5" cy="297.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="611.5" cy="358.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="140.3" cy="325.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="115.0" cy="319.6" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="418.4" cy="339.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="537.6" cy="323.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="173.5" cy="208.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="448.6" cy="285.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="207.5" cy="227.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="280.4" cy="333.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="243.5" cy="210.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="355.4" cy="312.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="555.9" cy="333.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="568.5" cy="362.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="618.9" cy="357.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="571.6" cy="340.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="569.3" cy="337.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="441.2" cy="352.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="457.9" cy="360.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="289.7" cy="322.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="261.7" cy="237.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="561.1" cy="334.3" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="427.2" cy="295.8" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="175.4" cy="296.9" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="512.5" cy="339.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="363.3" cy="274.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="225.1" cy="215.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="488.7" cy="358.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="327.6" cy="245.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="249.1" cy="361.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="198.3" cy="264.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="163.1" cy="352.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="181.0" cy="207.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="604.9" cy="361.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="395.9" cy="295.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="147.1" cy="184.7" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="492.5" cy="322.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="356.1" cy="271.1" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="531.9" cy="350.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="232.0" cy="198.2" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="358.4" cy="315.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="587.9" cy="348.0" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="491.9" cy="314.4" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<circle cx="536.9" cy="334.5" r="3.2" fill="#5B84B1" fill-opacity="0.28"/>
+<polyline points="116.9,128.1 162.7,156.7 253.2,176.6 284.9,195.3 366.6,204.0 407.7,238.8 485.0,264.9 554.9,279.8 615.2,322.1 637.4,348.2" fill="none" stroke="#B84A39" stroke-width="2.4"/>
+<circle cx="116.9" cy="128.1" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="126.9" y="118.1" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">AA6063 (170, 24.9%)</text>
+<circle cx="162.7" cy="156.7" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<circle cx="253.2" cy="176.6" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="263.2" y="166.6" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">AA6061 (296, 21.0%)</text>
+<circle cx="284.9" cy="195.3" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<circle cx="366.6" cy="204.0" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="376.6" y="194.0" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">AA7050 (400, 18.8%)</text>
+<circle cx="407.7" cy="238.8" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<circle cx="485.0" cy="264.9" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<circle cx="554.9" cy="279.8" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="564.9" y="269.8" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">AA7075 (574, 12.7%)</text>
+<circle cx="615.2" cy="322.1" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<circle cx="637.4" cy="348.2" r="5.5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="593.4" y="336.2" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">AA7075 (650, 7.2%)</text>
+<rect x="112" y="294" width="218" height="58" rx="7" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="221" y="317" text-anchor="middle" font-size="11.5" fill="#666666">Dominated Region (331 / 360)</text>
+<text x="221" y="337" text-anchor="middle" font-size="10.5" fill="#666666">Beaten on BOTH YS &amp; elongation</text>
+<text x="377.0" y="432" text-anchor="middle" font-size="12" fill="#262626">Yield Strength (MPa)</text>
+<text x="34" y="245.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 34 245.0)">Elongation (%)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06c · Non-Dominated Pareto Screening</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 32</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>pts = df[[<span class="tok-st">&quot;yield_strength_MPa&quot;</span>,
+          <span class="tok-st">&quot;elongation_pct&quot;</span>]].values
+is_pareto = np.ones(<span class="tok-bi">len</span>(pts), dtype=bool)
+<span class="tok-kw">for</span> i, (ys, el) <span class="tok-kw">in</span> <span class="tok-bi">enumerate</span>(pts):
+    dom = ((pts[:, <span class="tok-num">0</span>] &gt;= ys) &amp; (pts[:, <span class="tok-num">1</span>] &gt;= el) &amp;
+           ((pts[:, <span class="tok-num">0</span>] &gt; ys) | (pts[:, <span class="tok-num">1</span>] &gt; el)))
+    <span class="tok-kw">if</span> np.any(dom):
+        is_pareto[i] = <span class="tok-kw">False</span>
+
+pf = df[is_pareto].sort_values(<span class="tok-st">&quot;yield_strength_MPa&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Pareto front: {len(pf)} / {len(df)} alloys&quot;</span>)
+cols = [<span class="tok-st">&quot;alloy_grade&quot;</span>, <span class="tok-st">&quot;yield_strength_MPa&quot;</span>,
+        <span class="tok-st">&quot;elongation_pct&quot;</span>]
+<span class="tok-bi">print</span>(pf[cols].iloc[[<span class="tok-num">0</span>, <span class="tok-num">12</span>, <span class="tok-num">20</span>, -<span class="tok-num">1</span>]])</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Pareto front: 29 / 360 alloys
+AA6063  170.3 MPa  24.9% | AA7050  400.4 MPa  18.8%
+AA7075  573.9 MPa  12.7% | AA7075  650.0 MPa   7.2%</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PARETO ENGINEERING · </span>Real materials discovery rarely optimizes a single target—Pareto ranking exposes optimal strength-ductility recipes for each engineering constraint.</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Chapter 06 Complete — Screening to Process ML" data-notes="至此第六讲全三节圆满收官！完成 06c 随堂练习与 06d 综合习题后，第七讲我们将正式迈入课程下半场——深度学习，看神经网络如何在 NOMAD 多任务等问题上自动学出超越手工特征的表征！">
+      <h2 class="slide-title">Summary: Chapter 06 Complete — Screening to Process ML</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · SMACT &amp; CBFV</div>
+          <div class="card-heading" style="color:#1F4E79;">Structure-Free Start</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>SMACT prunes 90.6% (153 left)</li><li>110-D Magpie (AUC=0.961)</li><li>2-stage metal vs Eg split</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · VALIDATION</div>
+          <div class="card-heading" style="color:#B84A39;">Honest HTVS</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Random R²=0.725 is fragile</li><li>Leave-F-out drops to 0.294</li><li>PBE [0.5, 1.2] eV (841 hits)</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · GEOMETRY</div>
+          <div class="card-heading" style="color:#1F4E79;">Polymorphs &amp; G²</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>NOMAD ΔEf: 58.2-&gt;28.6 meV</li><li>Eg: 0.844 -&gt; 0.935 R²</li><li>Radial G² supercell-invariant</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · PROCESS ML</div>
+          <div class="card-heading" style="color:#B84A39;">Real Alloys</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Comp R²=0.003 -&gt; 9D 0.889</li><li>SHAP &amp; GroupKFold alloy CV</li><li>T6 peak &amp; 29 Pareto alloys</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT CHAPTER · 07</span>
+        <span class="next-text">Module 07 · Deep Learning — PyTorch MLPs, Spatial Folding &amp; Multi-Task TCO Learning (07a)</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CHAPTER 06 BRIDGE · </span>Complete 06c Exercises &amp; 06d_exercises.ipynb before moving to Chapter 07, where neural networks learn representations directly from data.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 06c Materials Screening &amp; Process ML</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>

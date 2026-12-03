@@ -68,6 +68,9 @@ def gather_charset() -> Set[str]:
         chars |= set(tpl.read_text(encoding="utf-8", errors="ignore"))
     for py_cfg in (ROOT_DIR / "builder").glob("*.py"):
         chars |= set(py_cfg.read_text(encoding="utf-8", errors="ignore"))
+    for guide in COURSE_DIR.rglob("*_guide.html"):
+        if "dist" not in guide.parts:
+            chars |= set(guide.read_text(encoding="utf-8", errors="ignore"))
     for notebook in COURSE_DIR.rglob("*.ipynb"):
         if "dist" in notebook.parts:
             continue

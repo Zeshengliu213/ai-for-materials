@@ -188,7 +188,11 @@ def _load_notebook(path: Path) -> dict:
 
 
 def _collect_notebooks(
-    paths: List[Path], store: SharedFileStore, module_dir_name: str, sub_path: str = ""
+    paths: List[Path],
+    store: SharedFileStore,
+    module_dir_name: str,
+    sub_path: str = "",
+    enable_colab: bool = True,
 ) -> List[NotebookDoc]:
     docs: List[NotebookDoc] = []
     for path in paths:
@@ -203,7 +207,7 @@ def _collect_notebooks(
                 size_label=format_size(path.stat().st_size),
                 search_text=notebooks.notebook_search_text(data),
                 download_href=store.add(path),
-                colab_url=config.colab_url(module_dir_name, rel),
+                colab_url=config.colab_url(module_dir_name, rel) if enable_colab else "",
             )
         )
     return docs
@@ -237,6 +241,61 @@ def _copy_module_images(module_dir: Path, files_dest: Path) -> None:
     img_dir = module_dir / "img"
     if img_dir.exists():
         shutil.copytree(img_dir, files_dest / "img", dirs_exist_ok=True)
+
+
+def collect_guides(dist_dir: Path) -> List[dict]:
+    """Copy per-module interactive guides and return portal metadata."""
+    guides: List[dict] = []
+    for module_dir in sorted(config.COURSE_DIR.iterdir(), key=lambda p: p.name):
+        if not module_dir.is_dir() or not re.match(r"^\d{2}\s*-\s*", module_dir.name):
+            continue
+        match = re.match(r"^(\d{2})", module_dir.name)
+        if not match:
+            continue
+        for source in sorted(module_dir.glob("*_guide.html")):
+            target = dist_dir / "guides" / source.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+            text = source.read_text(encoding="utf-8", errors="replace")
+            title_match = re.search(
+                r"<h1\b[^>]*>(.*?)</h1>", text, re.DOTALL | re.IGNORECASE
+            )
+            title = (
+                html.unescape(re.sub(r"<[^>]+>", "", title_match.group(1))).strip()
+                if title_match
+                else source.stem.replace("_", " ")
+            )
+            guides.append(
+                {
+                    "module_num": match.group(1),
+                    "module_name": module_dir.name,
+                    "filename": source.name,
+                    "title": title,
+                    "href": "guides/%s" % source.name,
+                }
+            )
+    return guides
+
+
+def collect_cheatsheets(dist_dir: Path) -> List[dict]:
+    """Copy SVG quick-reference sheets into the published site."""
+    source_dir = config.COURSE_DIR / "cheatsheets"
+    dest_dir = dist_dir / "cheatsheets"
+    sheets: List[dict] = []
+    if not source_dir.is_dir():
+        return sheets
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for source in sorted(source_dir.glob("ch*_cheatsheet.svg")):
+        shutil.copy2(source, dest_dir / source.name)
+        number = re.search(r"ch(\d+)", source.stem)
+        sheets.append(
+            {
+                "module_num": number.group(1) if number else "",
+                "filename": source.name,
+                "href": "cheatsheets/%s" % source.name,
+            }
+        )
+    return sheets
 
 
 def _slide_title(index_html: Path, fallback: str) -> str:
@@ -280,7 +339,63 @@ def _collect_slides(dist_dir: Path) -> Dict[str, List[SlideDeck]]:
     return by_module
 
 
-def collect_modules(dist_dir: Path) -> List[Module]:
+def _scan_math_modules(dist_dir: Path, store: SharedFileStore) -> List[Module]:
+    """Scan basic-math-for-ai/ for prerequisite math modules (M01–M08)."""
+    math_dir = config.MATH_COURSE_DIR
+    if not math_dir.exists():
+        return []
+
+    math_modules: List[Module] = []
+    for entry in sorted(math_dir.iterdir(), key=lambda p: p.name):
+        if not entry.is_dir():
+            continue
+        match = re.match(r"^(\d{2})\s*-\s*(.+)$", entry.name)
+        if not match:
+            continue
+        raw_num, raw_name = match.group(1), match.group(2).strip()
+        num = "M" + raw_num
+        slug = "math-" + slugify(entry.name)
+        meta = config.math_module_meta(num, raw_name)
+
+        _copy_module_images(entry, dist_dir / "files" / slug)
+
+        sol_dir = entry / "solutions"
+        readme_path = entry / "README.md"
+        sol_paths = sorted(sol_dir.glob("*.ipynb")) if sol_dir.exists() else []
+        nb_paths = sorted(entry.glob("*.ipynb"))
+
+        # 若目录已有实际 .ipynb 课件，自动视为 done（以防 config 状态未及时同步）
+        status = str(meta["status"])
+        status_label = str(meta["status_label"])
+        if nb_paths and status == "todo":
+            status = "done"
+            status_label = "已完成"
+
+        math_modules.append(
+            Module(
+                num=num,
+                dir_name=entry.name,
+                slug=slug,
+                zh_title=str(meta["zh_title"]),
+                en_title=str(meta["en_title"]),
+                semester=str(meta["semester"]),
+                status=status,
+                status_label=status_label,
+                summary=str(meta["summary"]),
+                outline=list(meta.get("outline") or []),
+                readme_md=readme_path.read_text(encoding="utf-8") if readme_path.exists() else "",
+                notebooks=_collect_notebooks(nb_paths, store, entry.name, enable_colab=False),
+                solutions=_collect_notebooks(
+                    sol_paths, store, entry.name, "solutions/", enable_colab=False
+                ),
+                datasets=_collect_datasets(entry / "data", store),
+                slides=[],
+            )
+        )
+    return math_modules
+
+
+def collect_all_modules(dist_dir: Path) -> Tuple[List[Module], List[Module]]:
     if not config.COURSE_DIR.exists():
         raise FileNotFoundError("Course directory not found: %s" % config.COURSE_DIR)
 
@@ -324,7 +439,10 @@ def collect_modules(dist_dir: Path) -> List[Module]:
             )
         )
 
-    _prune_stale_dirs(dist_dir / "files", {m.slug for m in modules} | {config.SHARED_FILES_DIRNAME})
+    math_modules = _scan_math_modules(dist_dir, store)
+
+    keep_slugs = {m.slug for m in modules} | {m.slug for m in math_modules} | {config.SHARED_FILES_DIRNAME}
+    _prune_stale_dirs(dist_dir / "files", keep_slugs)
     _prune_stale_dirs(
         dist_dir / "slides",
         {deck.name for decks in slides_by_module.values() for deck in decks},
@@ -336,6 +454,11 @@ def collect_modules(dist_dir: Path) -> List[Module]:
         print("Reused %s of unchanged files from the previous build" % format_size(store.bytes_reused))
     if removed:
         print("Pruned %d stale shared file(s)" % removed)
+    return modules, math_modules
+
+
+def collect_modules(dist_dir: Path) -> List[Module]:
+    modules, _ = collect_all_modules(dist_dir)
     return modules
 
 

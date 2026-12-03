@@ -6,11 +6,11 @@ each template needs.
 
 import json
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from markupsafe import Markup
 
-from . import collect, config, notebooks, rendering, templating
+from . import collect, config, notebooks, quizzes, rendering, templating
 from .collect import Module, PageRef
 
 
@@ -31,26 +31,48 @@ def _page_title(*parts: str) -> str:
 def _stage_maps(modules: List[Module]) -> Tuple[Dict[str, int], Dict[str, str]]:
     """(module number -> stage index, module number -> stage title)."""
     roadmap = _roadmap(modules)
+    stage_of = _stage_of(roadmap)
     titles = {m.num: str(stage["title"]) for stage in roadmap for m in stage["members"]}
-    return _stage_of(roadmap), titles
+    stage_of.update(config.MATH_STAGE_OF)
+    titles.update(config.MATH_STAGE_TITLES)
+    return stage_of, titles
 
 
-def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: Path) -> None:
+def _all_elements() -> Dict[str, Tuple[str, str]]:
+    merged = dict(config.MODULE_ELEMENTS)
+    merged.update(config.MATH_MODULE_ELEMENTS)
+    return merged
+
+
+def write_notebook_pages(
+    modules: List[Module],
+    order: List[PageRef],
+    dist_dir: Path,
+    all_modules: Optional[List[Module]] = None,
+) -> None:
     prefix = "../../"
-    stage_of, stage_titles = _stage_maps(modules)
+    stage_of, stage_titles = _stage_maps(all_modules if all_modules is not None else modules)
+    elements = _all_elements()
     for module in modules:
         file_prefix = "%sfiles/%s/" % (prefix, module.slug)
+        quiz_modules = all_modules if all_modules is not None else modules
         # Shared by the lecture/exercise reader and the solution reader.
         reader_context = {
             "stage_of": stage_of,
             "stage_title": stage_titles.get(module.num, ""),
-            "elements": config.MODULE_ELEMENTS,
+            "elements": elements,
+            "is_math": module.num.startswith("M"),
         }
 
         for nb in module.notebooks:
             href = "notebooks/%s/%s.html" % (module.slug, nb.stem)
             previous, following = collect.find_neighbours(order, href)
             cells, headings = notebooks.render_cells(nb.data, file_prefix)
+            quiz_html = (
+                quizzes.render_quiz(module, quiz_modules, nb.stem)
+                if not nb.is_exercise
+                else ""
+            )
             _write(
                 dist_dir / href,
                 templating.render(
@@ -64,6 +86,7 @@ def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: 
                     nb_solution=module.solution_for(nb),
                     canonical=config.page_url(href),
                     cells=Markup(cells),
+                    quiz=Markup(quiz_html),
                     headings=headings,
                     with_toc=True,
                     current_slug=module.slug,
@@ -102,9 +125,15 @@ def write_notebook_pages(modules: List[Module], order: List[PageRef], dist_dir: 
 # ---------------------------------------------------------------------------
 
 
-def write_module_pages(modules: List[Module], order: List[PageRef], dist_dir: Path) -> None:
+def write_module_pages(
+    modules: List[Module],
+    order: List[PageRef],
+    dist_dir: Path,
+    all_modules: Optional[List[Module]] = None,
+) -> None:
     prefix = "../"
-    stage_of, stage_titles = _stage_maps(modules)
+    stage_of, stage_titles = _stage_maps(all_modules if all_modules is not None else modules)
+    elements = _all_elements()
     for module in modules:
         href = "modules/%s.html" % module.slug
         previous, following = collect.find_neighbours(order, href)
@@ -131,7 +160,8 @@ def write_module_pages(modules: List[Module], order: List[PageRef], dist_dir: Pa
                 following=following,
                 stage_of=stage_of,
                 stage_title=stage_titles.get(module.num, ""),
-                elements=config.MODULE_ELEMENTS,
+                elements=elements,
+                is_math=module.num.startswith("M"),
             ),
         )
 
@@ -264,17 +294,22 @@ def _stage_of(roadmap: List[Dict[str, object]]) -> Dict[str, int]:
 PORTAL_PAGES = (
     ("index.html", "home", "材料人工智能实战课程", config.SITE_DESCRIPTION),
     ("syllabus.html", "syllabus", "课程大纲",
-     "十个课程模块的完整大纲：每个模块的互动 Notebook 课件、课后习题、数据集与学习进度。"),
+     "十一个课程模块的完整大纲：每个模块的互动 Notebook 课件、课后习题、数据集与学习进度。"),
     ("guide.html", "guide", "学习指南",
      "如何学习本课程：Notebook 互动标记、“先预测、再运行、后修改”的学习节奏，以及 Colab 与本地环境配置。"),
+    ("guides.html", "guides", "交互式讲义",
+     "按课程模块浏览可交互的 HTML 教学指南与速查图。"),
     ("slides.html", "slides", "讲课幻灯片",
      "全部模块的讲课幻灯片，浏览器中直接打开，方向键翻页。"),
 )
 
 
-def _portal_context(modules: List[Module]) -> Dict[str, object]:
+def _portal_context(
+    modules: List[Module], math_modules: Optional[List[Module]] = None
+) -> Dict[str, object]:
     """Context shared by every portal page (each template uses what it needs)."""
     roadmap = _roadmap(modules)
+    m_list = math_modules or []
     return {
         "p": "",
         "modules": modules,
@@ -292,11 +327,25 @@ def _portal_context(modules: List[Module]) -> Dict[str, object]:
         "first_href": "modules/%s.html" % modules[0].slug if modules else "syllabus.html",
         "colab_text": _colab_intro(),
         "course_jsonld": Markup(_course_jsonld(modules)),
+        "math_modules": m_list,
+        "math_done_count": sum(1 for m in m_list if m.status == "done"),
+        "math_total_notebooks": sum(len(m.notebooks) for m in m_list),
+        "math_total_exercises": sum(len(m.exercises) for m in m_list),
+        "math_elements": config.MATH_MODULE_ELEMENTS,
+        "math_stage_of": config.MATH_STAGE_OF,
     }
 
 
-def write_portal_pages(modules: List[Module], dist_dir: Path) -> None:
-    context = _portal_context(modules)
+def write_portal_pages(
+    modules: List[Module],
+    dist_dir: Path,
+    math_modules: Optional[List[Module]] = None,
+    guides: Optional[List[dict]] = None,
+    cheatsheets: Optional[List[dict]] = None,
+) -> None:
+    context = _portal_context(modules, math_modules)
+    context["guides"] = guides or []
+    context["cheatsheets"] = cheatsheets or []
     for filename, active, title, description in PORTAL_PAGES:
         page_title = (
             _page_title(config.SITE_TITLE, title)
@@ -314,6 +363,54 @@ def write_portal_pages(modules: List[Module], dist_dir: Path) -> None:
                 **context,
             ),
         )
+
+
+def write_guides_page(
+    guides: List[dict], cheatsheets: List[dict], dist_dir: Path
+) -> None:
+    _write(
+        dist_dir / "guides.html",
+        templating.render(
+            "guides.html",
+            p="",
+            active="guides",
+            page_title=_page_title("交互式讲义与速查表", config.SITE_TITLE),
+            description="按课程模块浏览交互式 HTML 讲义和可下载的 SVG 速查表。",
+            guides=guides,
+            cheatsheets=cheatsheets,
+            canonical=config.page_url("guides.html"),
+        ),
+    )
+
+
+def write_math_page(math_modules: List[Module], dist_dir: Path) -> None:
+    """Render the Basic Math for AI prerequisite course hub (math.html)."""
+    if not math_modules:
+        return
+    _write(
+        dist_dir / "math.html",
+        templating.render(
+            "math.html",
+            p="",
+            active="math",
+            page_title=_page_title("数学基础 · Basic Math for AI", config.SITE_TITLE),
+            description=(
+                "零基础人工智能数学先修课：初等函数与激活直觉、线性代数与 SVD、"
+                "微积分与优化、概率统计与信息论，纯 NumPy 可视化实战。"
+            ),
+            canonical=config.page_url("math.html"),
+            modules=math_modules,
+            part1=[m for m in math_modules if m.semester == "part1"],
+            part2=[m for m in math_modules if m.semester == "part2"],
+            total_notebooks=sum(len(m.notebooks) for m in math_modules),
+            total_lectures=sum(len(m.lectures) for m in math_modules),
+            total_exercises=sum(len(m.exercises) for m in math_modules),
+            done_count=sum(1 for m in math_modules if m.status == "done"),
+            all_progress_keys=",".join(_progress_keys(math_modules)),
+            stage_of=config.MATH_STAGE_OF,
+            elements=config.MATH_MODULE_ELEMENTS,
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -369,16 +466,24 @@ def write_search_index(modules: List[Module], dist_dir: Path) -> None:
     )
 
 
-def write_sitemap(modules: List[Module], dist_dir: Path) -> None:
+def write_sitemap(
+    modules: List[Module],
+    dist_dir: Path,
+    math_modules: Optional[List[Module]] = None,
+) -> None:
     if not config.SITE_BASE_URL:
         _write(dist_dir / "robots.txt", "User-agent: *\nAllow: /\n")
         return
     base = config.SITE_BASE_URL.rstrip("/")
+    m_list = math_modules or []
     hrefs = [page[0] for page in PORTAL_PAGES] + ["exercises.html"]
-    hrefs += [ref.href for ref in collect.reading_order(modules)]
+    if m_list:
+        hrefs.append("math.html")
+    all_mods = modules + m_list
+    hrefs += [ref.href for ref in collect.reading_order(all_mods)]
     hrefs += [
         "solutions/%s/%s.html" % (module.slug, sol.stem)
-        for module in modules
+        for module in all_mods
         for sol in module.solutions
     ]
     urls = "".join("  <url><loc>%s/%s</loc></url>\n" % (base, href) for href in hrefs)
@@ -390,12 +495,27 @@ def write_sitemap(modules: List[Module], dist_dir: Path) -> None:
     _write(dist_dir / "robots.txt", "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % base)
 
 
-def write_site(modules: List[Module], dist_dir: Path) -> None:
+def write_site(
+    modules: List[Module],
+    dist_dir: Path,
+    math_modules: Optional[List[Module]] = None,
+) -> None:
+    m_list = math_modules or []
+    guides = collect.collect_guides(dist_dir)
+    cheatsheets = collect.collect_cheatsheets(dist_dir)
     _write(dist_dir / "assets" / "pygments.css", rendering.pygments_css())
     order = collect.reading_order(modules)
-    write_portal_pages(modules, dist_dir)
-    write_module_pages(modules, order, dist_dir)
+    write_portal_pages(modules, dist_dir, m_list, guides, cheatsheets)
+    write_guides_page(guides, cheatsheets, dist_dir)
+    write_module_pages(modules, order, dist_dir, all_modules=modules)
     write_exercises_page(modules, dist_dir)
-    write_notebook_pages(modules, order, dist_dir)
-    write_search_index(modules, dist_dir)
-    write_sitemap(modules, dist_dir)
+    write_notebook_pages(modules, order, dist_dir, all_modules=modules)
+
+    if m_list:
+        math_order = collect.reading_order(m_list)
+        write_math_page(m_list, dist_dir)
+        write_module_pages(m_list, math_order, dist_dir, all_modules=modules)
+        write_notebook_pages(m_list, math_order, dist_dir, all_modules=modules)
+
+    write_search_index(modules + m_list, dist_dir)
+    write_sitemap(modules, dist_dir, m_list)

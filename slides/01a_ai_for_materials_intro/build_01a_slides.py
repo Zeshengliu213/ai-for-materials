@@ -25,10 +25,10 @@ def fig_04_trad_ml_dl() -> str:
                       "Human writes exact rules (e.g., PV = nRT) → computer computes output", MUTED))
     b.append(f'<rect x="34" y="76" width="190" height="44" rx="6" fill="{WHITE}" stroke="{BORDER}" stroke-width="1.2"/>')
     b.append(f'<text x="129" y="103" text-anchor="middle" font-size="12" fill="{INK}">Data + Fixed Rules</text>')
-    b.append(f'<line x1="224" y1="98" x2="278" y2="98" stroke="{MUTED}" stroke-width="1.4" marker-end="url(#aMuted)"/>')
+    b.append(f'<line x1="224" y1="98" x2="278" y2="98" stroke="{MUTED}" stroke-width="1.4" marker-end="url(#aSlate)"/>')
     b.append(f'<rect x="282" y="76" width="150" height="44" rx="6" fill="{WHITE}" stroke="{BORDER}" stroke-width="1.2"/>')
     b.append(f'<text x="357" y="103" text-anchor="middle" font-size="12" fill="{INK}">Computer</text>')
-    b.append(f'<line x1="432" y1="98" x2="486" y2="98" stroke="{MUTED}" stroke-width="1.4" marker-end="url(#aMuted)"/>')
+    b.append(f'<line x1="432" y1="98" x2="486" y2="98" stroke="{MUTED}" stroke-width="1.4" marker-end="url(#aSlate)"/>')
     b.append(f'<rect x="490" y="76" width="194" height="44" rx="6" fill="{WHITE}" stroke="{BORDER}" stroke-width="1.2"/>')
     b.append(f'<text x="587" y="103" text-anchor="middle" font-size="12" fill="{INK}">Exact Answers</text>')
 
@@ -135,7 +135,7 @@ def fig_09_unsupervised() -> str:
     boxes = [
         (34,  "Semi-Supervised", "50 labeled + 950 unlabeled", "LabelSpreading (03b)", NAVY),
         (262, "Active Learning / BO", "Pick next best experiment", "Gaussian Process (04)", CORAL),
-        (490, "Generative & GNNs", "Inverse molecular design", "VAE / Diffusion / GNN (09–10)", NAVY),
+        (490, "Generative &amp; GNNs", "Inverse molecular design", "VAE / Diffusion / GNN (09–10)", NAVY),
     ]
     for x, t1, t2, t3, col in boxes:
         b.append(f'<rect x="{x}" y="314" width="198" height="118" rx="6" fill="{WHITE}" stroke="{col}" stroke-width="1.2"/>')
@@ -151,7 +151,7 @@ def fig_10_traps() -> str:
                       "Why blindly copying internet-scale ML tutorials fails in a chemistry lab", CORAL))
     traps = [
         ("1 · Small Data", "Often only 20–500 expensive experimental points → severe overfitting risk"),
-        ("2 · Experimental Noise", "Different labs & protocols create an irreducible accuracy ceiling"),
+        ("2 · Experimental Noise", "Different labs &amp; protocols create an irreducible accuracy ceiling"),
         ("3 · Publication Bias", "Literature mostly reports successful high-performing materials (missing negatives)"),
         ("4 · Data Leakage", "Scaling before splitting or splitting near-duplicate analogs inflates scores"),
         ("5 · Extrapolation Failure", "Models hallucinate outside their training Applicability Domain (AD)"),
@@ -163,7 +163,7 @@ def fig_10_traps() -> str:
 
     b.append(svg_card(12, 266, 696, 188, "The Universal 6-Step Materials AI Workflow",
                       "Our disciplined engineering checklist across all 10 modules", NAVY))
-    steps = ["1. Define\nProblem", "2. Clean &\nFeaturize", "3. Lock\nTest Set", "4. Train &\nTune", "5. Rigorous\nValidation", "6. Physics &\nLab Check"]
+    steps = ["1. Define\nProblem", "2. Clean &amp;\nFeaturize", "3. Lock\nTest Set", "4. Train &amp;\nTune", "5. Rigorous\nValidation", "6. Physics &amp;\nLab Check"]
     for i, st in enumerate(steps):
         x = 30 + i * 111
         l1, l2 = st.split("\n")
@@ -172,7 +172,7 @@ def fig_10_traps() -> str:
         b.append(f'<text x="{x+48}" y="378" text-anchor="middle" font-size="12" fill="{col}">{l1}</text>')
         b.append(f'<text x="{x+48}" y="398" text-anchor="middle" font-size="12" fill="{INK}">{l2}</text>')
         if i < 5:
-            b.append(f'<line x1="{x+96}" y1="385" x2="{x+109}" y2="385" stroke="{MUTED}" stroke-width="1.2" marker-end="url(#aMuted)"/>')
+            b.append(f'<line x1="{x+96}" y1="385" x2="{x+109}" y2="385" stroke="{MUTED}" stroke-width="1.2" marker-end="url(#aSlate)"/>')
     return svg_wrap("\n".join(b))
 
 

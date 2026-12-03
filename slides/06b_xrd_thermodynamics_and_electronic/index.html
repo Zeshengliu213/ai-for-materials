@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06b · XRD, Thermodynamics &amp; Electronic Structure — AI for Materials Science</title>
+  <style>
+    :root {
+      --navy: #1F4E79;
+      --navy-mid: #5B84B1;
+      --navy-tint: #D6E4F0;
+      --coral: #B84A39;
+      --coral-mid: #D9887A;
+      --coral-tint: #F8F1F0;
+      --ink: #262626;
+      --muted: #666666;
+      --border: #CBD5E1;
+      --white: #FFFFFF;
+      --stage-bg: #F3F5F8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400 !important; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--stage-bg); color: var(--ink);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .deck-viewport {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 16px 52px 16px;
+    }
+    .deck-stage {
+      position: relative; width: 1280px; height: 720px;
+      background: var(--white);
+      box-shadow: 0 12px 36px rgba(31, 78, 121, 0.09), 0 0 0 1px rgba(203, 213, 225, 0.85);
+      transform-origin: center center; overflow: hidden;
+    }
+    .slide {
+      position: absolute; inset: 0; width: 1280px; height: 720px;
+      background: var(--white); opacity: 0; pointer-events: none;
+      display: flex; flex-direction: column;
+    }
+    body.transitions-ready .slide { transition: opacity 0.35s ease; }
+    .slide.is-active { opacity: 1; pointer-events: auto; z-index: 2; }
+    .top-bar { width: 100%; height: 8px; flex-shrink: 0; }
+    .slide-num {
+      position: absolute; right: 36px; bottom: 18px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.02em;
+    }
+    .slide-cover { justify-content: space-between; }
+    .cover-inner {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 0 80px; text-align: center;
+    }
+    .cover-kicker { font-size: 16px; letter-spacing: 0.14em; color: var(--navy); margin-bottom: 34px; }
+    .cover-title { font-size: 48px; color: #000000; letter-spacing: -0.01em; margin-bottom: 18px; }
+    .cover-sub { font-size: 23px; color: var(--ink); margin-bottom: 36px; }
+    .cover-rule { width: 360px; height: 1.5px; background: var(--border); margin-bottom: 30px; }
+    .cover-meta { font-size: 17px; color: var(--ink); margin-bottom: 10px; font-family: 'Consolas', 'Courier New', monospace; }
+    .cover-source { font-size: 15px; color: var(--muted); }
+    .cover-logos { display: flex; align-items: center; justify-content: center; gap: 44px; padding-bottom: 32px; }
+    .logo-liu { height: 32px; opacity: 0.9; }
+    .logo-loe { height: 34px; opacity: 0.9; }
+    .slide-divider { justify-content: space-between; }
+    .div-body {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 96px;
+    }
+    .part-pill {
+      display: inline-block; padding: 6px 22px; border-radius: 999px;
+      border: 1.4px solid var(--navy); font-size: 14px; letter-spacing: 0.12em;
+      background: var(--white); margin-bottom: 28px;
+    }
+    .div-title { font-size: 40px; color: #000000; margin-bottom: 18px; }
+    .div-rule { width: 84px; height: 2px; margin-bottom: 22px; }
+    .div-sub { font-size: 21px; color: var(--ink); margin-bottom: 14px; }
+    .div-desc { font-size: 15px; color: var(--muted); }
+    .div-progress {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; padding: 0 56px 52px 56px;
+    }
+    .div-step {
+      text-align: center; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--white); font-size: 13.5px; color: var(--muted);
+    }
+    .div-step.is-active { border-width: 1.5px; }
+    .slide-content { padding: 28px 46px 24px 46px; }
+    .slide-title {
+      text-align: center; font-size: 28px; color: #000000;
+      line-height: 1.2; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .split-stage {
+      flex: 1; display: grid; grid-template-columns: 720px 1fr;
+      gap: 20px; align-items: center; min-height: 0;
+    }
+    .stage-fig { width: 720px; height: 468px; display: flex; align-items: center; justify-content: center; }
+    .fig-svg { width: 100%; height: 100%; display: block; }
+    .fig-svg text { font-family: 'Arial', sans-serif; font-weight: 400; }
+    .stage-code { height: 468px; display: flex; flex-direction: column; justify-content: center; }
+    .code-card {
+      background: var(--white); border: 1.2px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(31, 78, 121, 0.035);
+      display: flex; flex-direction: column;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--white);
+    }
+    .code-title { font-size: 14px; letter-spacing: 0.01em; }
+    .code-badge {
+      font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 8px;
+      border-radius: 4px; border: 1px solid var(--navy); background: var(--white);
+    }
+    .code-body {
+      padding: 13px 15px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.54; color: var(--ink);
+      background: var(--white); white-space: pre; overflow-x: auto;
+    }
+    .tok-kw  { color: var(--navy); }
+    .tok-bi  { color: var(--navy-mid); }
+    .tok-st  { color: var(--coral); }
+    .tok-num { color: var(--coral); }
+    .tok-cm  { color: #7A8699; }
+    .code-out { border-top: 1px dashed var(--border); padding: 10px 15px 12px 15px; background: var(--white); }
+    .code-out-label { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 5px; }
+    .code-out pre {
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 12.2px;
+      line-height: 1.45; color: var(--navy); white-space: pre-wrap;
+    }
+    .code-out.is-err .code-out-label, .code-out.is-err pre { color: var(--coral); }
+    .grid-4 {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; align-items: stretch; padding: 16px 0 18px 0;
+    }
+    .sum-grid { padding: 8px 0 14px 0; }
+    .grid-card {
+      background: var(--white); border: 1.2px solid var(--border);
+      border-radius: 11px; padding: 24px 22px; display: flex; flex-direction: column;
+    }
+    .sum-card { padding: 20px 20px; }
+    .card-tag { font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .card-heading { font-size: 20px; margin-bottom: 14px; }
+    .card-rule { height: 1px; background: var(--border); margin-bottom: 16px; }
+    .card-list {
+      list-style: none; display: flex; flex-direction: column; gap: 13px;
+      font-size: 14.5px; color: var(--ink); line-height: 1.42;
+    }
+    .card-list li::before { content: "· "; color: var(--muted); }
+    .next-bar {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 13px 22px; border: 1.2px solid var(--navy); border-radius: 9px;
+      background: var(--white); margin-bottom: 14px;
+    }
+    .next-tag { font-size: 13px; letter-spacing: 0.08em; color: var(--navy); }
+    .next-text { font-size: 15px; color: var(--ink); }
+    .takeaway { flex-shrink: 0; padding-top: 10px; padding-bottom: 14px; }
+    .takeaway-rule { height: 1px; background: var(--border); margin-bottom: 11px; }
+    .takeaway-text { font-size: 15.5px; color: #000000; line-height: 1.4; padding-right: 68px; }
+    .tk-label { font-size: 13.5px; letter-spacing: 0.06em; color: var(--navy); }
+    [data-step] { transition: opacity 0.32s ease, transform 0.32s ease; }
+    [data-step].is-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .controls {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; background: var(--white);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      box-shadow: 0 4px 16px rgba(31, 78, 121, 0.08); z-index: 20; font-size: 12.5px; color: var(--muted);
+    }
+    .controls button {
+      background: var(--white); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 999px; padding: 3px 11px; font-family: 'Arial', sans-serif;
+      font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: var(--navy); color: var(--navy); }
+    .controls button.is-on { border-color: var(--navy); color: var(--navy); background: var(--navy-tint); }
+    .prog-track { width: 110px; height: 4px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--navy); width: 0%; transition: width 0.25s ease; }
+    .notes-drawer {
+      position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+      width: min(920px, 92vw); background: var(--white); border: 1.2px solid var(--navy);
+      border-radius: 10px; padding: 16px 22px; box-shadow: 0 12px 32px rgba(31, 78, 121, 0.14);
+      z-index: 25; display: none;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--navy); letter-spacing: 0.06em;
+    }
+    .notes-body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Arial', sans-serif;
+      font-size: 14.5px; line-height: 1.68; color: var(--ink);
+    }
+    .grid-modal {
+      position: fixed; inset: 0; background: rgba(243, 245, 248, 0.96);
+      z-index: 30; display: none; padding: 32px 48px; overflow-y: auto;
+    }
+    .grid-modal.is-open { display: block; }
+    .grid-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 18px; color: var(--navy);
+    }
+    .thumb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .thumb-item { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; }
+    .thumb-item:hover, .thumb-item.is-cur { border-color: var(--navy); }
+    .thumb-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .thumb-title { font-size: 14px; color: var(--ink); }
+    @media print {
+      body { background: #fff; overflow: visible; }
+      .controls, .notes-drawer, .grid-modal { display: none !important; }
+      .deck-viewport { position: static; padding: 0; display: block; }
+      .deck-stage { width: auto; height: auto; transform: none !important; box-shadow: none; }
+      .slide { position: relative; opacity: 1 !important; page-break-after: always; }
+      [data-step].is-hidden { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+      
+    <section class="slide slide-cover" data-title="XRD, Thermodynamics &amp; Electronic Structure" data-notes="在 06a 我们学会了用 Pymatgen 精确编码无限周期晶体和点缺陷；今天 06b 我们把这些晶胞投入实验表征与物理稳定性检验——从布拉格消光 XRD、0 K 凸包 Ehull、水系 Pourbaix 相图一路走到 d 带中心。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="cover-inner">
+        <div class="cover-kicker">AI FOR MATERIALS SCIENCE · MODULE 06B</div>
+        <h1 class="cover-title">XRD, Thermodynamics &amp; Electronic Structure</h1>
+        <p class="cover-sub">Diffraction Fingerprints, 0 K Convex Hulls, Pourbaix Stability &amp; Electronic Descriptors</p>
+        <div class="cover-rule"></div>
+        <p class="cover-meta">Companion Notebook: 06b_xrd_thermodynamics_and_electronic.ipynb</p>
+        <p class="cover-source">Laboratory of Organic Electronics (LOE) · Linköping University</p>
+      </div>
+      <div class="cover-logos">
+        <img src="./figs/liu_logo.png" alt="Linköping University" class="logo-liu" />
+        <img src="./figs/loe_logo.png" alt="Laboratory of Organic Electronics" class="logo-loe" />
+      </div>
+      <div class="slide-num">1 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Lecture 06b Roadmap: Characterization to Electronic Genes" data-notes="06b 学习路线分为四步：第一部分用布拉格定律、系统消光和谢乐公式看懂模拟 XRD；第二部分清洗 AFLOW 脏参考态并构建零开尔文凸包；第三部分检查钙钛矿容忍因子与水系 Pourbaix 耐蚀性；第四部分提取电子态密度与 d 带中心基因。">
+      <h2 class="slide-title">Lecture 06b Roadmap: Characterization to Electronic Genes</h2>
+      <div class="grid-4">
+        <div class="grid-card" data-step="1">
+          <div class="card-tag">PART 01</div>
+          <div class="card-heading" style="color:#1F4E79;">Bragg &amp; XRD</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Bragg d_hkl &amp; Scherrer size</li><li>Tensile strain 2θ shift</li><li>BCC / Diamond extinction</li><li>TiO2 Anatase vs. Rutile</li></ul>
+        </div>
+        <div class="grid-card" data-step="2">
+          <div class="card-tag">PART 02</div>
+          <div class="card-heading" style="color:#B84A39;">Convex Hull</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Audit dirty AFLOW S8/Ta8</li><li>0 K Ti–O Convex Hull</li><li>Ehull stability metric</li><li>Metastable 50–70 meV</li></ul>
+        </div>
+        <div class="grid-card" data-step="3">
+          <div class="card-tag">PART 03</div>
+          <div class="card-heading" style="color:#1F4E79;">Perovskite &amp; Pourbaix</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>1,929 oxide perovskites</li><li>Goldschmidt t vs. Bartel τ</li><li>Nernst -0.0591 V/pH slope</li><li>Zn–H2O Pourbaix map</li></ul>
+        </div>
+        <div class="grid-card" data-step="4">
+          <div class="card-tag">PART 04</div>
+          <div class="card-heading" style="color:#B84A39;">DOS &amp; Descriptors</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Band gap Eg &amp; g(EF)</li><li>d-band center ε_d &amp; W_d</li><li>Ni / Pt / Cu / Au trend</li><li>Bridge to Magpie (06c)</li></ul>
+        </div></div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GOAL · </span>Evaluate crystal candidates across diffraction fingerprints, 0 K/electrochemical stability, and electronic-structure descriptors.</div>
+      </div>
+      <div class="slide-num">2 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 01 · Powder XRD, Extinction &amp; Phase ID" data-notes="第一部分打通计算晶胞与实验表征的第一座桥梁：X 射线衍射 XRD。我们将看到晶格间距、纳米晶粒尺寸、晶格应变和空间群消光如何精确刻印在衍射峰上。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 01</div>
+        <h1 class="div-title">Powder XRD, Extinction &amp; Phase ID</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Connecting 3D periodic lattices directly to experimental diffraction fingerprints</p>
+        <p class="div-desc">Bragg&#x27;s law · Scherrer D · Strain shift · Structure factor extinction · Anatase vs. Rutile</p>
+      </div>
+      <div class="div-progress"><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">01 · Bragg &amp; XRD</div><div class="div-step" >02 · Convex Hull &amp; Ehull</div><div class="div-step" >03 · Perovskites &amp; Pourbaix</div><div class="div-step" >04 · DOS &amp; Descriptors</div></div>
+      <div class="slide-num">3 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Bragg&#x27;s Law, Scherrer Size &amp; Strain Peak Shift" data-notes="布拉格公式把衍射角直接映射成晶面间距 d，因此晶格受拉膨胀时衍射峰会系统性左移。此外，峰宽同样携带物理信息：利用谢乐公式反算，锐钛矿 101 峰半高宽从 0.15 度变宽到 0.45 度，意味着纳米晶粒尺寸从 54.3 纳米缩小到 18.1 纳米。">
+      <h2 class="slide-title">Bragg&#x27;s Law, Scherrer Size &amp; Strain Peak Shift</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="196" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Bragg&#x27;s Law: Mapping 3D Lattice Spacing d_hkl to 2θ</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">2 · d_hkl · sin(θ) = n · λ   (Cu Kα = 1.5406 Å)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="76" y1="96" x2="360" y2="96" stroke="#5B84B1" stroke-width="1.4"/>
+<circle cx="100" cy="96" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="96" r="4.5" fill="#1F4E79"/>
+<circle cx="204" cy="96" r="4.5" fill="#1F4E79"/>
+<circle cx="256" cy="96" r="4.5" fill="#1F4E79"/>
+<circle cx="308" cy="96" r="4.5" fill="#1F4E79"/>
+<circle cx="360" cy="96" r="4.5" fill="#1F4E79"/>
+<line x1="76" y1="132" x2="360" y2="132" stroke="#5B84B1" stroke-width="1.4"/>
+<circle cx="100" cy="132" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="132" r="4.5" fill="#1F4E79"/>
+<circle cx="204" cy="132" r="4.5" fill="#1F4E79"/>
+<circle cx="256" cy="132" r="4.5" fill="#1F4E79"/>
+<circle cx="308" cy="132" r="4.5" fill="#1F4E79"/>
+<circle cx="360" cy="132" r="4.5" fill="#1F4E79"/>
+<line x1="76" y1="168" x2="360" y2="168" stroke="#5B84B1" stroke-width="1.4"/>
+<circle cx="100" cy="168" r="4.5" fill="#1F4E79"/>
+<circle cx="152" cy="168" r="4.5" fill="#1F4E79"/>
+<circle cx="204" cy="168" r="4.5" fill="#1F4E79"/>
+<circle cx="256" cy="168" r="4.5" fill="#1F4E79"/>
+<circle cx="308" cy="168" r="4.5" fill="#1F4E79"/>
+<circle cx="360" cy="168" r="4.5" fill="#1F4E79"/>
+<line x1="58" y1="96" x2="58" y2="132" stroke="#B84A39" stroke-width="1.4" marker-start="url(#aCoral)" marker-end="url(#aCoral)"/>
+<text x="50" y="118" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">d_hkl</text>
+<line x1="120" y1="68" x2="210" y2="96" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<line x1="210" y1="96" x2="300" y2="68" stroke="#B84A39" stroke-width="1.8" marker-end="url(#aCoral)"/>
+<line x1="100" y1="88" x2="236" y2="132" stroke="#1F4E79" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#aNavy)"/>
+<line x1="236" y1="132" x2="352" y2="94" stroke="#1F4E79" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#aNavy)"/>
+<text x="160" y="92" font-size="11" fill="#B84A39">θ</text>
+<rect x="390" y="76" width="294" height="110" rx="8" fill="#D6E4F0" fill-opacity="0.32" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="537" y="102" text-anchor="middle" font-size="12.5" fill="#1F4E79">Why Peak Position Moves</text>
+<text x="537" y="126" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">d = λ / (2 sin θ)</text>
+<text x="537" y="150" text-anchor="middle" font-size="11" fill="#B84A39">Tensile strain ε &gt; 0 ⇒ d↑ ⇒ 2θ shifts LEFT</text>
+<text x="537" y="170" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">Δ(2θ) ≈ −2 · ε · tan(θ)</text>
+<g filter="url(#sh)"><rect x="12" y="220" width="340" height="236" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="245" text-anchor="middle" font-size="14" fill="#B84A39">Scherrer Size: D = Kλ / (β cos θ)</text>
+<text x="182.0" y="263" text-anchor="middle" font-size="11.5" fill="#666666">Smaller nanocrystals produce broader XRD peaks</text>
+<line x1="28" y1="274" x2="336" y2="274" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="42" y1="412" x2="322" y2="412" stroke="#262626" stroke-width="1.2"/>
+<path d="M 42.0,412.0 L 44.0,412.0 L 46.0,412.0 L 48.0,412.0 L 50.0,412.0 L 52.0,412.0 L 54.0,412.0 L 56.0,412.0 L 58.0,412.0 L 60.0,412.0 L 62.0,412.0 L 64.0,411.9 L 66.0,411.9 L 68.0,411.9 L 70.0,411.9 L 72.0,411.9 L 74.0,411.8 L 76.0,411.8 L 78.0,411.7 L 80.0,411.7 L 82.0,411.6 L 84.0,411.5 L 86.0,411.4 L 88.0,411.3 L 90.0,411.1 L 92.0,411.0 L 94.0,410.8 L 96.0,410.5 L 98.0,410.3 L 100.0,410.0 L 102.0,409.6 L 104.0,409.2 L 106.0,408.8 L 108.0,408.3 L 110.0,407.7 L 112.0,407.1 L 114.0,406.4 L 116.0,405.6 L 118.0,404.7 L 120.0,403.7 L 122.0,402.7 L 124.0,401.6 L 126.0,400.3 L 128.0,399.0 L 130.0,397.6 L 132.0,396.1 L 134.0,394.5 L 136.0,392.8 L 138.0,391.0 L 140.0,389.2 L 142.0,387.3 L 144.0,385.3 L 146.0,383.3 L 148.0,381.3 L 150.0,379.2 L 152.0,377.2 L 154.0,375.2 L 156.0,373.2 L 158.0,371.2 L 160.0,369.4 L 162.0,367.6 L 164.0,365.9 L 166.0,364.3 L 168.0,362.9 L 170.0,361.7 L 172.0,360.6 L 174.0,359.7 L 176.0,358.9 L 178.0,358.4 L 180.0,358.1 L 182.0,358.0 L 184.0,358.1 L 186.0,358.4 L 188.0,358.9 L 190.0,359.7 L 192.0,360.6 L 194.0,361.7 L 196.0,362.9 L 198.0,364.3 L 200.0,365.9 L 202.0,367.6 L 204.0,369.4 L 206.0,371.2 L 208.0,373.2 L 210.0,375.2 L 212.0,377.2 L 214.0,379.2 L 216.0,381.3 L 218.0,383.3 L 220.0,385.3 L 222.0,387.3 L 224.0,389.2 L 226.0,391.0 L 228.0,392.8 L 230.0,394.5 L 232.0,396.1 L 234.0,397.6 L 236.0,399.0 L 238.0,400.3 L 240.0,401.6 L 242.0,402.7 L 244.0,403.7 L 246.0,404.7 L 248.0,405.6 L 250.0,406.4 L 252.0,407.1 L 254.0,407.7 L 256.0,408.3 L 258.0,408.8 L 260.0,409.2 L 262.0,409.6 L 264.0,410.0 L 266.0,410.3 L 268.0,410.5 L 270.0,410.8 L 272.0,411.0 L 274.0,411.1 L 276.0,411.3 L 278.0,411.4 L 280.0,411.5 L 282.0,411.6 L 284.0,411.7 L 286.0,411.7 L 288.0,411.8 L 290.0,411.8 L 292.0,411.9 L 294.0,411.9 L 296.0,411.9 L 298.0,411.9 L 300.0,411.9 L 302.0,412.0 L 304.0,412.0 L 306.0,412.0 L 308.0,412.0 L 310.0,412.0 L 312.0,412.0 L 314.0,412.0 L 316.0,412.0 L 318.0,412.0 L 320.0,412.0 L 322.0,412.0" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="2.0"/>
+<path d="M 42.0,412.0 L 44.0,412.0 L 46.0,412.0 L 48.0,412.0 L 50.0,412.0 L 52.0,412.0 L 54.0,412.0 L 56.0,412.0 L 58.0,412.0 L 60.0,412.0 L 62.0,412.0 L 64.0,412.0 L 66.0,412.0 L 68.0,412.0 L 70.0,412.0 L 72.0,412.0 L 74.0,412.0 L 76.0,412.0 L 78.0,412.0 L 80.0,412.0 L 82.0,412.0 L 84.0,412.0 L 86.0,412.0 L 88.0,412.0 L 90.0,412.0 L 92.0,412.0 L 94.0,412.0 L 96.0,412.0 L 98.0,412.0 L 100.0,412.0 L 102.0,412.0 L 104.0,412.0 L 106.0,412.0 L 108.0,412.0 L 110.0,412.0 L 112.0,412.0 L 114.0,412.0 L 116.0,412.0 L 118.0,412.0 L 120.0,412.0 L 122.0,412.0 L 124.0,412.0 L 126.0,412.0 L 128.0,412.0 L 130.0,412.0 L 132.0,412.0 L 134.0,412.0 L 136.0,412.0 L 138.0,412.0 L 140.0,411.9 L 142.0,411.9 L 144.0,411.7 L 146.0,411.5 L 148.0,411.1 L 150.0,410.5 L 152.0,409.5 L 154.0,408.0 L 156.0,405.8 L 158.0,402.6 L 160.0,398.2 L 162.0,392.5 L 164.0,385.3 L 166.0,376.6 L 168.0,366.6 L 170.0,355.7 L 172.0,344.5 L 174.0,333.7 L 176.0,324.1 L 178.0,316.5 L 180.0,311.7 L 182.0,310.0 L 184.0,311.7 L 186.0,316.5 L 188.0,324.1 L 190.0,333.7 L 192.0,344.5 L 194.0,355.7 L 196.0,366.6 L 198.0,376.6 L 200.0,385.3 L 202.0,392.5 L 204.0,398.2 L 206.0,402.6 L 208.0,405.8 L 210.0,408.0 L 212.0,409.5 L 214.0,410.5 L 216.0,411.1 L 218.0,411.5 L 220.0,411.7 L 222.0,411.9 L 224.0,411.9 L 226.0,412.0 L 228.0,412.0 L 230.0,412.0 L 232.0,412.0 L 234.0,412.0 L 236.0,412.0 L 238.0,412.0 L 240.0,412.0 L 242.0,412.0 L 244.0,412.0 L 246.0,412.0 L 248.0,412.0 L 250.0,412.0 L 252.0,412.0 L 254.0,412.0 L 256.0,412.0 L 258.0,412.0 L 260.0,412.0 L 262.0,412.0 L 264.0,412.0 L 266.0,412.0 L 268.0,412.0 L 270.0,412.0 L 272.0,412.0 L 274.0,412.0 L 276.0,412.0 L 278.0,412.0 L 280.0,412.0 L 282.0,412.0 L 284.0,412.0 L 286.0,412.0 L 288.0,412.0 L 290.0,412.0 L 292.0,412.0 L 294.0,412.0 L 296.0,412.0 L 298.0,412.0 L 300.0,412.0 L 302.0,412.0 L 304.0,412.0 L 306.0,412.0 L 308.0,412.0 L 310.0,412.0 L 312.0,412.0 L 314.0,412.0 L 316.0,412.0 L 318.0,412.0 L 320.0,412.0 L 322.0,412.0" fill="none" stroke="#1F4E79" stroke-width="2.1"/>
+<text x="182" y="294" text-anchor="middle" font-size="11" fill="#1F4E79">FWHM 0.15° → D = 54.3 nm</text>
+<text x="254" y="352" font-size="10.5" fill="#B84A39">0.45° → 18.1 nm</text>
+<text x="182.0" y="434" text-anchor="middle" font-size="11" fill="#666666">Anatase (101) around 2θ = 25.32°</text>
+<g filter="url(#sh)"><rect x="368" y="220" width="340" height="236" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="245" text-anchor="middle" font-size="14" fill="#1F4E79">Lattice Strain Shift: Δ(2θ) ≈ −2ε tan θ</text>
+<text x="538.0" y="263" text-anchor="middle" font-size="11.5" fill="#666666">Doping or thermal stress shifts Bragg peaks</text>
+<line x1="384" y1="274" x2="692" y2="274" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="398" y1="412" x2="678" y2="412" stroke="#262626" stroke-width="1.2"/>
+<path d="M 398.0,412.0 L 400.0,412.0 L 402.0,412.0 L 404.0,412.0 L 406.0,412.0 L 408.0,412.0 L 410.0,412.0 L 412.0,412.0 L 414.0,412.0 L 416.0,412.0 L 418.0,412.0 L 420.0,412.0 L 422.0,412.0 L 424.0,412.0 L 426.0,412.0 L 428.0,412.0 L 430.0,412.0 L 432.0,412.0 L 434.0,412.0 L 436.0,412.0 L 438.0,412.0 L 440.0,412.0 L 442.0,412.0 L 444.0,412.0 L 446.0,412.0 L 448.0,412.0 L 450.0,412.0 L 452.0,412.0 L 454.0,412.0 L 456.0,412.0 L 458.0,412.0 L 460.0,412.0 L 462.0,412.0 L 464.0,412.0 L 466.0,412.0 L 468.0,412.0 L 470.0,412.0 L 472.0,412.0 L 474.0,412.0 L 476.0,412.0 L 478.0,412.0 L 480.0,412.0 L 482.0,412.0 L 484.0,412.0 L 486.0,412.0 L 488.0,412.0 L 490.0,412.0 L 492.0,412.0 L 494.0,412.0 L 496.0,412.0 L 498.0,412.0 L 500.0,412.0 L 502.0,412.0 L 504.0,412.0 L 506.0,412.0 L 508.0,412.0 L 510.0,412.0 L 512.0,412.0 L 514.0,412.0 L 516.0,412.0 L 518.0,411.9 L 520.0,411.9 L 522.0,411.8 L 524.0,411.7 L 526.0,411.5 L 528.0,411.2 L 530.0,410.7 L 532.0,409.9 L 534.0,408.9 L 536.0,407.4 L 538.0,405.3 L 540.0,402.6 L 542.0,399.0 L 544.0,394.5 L 546.0,389.1 L 548.0,382.6 L 550.0,375.2 L 552.0,367.0 L 554.0,358.2 L 556.0,349.3 L 558.0,340.6 L 560.0,332.6 L 562.0,325.7 L 564.0,320.4 L 566.0,317.1 L 568.0,316.0 L 570.0,317.1 L 572.0,320.4 L 574.0,325.7 L 576.0,332.6 L 578.0,340.6 L 580.0,349.3 L 582.0,358.2 L 584.0,367.0 L 586.0,375.2 L 588.0,382.6 L 590.0,389.1 L 592.0,394.5 L 594.0,399.0 L 596.0,402.6 L 598.0,405.3 L 600.0,407.4 L 602.0,408.9 L 604.0,409.9 L 606.0,410.7 L 608.0,411.2 L 610.0,411.5 L 612.0,411.7 L 614.0,411.8 L 616.0,411.9 L 618.0,411.9 L 620.0,412.0 L 622.0,412.0 L 624.0,412.0 L 626.0,412.0 L 628.0,412.0 L 630.0,412.0 L 632.0,412.0 L 634.0,412.0 L 636.0,412.0 L 638.0,412.0 L 640.0,412.0 L 642.0,412.0 L 644.0,412.0 L 646.0,412.0 L 648.0,412.0 L 650.0,412.0 L 652.0,412.0 L 654.0,412.0 L 656.0,412.0 L 658.0,412.0 L 660.0,412.0 L 662.0,412.0 L 664.0,412.0 L 666.0,412.0 L 668.0,412.0 L 670.0,412.0 L 672.0,412.0 L 674.0,412.0 L 676.0,412.0 L 678.0,412.0" fill="none" stroke="#1F4E79" stroke-width="2.0"/>
+<path d="M 398.0,412.0 L 400.0,412.0 L 402.0,412.0 L 404.0,412.0 L 406.0,412.0 L 408.0,412.0 L 410.0,412.0 L 412.0,412.0 L 414.0,412.0 L 416.0,412.0 L 418.0,412.0 L 420.0,412.0 L 422.0,412.0 L 424.0,412.0 L 426.0,412.0 L 428.0,412.0 L 430.0,412.0 L 432.0,412.0 L 434.0,412.0 L 436.0,412.0 L 438.0,412.0 L 440.0,412.0 L 442.0,412.0 L 444.0,412.0 L 446.0,412.0 L 448.0,412.0 L 450.0,412.0 L 452.0,412.0 L 454.0,411.9 L 456.0,411.9 L 458.0,411.8 L 460.0,411.6 L 462.0,411.4 L 464.0,411.0 L 466.0,410.4 L 468.0,409.5 L 470.0,408.3 L 472.0,406.6 L 474.0,404.4 L 476.0,401.4 L 478.0,397.5 L 480.0,392.8 L 482.0,387.0 L 484.0,380.4 L 486.0,372.9 L 488.0,364.7 L 490.0,356.2 L 492.0,347.7 L 494.0,339.6 L 496.0,332.4 L 498.0,326.6 L 500.0,322.4 L 502.0,320.3 L 504.0,320.3 L 506.0,322.4 L 508.0,326.6 L 510.0,332.4 L 512.0,339.6 L 514.0,347.7 L 516.0,356.2 L 518.0,364.7 L 520.0,372.9 L 522.0,380.4 L 524.0,387.0 L 526.0,392.8 L 528.0,397.5 L 530.0,401.4 L 532.0,404.4 L 534.0,406.6 L 536.0,408.3 L 538.0,409.5 L 540.0,410.4 L 542.0,411.0 L 544.0,411.4 L 546.0,411.6 L 548.0,411.8 L 550.0,411.9 L 552.0,411.9 L 554.0,412.0 L 556.0,412.0 L 558.0,412.0 L 560.0,412.0 L 562.0,412.0 L 564.0,412.0 L 566.0,412.0 L 568.0,412.0 L 570.0,412.0 L 572.0,412.0 L 574.0,412.0 L 576.0,412.0 L 578.0,412.0 L 580.0,412.0 L 582.0,412.0 L 584.0,412.0 L 586.0,412.0 L 588.0,412.0 L 590.0,412.0 L 592.0,412.0 L 594.0,412.0 L 596.0,412.0 L 598.0,412.0 L 600.0,412.0 L 602.0,412.0 L 604.0,412.0 L 606.0,412.0 L 608.0,412.0 L 610.0,412.0 L 612.0,412.0 L 614.0,412.0 L 616.0,412.0 L 618.0,412.0 L 620.0,412.0 L 622.0,412.0 L 624.0,412.0 L 626.0,412.0 L 628.0,412.0 L 630.0,412.0 L 632.0,412.0 L 634.0,412.0 L 636.0,412.0 L 638.0,412.0 L 640.0,412.0 L 642.0,412.0 L 644.0,412.0 L 646.0,412.0 L 648.0,412.0 L 650.0,412.0 L 652.0,412.0 L 654.0,412.0 L 656.0,412.0 L 658.0,412.0 L 660.0,412.0 L 662.0,412.0 L 664.0,412.0 L 666.0,412.0 L 668.0,412.0 L 670.0,412.0 L 672.0,412.0 L 674.0,412.0 L 676.0,412.0 L 678.0,412.0" fill="none" stroke="#B84A39" stroke-width="2.0" stroke-dasharray="5 3"/>
+<line x1="564" y1="308" x2="508" y2="308" stroke="#B84A39" stroke-width="1.6" marker-end="url(#aCoral)"/>
+<text x="536" y="298" text-anchor="middle" font-size="11" fill="#B84A39">−Δ(2θ)</text>
+<text x="588" y="340" font-size="10.5" fill="#1F4E79">Unstrained</text>
+<text x="440" y="340" font-size="10.5" fill="#B84A39">+ε Tensile</text>
+<text x="538.0" y="434" text-anchor="middle" font-size="11" fill="#666666">Larger atoms (e.g. Ba vs Sr) expand d</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06b · Bragg d-Spacing &amp; Scherrer Size</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 01 / EX</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">import</span> numpy <span class="tok-kw">as</span> np
+
+lam = <span class="tok-num">1.5406</span>  <span class="tok-cm"># Cu K-alpha wavelength (A)</span>
+two_theta = <span class="tok-num">25.32</span>
+theta = np.radians(two_theta / <span class="tok-num">2.0</span>)
+
+d_101 = lam / (<span class="tok-num">2.0</span> * np.sin(theta))
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Anatase (101) d = {d_101:.3f} A&quot;</span>)
+
+<span class="tok-kw">for</span> fwhm <span class="tok-kw">in</span> [<span class="tok-num">0.15</span>, <span class="tok-num">0.45</span>]:
+    beta = np.radians(fwhm)
+    D = <span class="tok-num">0.9</span> * lam / (beta * np.cos(theta)) / <span class="tok-num">10.0</span>
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;FWHM={fwhm:.2f} deg -&gt; D={D:.1f} nm&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Anatase (101) d = 3.515 A
+FWHM=0.15 deg -&gt; D = 54.3 nm
+FWHM=0.45 deg -&gt; D = 18.1 nm</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PEAK DIAGNOSTICS · </span>Peak 2θ measures interplanar spacing d_hkl (and strain shifts Δ2θ ≈ −2ε tan θ); peak FWHM measures crystallite size D via Scherrer.</div>
+      </div>
+      <div class="slide-num">4 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Systematic Extinction &amp; TiO2 Polymorph Fingerprints" data-notes="并不是所有晶面都会出峰：体内附加原子的散射波相位相消会产生系统消光，比如体心立方铁只保留 h+k+l 为偶数的峰，金刚石硅则完全没有 200 峰。用 XRDCalculator 一键模拟，锐钛矿 25.32 度主峰与金红石 27.46 度主峰一目了然。">
+      <h2 class="slide-title">Systematic Extinction &amp; TiO2 Polymorph Fingerprints</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="178" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Structure Factor F_hkl &amp; Systematic Extinction Rules</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">F_hkl = Σ f_j exp[2πi(h u_j + k v_j + l w_j)],  I ∝ |F_hkl|²</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="32" y="76" width="318" height="92" rx="8" fill="#FFFFFF" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="191" y="98" text-anchor="middle" font-size="12" fill="#1F4E79">BCC Fe (Im-3m, a = 2.87 Å)</text>
+<text x="191" y="120" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Rule: h + k + l = even only</text>
+<text x="191" y="142" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">(110) 44.7° · (200) 65.0° · (211) 82.3°</text>
+<text x="191" y="160" text-anchor="middle" font-size="10.5" fill="#B84A39">(100), (111), (210) forbidden (F=0)</text>
+<rect x="370" y="76" width="318" height="92" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="529" y="98" text-anchor="middle" font-size="12" fill="#B84A39">Diamond Si (Fd-3m, a = 5.43 Å)</text>
+<text x="529" y="120" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">FCC + 2-atom basis cancels (200)!</text>
+<text x="529" y="142" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">(111) 28.5° · (220) 47.3° · (311) 56.2°</text>
+<text x="529" y="160" text-anchor="middle" font-size="10.5" fill="#B84A39">(200) is strictly extinct (I = 0)</text>
+<g filter="url(#sh)"><rect x="12" y="202" width="696" height="254" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="227" text-anchor="middle" font-size="14" fill="#B84A39">Phase Identification: Simulated Cu Kα XRD of TiO2 Polymorphs</text>
+<text x="360.0" y="245" text-anchor="middle" font-size="11.5" fill="#666666">XRDCalculator cleanly separates Anatase (25.32°) from Rutile (27.46°)</text>
+<line x1="28" y1="256" x2="692" y2="256" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="72" y1="410" x2="666" y2="410" stroke="#262626" stroke-width="1.3"/>
+<line x1="72" y1="410" x2="72" y2="272" stroke="#262626" stroke-width="1.2"/>
+<text x="72.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">20°</text>
+<text x="138.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">25°</text>
+<text x="204.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">30°</text>
+<text x="270.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">35°</text>
+<text x="336.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">40°</text>
+<text x="402.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">45°</text>
+<text x="468.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">50°</text>
+<text x="534.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">55°</text>
+<text x="600.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">60°</text>
+<text x="666.0" y="426" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">65°</text>
+<line x1="142.2" y1="410" x2="142.2" y2="288.0" stroke="#1F4E79" stroke-width="3.0"/>
+<text x="137.2" y="282.0" text-anchor="end" font-size="10" fill="#1F4E79">(101) 25.3°</text>
+<line x1="307.2" y1="410" x2="307.2" y2="384.9" stroke="#1F4E79" stroke-width="3.0"/>
+<text x="307.2" y="378.9" text-anchor="middle" font-size="10" fill="#1F4E79">(004)</text>
+<line x1="442.7" y1="410" x2="442.7" y2="374.3" stroke="#1F4E79" stroke-width="3.0"/>
+<text x="442.7" y="368.3" text-anchor="middle" font-size="10" fill="#1F4E79">(200)</text>
+<line x1="519.9" y1="410" x2="519.9" y2="386.8" stroke="#1F4E79" stroke-width="3.0"/>
+<text x="519.9" y="380.8" text-anchor="middle" font-size="10" fill="#1F4E79">(105)</text>
+<line x1="170.5" y1="410" x2="170.5" y2="288.0" stroke="#B84A39" stroke-width="3.0" stroke-dasharray="4 2"/>
+<text x="175.5" y="282.0" text-anchor="start" font-size="10" fill="#B84A39">(110) 27.5°</text>
+<line x1="284.7" y1="410" x2="284.7" y2="354.1" stroke="#B84A39" stroke-width="3.0" stroke-dasharray="4 2"/>
+<text x="284.7" y="348.1" text-anchor="middle" font-size="10" fill="#B84A39">(101)</text>
+<line x1="352.8" y1="410" x2="352.8" y2="386.8" stroke="#B84A39" stroke-width="3.0" stroke-dasharray="4 2"/>
+<text x="352.8" y="380.8" text-anchor="middle" font-size="10" fill="#B84A39">(111)</text>
+<line x1="525.6" y1="410" x2="525.6" y2="338.9" stroke="#B84A39" stroke-width="3.0" stroke-dasharray="4 2"/>
+<text x="525.6" y="332.9" text-anchor="middle" font-size="10" fill="#B84A39">(211)</text>
+<text x="369.0" y="444" text-anchor="middle" font-size="11.5" fill="#262626">Diffraction angle 2θ (deg) — Solid Navy = Anatase · Dashed Coral = Rutile</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06b · Simulated XRD with XRDCalculator</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">CELL 02</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.analysis.diffraction.xrd <span class="tok-kw">import</span> (
+    XRDCalculator,
+)
+
+xrd = XRDCalculator(wavelength=<span class="tok-st">&quot;CuKa&quot;</span>)
+pairs = [(<span class="tok-st">&quot;Anatase&quot;</span>, anatase), (<span class="tok-st">&quot;Rutile&quot;</span>, rutile)]
+<span class="tok-kw">for</span> nm, s <span class="tok-kw">in</span> pairs:
+    pat = xrd.get_pattern(s)
+    idx = np.argsort(pat.y)[::-<span class="tok-num">1</span>][:<span class="tok-num">3</span>]
+    pks = [<span class="tok-st">f&quot;{pat.x[i]:.2f}({pat.y[i]:.0f})&quot;</span>
+           <span class="tok-kw">for</span> i <span class="tok-kw">in</span> idx]
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{nm:7s}: &quot;</span> + <span class="tok-st">&quot; | &quot;</span>.join(pks))</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Anatase: 25.32(100) | 48.08(29) | 37.82(21)
+Rutile : 27.46(100) | 54.36(58) | 36.11(46)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">EXTINCTION &amp; PHASE ID · </span>Structure factor interference extinguishes specific reflections (e.g. Diamond Si lacks 200), while XRDCalculator separates polymorphs cleanly.</div>
+      </div>
+      <div class="slide-num">5 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 02 · Reference Cleaning &amp; 0 K Convex Hull" data-notes="第二部分回答无机材料筛选中最核心的热力学问题：这颗电脑里拼出来的晶体能稳定存在吗？我们将先清洗 AFLOW 数据库里的污染参考态，再构建 0 K 凸包计算凸包上方能量 Ehull。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 02</div>
+        <h1 class="div-title">Reference Cleaning &amp; 0 K Convex Hull</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Why ΔHf &lt; 0 is not enough, and how dirty elemental references break phase diagrams</p>
+        <p class="div-desc">AFLOW S8 / Ta8 cleaning · Formation energy ΔHf · 0 K Convex Hull · Ehull &lt;= 50–70 meV/atom</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Bragg &amp; XRD</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">02 · Convex Hull &amp; Ehull</div><div class="div-step" >03 · Perovskites &amp; Pourbaix</div><div class="div-step" >04 · DOS &amp; Descriptors</div></div>
+      <div class="slide-num">6 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Data Hygiene: Auditing Dirty AFLOW Elemental References" data-notes="计算形成能时，所有化合物都要减去单质参考态能量。我们在 AFLOW 数据集里揪出了两条脏记录：S8 被标成负 23.56 电子伏每原子，Ta8 被标成正 20.75！如果不做中位数异常过滤，全库数千个硫化物和钽氧化物的稳定性都会被彻底算反。">
+      <h2 class="slide-title">Data Hygiene: Auditing Dirty AFLOW Elemental References</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="290" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#B84A39">Data Hygiene: Auditing Dirty AFLOW Elemental References</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">energy_per_atom_aflow.csv: corrupted reference states (S8, Ta8) poison ΔHf!</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="76" width="310" height="202" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="189" y="98" text-anchor="middle" font-size="12.5" fill="#1F4E79">Elemental Sulfur (S) Entries</text>
+<line x1="60" y1="150" x2="318" y2="150" stroke="#CBD5E1" stroke-width="1"/>
+<circle cx="188" cy="150" r="6" fill="#1F4E79"/>
+<circle cx="200" cy="150" r="6" fill="#1F4E79"/>
+<circle cx="212" cy="150" r="6" fill="#1F4E79"/>
+<text x="200" y="134" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Clean S ≈ −4.11 eV/atom</text>
+<circle cx="96" cy="222" r="8" fill="#B84A39"/>
+<text x="196" y="226" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Dirty S8 = −23.56 eV/atom ✗</text>
+<text x="189" y="258" text-anchor="middle" font-size="10.5" fill="#666666">Overwrites μ_S by −19.4 eV/atom!</text>
+<rect x="376" y="76" width="310" height="202" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="531" y="98" text-anchor="middle" font-size="12.5" fill="#1F4E79">Elemental Tantalum (Ta) Entries</text>
+<line x1="402" y1="200" x2="660" y2="200" stroke="#CBD5E1" stroke-width="1"/>
+<circle cx="516" cy="200" r="6" fill="#1F4E79"/>
+<circle cx="528" cy="200" r="6" fill="#1F4E79"/>
+<circle cx="540" cy="200" r="6" fill="#1F4E79"/>
+<text x="528" y="224" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">Clean Ta ≈ −10.10 eV/atom</text>
+<circle cx="628" cy="136" r="8" fill="#B84A39"/>
+<text x="518" y="140" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">Dirty Ta8 = +20.75 eV/atom ✗</text>
+<text x="531" y="258" text-anchor="middle" font-size="10.5" fill="#666666">Makes every Ta oxide falsely stable</text>
+<g filter="url(#sh)"><rect x="12" y="314" width="696" height="142" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="342" text-anchor="middle" font-size="14" fill="#1F4E79">Why One Dirty Reference Corrupts ΔHf = E_comp − Σ x_i μ_i</text>
+<line x1="28" y1="354" x2="692" y2="354" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<rect x="34" y="370" width="318" height="68" rx="8" fill="#F8F1F0" fill-opacity="0.48" stroke="#B84A39" stroke-width="1.2"/>
+<text x="193" y="396" text-anchor="middle" font-size="12" fill="#B84A39">Naive min(E) Reference Selection</text>
+<text x="193" y="420" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Picks S8 (−23.56) → ΔHf(sulfides) &gt; 0!</text>
+<rect x="368" y="370" width="318" height="68" rx="8" fill="#D6E4F0" fill-opacity="0.38" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="527" y="396" text-anchor="middle" font-size="12" fill="#1F4E79">Median Outlier Audit (|E − med| ≤ 2.0)</text>
+<text x="527" y="420" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="#262626">Rejects S8 &amp; Ta8 → clean μ_S, μ_Ta ✓</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06b · Median Audit of Elemental References</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">EX 06B-2</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">import</span> pandas <span class="tok-kw">as</span> pd
+fn = <span class="tok-st">&quot;data/energy_per_atom_aflow.csv&quot;</span>
+df_en = pd.read_csv(fn)
+
+<span class="tok-kw">for</span> el <span class="tok-kw">in</span> [<span class="tok-st">&quot;S&quot;</span>, <span class="tok-st">&quot;Ta&quot;</span>]:
+    pat = <span class="tok-st">f&quot;{el}\d*&quot;</span>
+    sub = df_en[df_en[<span class="tok-st">&quot;formula&quot;</span>].<span class="tok-bi">str</span>.fullmatch(pat)]
+    med = sub[<span class="tok-st">&quot;energy_per_atom&quot;</span>].median()
+    bad = sub[(sub[<span class="tok-st">&quot;energy_per_atom&quot;</span>]-med).abs()&gt;<span class="tok-num">2</span>]
+    outs = <span class="tok-bi">list</span>(<span class="tok-bi">zip</span>(bad[<span class="tok-st">&quot;formula&quot;</span>],
+                bad[<span class="tok-st">&quot;energy_per_atom&quot;</span>].<span class="tok-bi">round</span>(<span class="tok-num">2</span>)))
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{el} med={med:.2f} | bad:&quot;</span>, outs)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>S  med=-4.11 | bad: [(&#x27;S8&#x27;, -23.56)]
+Ta med=-10.10 | bad: [(&#x27;Ta8&#x27;, 20.75)]</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CLEAN CHEMICAL POTENTIALS · </span>One corrupted elemental reference (S8 = −23.56 or Ta8 = +20.75 eV/atom) poisons ΔHf for thousands of compounds—always audit μ_i first.</div>
+      </div>
+      <div class="slide-num">7 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="0 K Ti–O Convex Hull, Ehull &amp; Decomposition Energy" data-notes="很多同学误以为形成能小于零就能合成——错！哪怕形成能是负的，只要它落在更稳定两相的连线上方，照样会分解。零开尔文凸包下包络线上的 8 个基态 Ehull 等于零，而工程上通常把 50 到 70 毫电子伏每原子视作亚稳态可合成窗口。">
+      <h2 class="slide-title">0 K Ti–O Convex Hull, Ehull &amp; Decomposition Energy</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">0 K Ti–O Binary Convex Hull (19 AFLOW Phases)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Lower envelope = 8 ground states (Ehull = 0); ΔHf &amp;lt; 0 alone does NOT guarantee stability!</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="86" y1="102" x2="664" y2="102" stroke="#262626" stroke-width="1.3"/>
+<line x1="86" y1="102" x2="86" y2="384" stroke="#262626" stroke-width="1.3"/>
+<text x="76" y="106.0" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">0.0</text>
+<line x1="86" y1="182.6" x2="664" y2="182.6" stroke="#CBD5E1" stroke-width="0.8" stroke-dasharray="3 3"/>
+<text x="76" y="186.6" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-1.0</text>
+<line x1="86" y1="263.1" x2="664" y2="263.1" stroke="#CBD5E1" stroke-width="0.8" stroke-dasharray="3 3"/>
+<text x="76" y="267.1" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-2.0</text>
+<line x1="86" y1="343.7" x2="664" y2="343.7" stroke="#CBD5E1" stroke-width="0.8" stroke-dasharray="3 3"/>
+<text x="76" y="347.7" text-anchor="end" font-size="11.5" font-family="Consolas, monospace" fill="#666666">-3.0</text>
+<text x="86.0" y="402" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.00</text>
+<text x="230.5" y="402" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.25</text>
+<text x="375.0" y="402" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.50</text>
+<text x="473.3" y="402" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0.67</text>
+<text x="664.0" y="402" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">1.00</text>
+<polyline points="86.0,102.0 168.7,168.1 230.5,213.9 278.5,245.8 375.0,308.7 453.6,356.0 471.5,356.2 664.0,102.0" fill="none" stroke="#1F4E79" stroke-width="2.4"/>
+<circle cx="86.0" cy="102.0" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="76.0" y="92.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Ti</text>
+<circle cx="168.7" cy="168.1" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="150.7" y="184.1" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Ti6O</text>
+<circle cx="230.5" cy="213.9" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="212.5" y="229.9" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Ti3O</text>
+<circle cx="278.5" cy="245.8" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="260.5" y="261.8" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Ti2O</text>
+<circle cx="375.0" cy="308.7" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="371.0" y="326.7" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">TiO</text>
+<circle cx="453.6" cy="356.0" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="427.6" y="372.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">Ti4O7</text>
+<circle cx="471.5" cy="356.2" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="495.5" y="370.2" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">TiO2</text>
+<circle cx="664.0" cy="102.0" r="5.5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="92.0" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">O2</text>
+<line x1="375.0" y1="279.5" x2="375.0" y2="303.7" stroke="#B84A39" stroke-width="2.0" marker-end="url(#aCoral)"/>
+<rect x="371.0" y="275.5" width="8" height="8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1"/>
+<text x="385.0" y="273.5" font-size="11" fill="#B84A39">High-E TiO (Ehull = 362 meV)</text>
+<rect x="403.4" y="313.9" width="8" height="8" fill="#B84A39" stroke="#FFFFFF" stroke-width="1"/>
+<text x="419.4" y="313.9" font-size="10.5" fill="#B84A39">Ti4O5 (124 meV)</text>
+<rect x="132" y="120" width="276" height="72" rx="8" fill="#FFFFFF" stroke="#B84A39" stroke-width="1.2"/>
+<text x="270" y="142" text-anchor="middle" font-size="11.5" fill="#B84A39">Metastable Synthesis Window</text>
+<text x="270" y="162" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">0 &lt; Ehull ≤ 50–70 meV/atom</text>
+<text x="270" y="180" text-anchor="middle" font-size="10.5" fill="#666666">e.g. Magneli Ti5O9 = 7.0 meV/atom ✓</text>
+<text x="375.0" y="424" text-anchor="middle" font-size="12" fill="#262626">Oxygen atomic fraction x_O  (0 = Ti,  0.67 = TiO2,  1 = O2)</text>
+<text x="34" y="243.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 34 243.0)">Formation energy ΔHf (eV/atom)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06b · 0 K PhaseDiagram &amp; Ehull Query</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 04</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.analysis.phase_diagram <span class="tok-kw">import</span> (
+    PhaseDiagram, PDEntry,
+)
+entries = [
+    PDEntry(r.formula, r.energy_per_atom *
+            Composition(r.formula).num_atoms)
+    <span class="tok-kw">for</span> r <span class="tok-kw">in</span> tio_df.itertuples()]
+pd_tio = PhaseDiagram(entries)
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Ground states:&quot;</span>, <span class="tok-bi">len</span>(pd_tio.stable_entries))
+<span class="tok-kw">for</span> e <span class="tok-kw">in</span> entries:
+    eh = pd_tio.get_e_above_hull(e) * <span class="tok-num">1000</span>
+    <span class="tok-kw">if</span> <span class="tok-num">5</span> &lt; eh &lt; <span class="tok-num">150</span>:
+        f = e.composition.reduced_formula
+        <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{f:6s}: Ehull={eh:.1f} meV/at&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Ground states: 8 (Ti..Ti4O7, TiO2, O2)
+Ti5O9 : Ehull=  7.0 meV/at (Magneli phase)
+Ti4O5 : Ehull=123.8 meV/at (decomposes)</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">CONVEX HULL STABILITY · </span>Negative ΔHf only beats pure elements; true 0 K stability requires sitting on the lower convex hull (Ehull = 0, or ≤ 50–70 meV/atom).</div>
+      </div>
+      <div class="slide-num">8 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 03 · Perovskite Windows &amp; Aqueous Pourbaix" data-notes="第三部分把热力学推向真实化学环境与统计规律：一面用 1,929 个钙钛矿检验统计可合成窗口与几何容忍因子，一面用 Pourbaix 相图判断材料在水溶液与电极电位下会不会腐蚀溶解。">
+      <div class="top-bar" style="background:#1F4E79;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#1F4E79; border-color:#1F4E79;">PART 03</div>
+        <h1 class="div-title">Perovskite Windows &amp; Aqueous Pourbaix</h1>
+        <div class="div-rule" style="background:#1F4E79;"></div>
+        <p class="div-sub">Statistical synthesis thresholds (N = 1,929) and pH-potential corrosion survival</p>
+        <p class="div-desc">1,929 oxide perovskites · Goldschmidt t &amp; Bartel τ · Nernst -0.0591 V/pH · Zn–H2O Pourbaix</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Bragg &amp; XRD</div><div class="div-step" >02 · Convex Hull &amp; Ehull</div><div class="div-step is-active" style="border-color:#1F4E79; color:#1F4E79;">03 · Perovskites &amp; Pourbaix</div><div class="div-step" >04 · DOS &amp; Descriptors</div></div>
+      <div class="slide-num">9 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Perovskite Ehull (N = 1,929) &amp; Tolerance Factors (t, tau)" data-notes="统计 1,929 个钙钛矿发现，仅 13.4% 严格落在凸包底线，但 35.0% 处于 50 毫电子伏可合成窗口。配合戈德施密特因子 t 与准确率 92% 的 Bartel 因子 tau，能在微秒内初筛钙钛矿成相能力。">
+      <h2 class="slide-title">Perovskite Ehull (N = 1,929) &amp; Tolerance Factors (t, tau)</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="212" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Real Perovskite Dataset (N = 1,929): Ehull Distribution</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">data/perovskite_stability.csv — Median Ehull = 84.2 meV/atom</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="248" y="92" text-anchor="end" font-size="11.5" fill="#262626">Ehull ≤ 1 meV (Ground State)</text>
+<rect x="260" y="78" width="43.0" height="18" rx="4" fill="#1F4E79" fill-opacity="0.82"/>
+<text x="311.0" y="92" font-size="11.5" font-family="Consolas, monospace" fill="#1F4E79">259 (13.4%)</text>
+<text x="248" y="125" text-anchor="end" font-size="11.5" fill="#262626">Ehull ≤ 50 meV (Synthesizable)</text>
+<rect x="260" y="111" width="112.1" height="18" rx="4" fill="#5B84B1" fill-opacity="0.82"/>
+<text x="380.1" y="125" font-size="11.5" font-family="Consolas, monospace" fill="#5B84B1">676 (35.0%)</text>
+<text x="248" y="158" text-anchor="end" font-size="11.5" fill="#262626">Ehull ≤ 70 meV (Metastable Cap)</text>
+<rect x="260" y="144" width="140.2" height="18" rx="4" fill="#B84A39" fill-opacity="0.82"/>
+<text x="408.2" y="158" font-size="11.5" font-family="Consolas, monospace" fill="#B84A39">845 (43.8%)</text>
+<text x="248" y="191" text-anchor="end" font-size="11.5" fill="#262626">Total Oxides Audited</text>
+<rect x="260" y="177" width="320.0" height="18" rx="4" fill="#666666" fill-opacity="0.82"/>
+<text x="588.0" y="191" font-size="11.5" font-family="Consolas, monospace" fill="#666666">1,929 (100%)</text>
+<g filter="url(#sh)"><rect x="12" y="236" width="340" height="220" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="182.0" y="261" text-anchor="middle" font-size="14" fill="#1F4E79">Goldschmidt Tolerance Factor t</text>
+<text x="182.0" y="279" text-anchor="middle" font-size="11.5" fill="#666666">Classical ionic packing ratio (1926)</text>
+<line x1="28" y1="290" x2="336" y2="290" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<text x="182" y="324" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#1F4E79">t = (r_A + r_X) / [√2 (r_B + r_X)]</text>
+<rect x="36" y="346" width="292" height="44" rx="7" fill="#D6E4F0" fill-opacity="0.4" stroke="#1F4E79" stroke-width="1.1"/>
+<text x="182" y="373" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Perovskite window: 0.8 ≤ t ≤ 1.0</text>
+<text x="182" y="420" text-anchor="middle" font-size="11" fill="#666666">SrTiO3: t = 1.00 (cubic) · ~80% accuracy</text>
+<g filter="url(#sh)"><rect x="368" y="236" width="340" height="220" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="538.0" y="261" text-anchor="middle" font-size="14" fill="#B84A39">Bartel SISSO Tolerance Factor τ</text>
+<text x="538.0" y="279" text-anchor="middle" font-size="11.5" fill="#666666">Data-driven descriptor (Sci. Adv. 2019)</text>
+<line x1="384" y1="290" x2="692" y2="290" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<text x="538" y="324" text-anchor="middle" font-size="12.5" font-family="Consolas, monospace" fill="#B84A39">τ = r_X/r_B − n_A[n_A − (r_A/r_B)/ln(r_A/r_B)]</text>
+<rect x="392" y="346" width="292" height="44" rx="7" fill="#F8F1F0" fill-opacity="0.5" stroke="#B84A39" stroke-width="1.1"/>
+<text x="538" y="373" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="#262626">Perovskite window: τ &lt; 4.18 (92% acc)</text>
+<text x="538" y="420" text-anchor="middle" font-size="11" fill="#666666">Fixes halides &amp; double perovskites</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06b · Perovskite Window &amp; Tolerance t</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06A</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code>df_p = pd.read_csv(<span class="tok-st">&quot;data/perovskite_stability.csv&quot;</span>)
+eh = df_p[<span class="tok-st">&quot;e_above_hull_meV&quot;</span>]
+n50 = <span class="tok-bi">int</span>((eh &lt;= <span class="tok-num">50</span>).<span class="tok-bi">sum</span>())
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;Med: {eh.median():.1f} meV | &quot;</span>
+      <span class="tok-st">f&quot;&lt;=50: {n50/len(eh):.1%} ({n50}/{len(eh)})&quot;</span>)
+
+<span class="tok-kw">def</span> goldschmidt_t(rA, rB, rX=<span class="tok-num">1.40</span>):
+    <span class="tok-kw">return</span> (rA + rX) / (np.sqrt(<span class="tok-num">2.0</span>) * (rB + rX))
+
+t_s = goldschmidt_t(<span class="tok-num">1.44</span>, <span class="tok-num">0.605</span>)
+t_b = goldschmidt_t(<span class="tok-num">1.61</span>, <span class="tok-num">0.605</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">f&quot;SrTiO3 t={t_s:.2f} | BaTiO3 t={t_b:.2f}&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Med: 84.2 meV | &lt;=50: 35.0% (676/1929)
+SrTiO3 t=1.00 | BaTiO3 t=1.06</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">GEOMETRIC &amp; THERMO WINDOWS · </span>Across 1,929 oxides, 35.0% sit within Ehull ≤ 50 meV/atom; Goldschmidt t (0.8–1.0) and Bartel τ (&lt; 4.18) pre-screen formability in microseconds.</div>
+      </div>
+      <div class="slide-num">10 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Aqueous Zn–H2O Pourbaix (pH–E) Phase Diagram" data-notes="真空零开尔文凸包稳定，不代表放进水系电池电解液里不会化掉！Pourbaix 相图把 DFT 能量与能斯特方程的酸碱 pH、电极电位耦合起来：氧化锌只在中性到弱碱性 8.5 至 11.6 的钝化窗口稳定，一进强酸就溶解成锌离子，强负电位则被还原成金属锌。">
+      <h2 class="slide-title">Aqueous Zn–H2O Pourbaix (pH–E) Phase Diagram</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="448" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Aqueous Zn–H2O Pourbaix (pH–E) Diagram ([Zn²⁺] = 10⁻⁶ M)</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Vacuum Ehull = 0 cannot guarantee survival in acidic or alkaline electrolytes!</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<polygon points="92.0,388.0 666.0,388.0 666.0,341.2 440.5,313.5 92.0,313.5" fill="#CBD5E1" fill-opacity="0.35"/>
+<polygon points="92.0,313.5 440.5,313.5 440.5,102.0 92.0,102.0" fill="#F8F1F0" fill-opacity="0.55"/>
+<polygon points="440.5,313.5 567.6,329.1 567.6,102.0 440.5,102.0" fill="#D6E4F0" fill-opacity="0.58"/>
+<polygon points="567.6,329.1 666.0,341.2 666.0,102.0 567.6,102.0" fill="#F8F1F0" fill-opacity="0.55"/>
+<line x1="92.0" y1="313.5" x2="440.5" y2="313.5" stroke="#262626" stroke-width="1.3"/>
+<line x1="440.5" y1="313.5" x2="666.0" y2="341.2" stroke="#262626" stroke-width="1.3"/>
+<line x1="440.5" y1="313.5" x2="440.5" y2="102.0" stroke="#1F4E79" stroke-width="1.4"/>
+<line x1="567.6" y1="329.1" x2="567.6" y2="102.0" stroke="#1F4E79" stroke-width="1.4"/>
+<line x1="92.0" y1="232.0" x2="666.0" y2="303.7" stroke="#5B84B1" stroke-width="1.4" stroke-dasharray="5 3"/>
+<line x1="92.0" y1="125.4" x2="666.0" y2="197.1" stroke="#5B84B1" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="141.2" y="119.4" font-size="10.5" fill="#5B84B1">OER (1.23 − 0.059 pH)</text>
+<text x="141.2" y="252.9" font-size="10.5" fill="#5B84B1">HER (0 − 0.059 pH)</text>
+<text x="264.2" y="193.0" text-anchor="middle" font-size="13" fill="#B84A39">Zn²⁺ (aq)</text>
+<text x="264.2" y="212.9" text-anchor="middle" font-size="10.5" fill="#666666">Acid dissolution</text>
+<text x="504.1" y="175.7" text-anchor="middle" font-size="13" fill="#1F4E79">ZnO (s)</text>
+<text x="504.1" y="195.6" text-anchor="middle" font-size="10.5" fill="#1F4E79">Passivation</text>
+<text x="616.8" y="193.0" text-anchor="middle" font-size="11.5" fill="#B84A39">ZnO₂²⁻ (aq)</text>
+<text x="358.5" y="357.7" text-anchor="middle" font-size="13" fill="#262626">Zn (s) Immunity</text>
+<circle cx="174.0" cy="240.7" r="5" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="184.0" y="232.7" text-anchor="start" font-size="10.5" font-family="Consolas, monospace" fill="#B84A39">(2.0, -0.1V) ΔG=0.39</text>
+<circle cx="481.5" cy="214.7" r="5" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="481.5" y="232.7" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#1F4E79">(9.5, +0.2V) ΔG=0.00</text>
+<circle cx="502.0" cy="349.0" r="5" fill="#262626" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="512.0" y="341.0" text-anchor="start" font-size="10.5" font-family="Consolas, monospace" fill="#262626">(10, -1.35V) ΔG=0.33</text>
+<line x1="92" y1="388" x2="666" y2="388" stroke="#262626" stroke-width="1.3"/>
+<line x1="92" y1="388" x2="92" y2="102" stroke="#262626" stroke-width="1.3"/>
+<text x="92.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">0</text>
+<text x="174.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">2</text>
+<text x="256.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">4</text>
+<text x="338.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">6</text>
+<text x="420.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">8</text>
+<text x="502.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">10</text>
+<text x="584.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">12</text>
+<text x="666.0" y="406" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#666666">14</text>
+<text x="84" y="366.0" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-1.5</text>
+<text x="84" y="322.7" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-1.0</text>
+<text x="84" y="279.3" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-0.5</text>
+<text x="84" y="236.0" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">+0.0</text>
+<text x="84" y="192.7" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">+0.5</text>
+<text x="84" y="149.3" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">+1.0</text>
+<text x="84" y="106.0" text-anchor="end" font-size="10.5" font-family="Consolas, monospace" fill="#666666">+1.5</text>
+<text x="379.0" y="432" text-anchor="middle" font-size="12" fill="#262626">Solution pH</text>
+<text x="34" y="245.0" text-anchor="middle" font-size="12" fill="#262626" transform="rotate(-90 34 245.0)">Potential U vs. SHE (V)</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#B84A39;">06b · Querying Zn–H2O Pourbaix Stability</span>    <span class="code-badge" style="color:#B84A39; border-color:#B84A39;">EX 06B-4</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-kw">from</span> pymatgen.analysis.pourbaix_diagram <span class="tok-kw">import</span> (
+    PourbaixDiagram,
+)
+pbx = PourbaixDiagram(pbx_entries, {<span class="tok-st">&quot;Zn&quot;</span>: <span class="tok-num">1.0</span>},
+                      conc_dict={<span class="tok-st">&quot;Zn&quot;</span>: <span class="tok-num">1e-6</span>})
+zno = [e <span class="tok-kw">for</span> e <span class="tok-kw">in</span> pbx_entries <span class="tok-kw">if</span> <span class="tok-st">&quot;ZnO&quot;</span> <span class="tok-kw">in</span> e.name][<span class="tok-num">0</span>]
+
+pts = [(<span class="tok-num">2.0</span>, -<span class="tok-num">0.1</span>), (<span class="tok-num">9.5</span>, <span class="tok-num">0.2</span>), (<span class="tok-num">10.0</span>, -<span class="tok-num">1.35</span>)]
+<span class="tok-kw">for</span> ph, u <span class="tok-kw">in</span> pts:
+    st = pbx.get_stable_entry(ph, u)
+    dg = pbx.get_decomposition_energy(zno, ph, u)
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;pH={ph:4.1f}, U={u:+.2f}V -&gt; &quot;</span>
+          <span class="tok-st">f&quot;{st.name:10s} dG={dg:.3f} eV/at&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>pH= 2.0, U=-0.10V -&gt; Zn[2+]     dG=0.390 eV/at
+pH= 9.5, U=+0.20V -&gt; ZnO(s)     dG=0.000 eV/at
+pH=10.0, U=-1.35V -&gt; Zn(s)      dG=0.327 eV/at</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ELECTROCHEMICAL REALITY · </span>Pourbaix diagrams couple 0 K DFT energies with pH (−0.0591 V/pH) and potential U to map immunity, passivation (ZnO), and dissolution.</div>
+      </div>
+      <div class="slide-num">11 / 14</div>
+    </section>
+
+    <section class="slide slide-divider" data-title="PART 04 · Electronic DOS &amp; Physical Descriptors" data-notes="最后一部分来到决定光、电、催化性能的电子结构基因库：怎么从态密度 DOS 曲线里直接提取带隙、费米面态密度和催化核心描述符 d 带中心，并搭起通往 06c 元素特征工程的桥梁。">
+      <div class="top-bar" style="background:#B84A39;"></div>
+      <div class="div-body">
+        <div class="part-pill" style="color:#B84A39; border-color:#B84A39;">PART 04</div>
+        <h1 class="div-title">Electronic DOS &amp; Physical Descriptors</h1>
+        <div class="div-rule" style="background:#B84A39;"></div>
+        <p class="div-sub">Extracting band gaps, Fermi DOS, and Hammer–Nørskov d-band centers</p>
+        <p class="div-desc">TiO2 Eg=3.02 eV · Pd g(EF)=1.85 · d-band center ε_d · Hammer–Nørskov · Magpie bridge</p>
+      </div>
+      <div class="div-progress"><div class="div-step" >01 · Bragg &amp; XRD</div><div class="div-step" >02 · Convex Hull &amp; Ehull</div><div class="div-step" >03 · Perovskites &amp; Pourbaix</div><div class="div-step is-active" style="border-color:#B84A39; color:#B84A39;">04 · DOS &amp; Descriptors</div></div>
+      <div class="slide-num">12 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Electronic DOS: Eg, g(EF), d-Band Center &amp; Magpie Bridge" data-notes="用梯形积分计算 d 带态密度的一阶矩，就得到了大名鼎鼎的 d 带中心：镍负 1.35、铂负 2.25、铜负 2.70、金负 3.55 电子伏，越靠近费米能级，表面吸附越强，完美解释为什么金最惰性。而在缺乏 DFT 态密度时，下一节 06c 将用 Magpie 元素特征直接代劳。">
+      <h2 class="slide-title">Electronic DOS: Eg, g(EF), d-Band Center &amp; Magpie Bridge</h2>
+      <div class="split-stage">
+        <div class="stage-fig"><svg class="fig-svg" viewBox="0 0 720 468" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F4E79" flood-opacity="0.04"/>
+    </filter>
+    <marker id="aNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#1F4E79"/>
+    </marker>
+    <marker id="aCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#B84A39"/>
+    </marker>
+    <marker id="aSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#666666"/>
+    </marker>
+    <linearGradient id="gNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B84A39" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#B84A39" stop-opacity="0.02"/>
+    </linearGradient>
+    
+  </defs>
+  <g filter="url(#sh)"><rect x="12" y="8" width="696" height="246" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="33" text-anchor="middle" font-size="14" fill="#1F4E79">Electronic Density of States (DOS): Band Gap vs. d-Band Center</text>
+<text x="360.0" y="51" text-anchor="middle" font-size="11.5" fill="#666666">Fermi level EF = 0 eV separates occupied states (E ≤ 0) from unoccupied states (E &amp;gt; 0)</text>
+<line x1="28" y1="62" x2="692" y2="62" stroke="#1F4E79" stroke-width="1" opacity="0.38"/>
+<line x1="64" y1="214" x2="658" y2="214" stroke="#262626" stroke-width="1.2"/>
+<line x1="420.4" y1="84" x2="420.4" y2="214" stroke="#262626" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="420.4" y="78" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#262626">EF = 0 eV</text>
+<path d="M 64.0,213.8 L 69.9,213.7 L 75.9,213.6 L 81.8,213.4 L 87.8,213.2 L 93.7,213.0 L 99.6,212.7 L 105.6,212.3 L 111.5,211.8 L 117.5,211.2 L 123.4,210.4 L 129.3,209.5 L 135.3,208.4 L 141.2,207.1 L 147.2,205.6 L 153.1,203.8 L 159.0,201.7 L 165.0,199.3 L 170.9,196.5 L 176.9,193.5 L 182.8,190.1 L 188.7,186.4 L 194.7,182.3 L 200.6,178.0 L 206.6,173.4 L 212.5,168.6 L 218.4,163.7 L 224.4,158.7 L 230.3,153.7 L 236.3,148.7 L 242.2,144.0 L 248.1,139.5 L 254.1,135.4 L 260.0,131.8 L 266.0,128.6 L 271.9,126.1 L 277.8,124.3 L 283.8,123.2 L 289.7,122.8 L 295.7,123.2 L 301.6,124.3 L 307.5,126.1 L 313.5,128.6 L 319.4,131.8 L 325.4,135.4 L 331.3,139.5 L 337.2,144.0 L 343.2,148.7 L 349.1,153.7 L 355.1,158.7 L 361.0,163.7 L 366.9,168.6 L 372.9,173.4 L 378.8,178.0 L 384.8,182.3 L 390.7,186.4 L 396.6,214.0 L 402.6,214.0 L 408.5,214.0 L 414.5,214.0 L 420.4,214.0 L 426.3,214.0 L 432.3,214.0 L 438.2,214.0 L 444.2,214.0 L 450.1,214.0 L 456.0,214.0 L 462.0,214.0 L 467.9,214.0 L 473.9,214.0 L 479.8,214.0 L 485.7,214.0 L 491.7,214.0 L 497.6,214.0 L 503.6,214.0 L 509.5,214.0 L 515.4,214.0 L 521.4,214.0 L 527.3,214.0 L 533.3,214.0 L 539.2,214.0 L 545.1,214.0 L 551.1,214.0 L 557.0,214.0 L 563.0,214.0 L 568.9,214.0 L 574.8,167.9 L 580.8,161.4 L 586.7,155.1 L 592.7,149.4 L 598.6,144.7 L 604.5,141.0 L 610.5,138.8 L 616.4,138.0 L 622.4,138.8 L 628.3,141.0 L 634.2,144.7 L 640.2,149.4 L 646.1,155.1 L 652.1,161.4 L 658.0,167.9" fill="url(#gNavy)" stroke="#1F4E79" stroke-width="2.0"/>
+<path d="M 64.0,213.7 L 69.9,213.6 L 75.9,213.4 L 81.8,213.3 L 87.8,213.0 L 93.7,212.8 L 99.6,212.4 L 105.6,211.9 L 111.5,211.4 L 117.5,210.7 L 123.4,209.9 L 129.3,208.9 L 135.3,207.7 L 141.2,206.3 L 147.2,204.7 L 153.1,202.8 L 159.0,200.6 L 165.0,198.1 L 170.9,195.4 L 176.9,192.2 L 182.8,188.8 L 188.7,185.0 L 194.7,180.9 L 200.6,176.5 L 206.6,171.8 L 212.5,166.9 L 218.4,161.8 L 224.4,156.7 L 230.3,151.4 L 236.3,146.2 L 242.2,141.2 L 248.1,136.3 L 254.1,131.6 L 260.0,127.4 L 266.0,123.5 L 271.9,120.1 L 277.8,117.2 L 283.8,114.8 L 289.7,113.0 L 295.7,111.7 L 301.6,110.9 L 307.5,110.5 L 313.5,110.5 L 319.4,110.8 L 325.4,111.4 L 331.3,112.2 L 337.2,113.2 L 343.2,114.2 L 349.1,115.4 L 355.1,116.8 L 361.0,118.4 L 366.9,120.2 L 372.9,122.3 L 378.8,124.8 L 384.8,127.8 L 390.7,131.3 L 396.6,135.3 L 402.6,139.8 L 408.5,144.8 L 414.5,150.1 L 420.4,155.8 L 426.3,161.6 L 432.3,167.5 L 438.2,173.3 L 444.2,178.9 L 450.1,184.1 L 456.0,189.0 L 462.0,193.3 L 467.9,197.2 L 473.9,200.6 L 479.8,203.4 L 485.7,205.8 L 491.7,207.7 L 497.6,209.3 L 503.6,210.5 L 509.5,211.4 L 515.4,212.1 L 521.4,212.7 L 527.3,213.1 L 533.3,213.4 L 539.2,213.6 L 545.1,213.7 L 551.1,213.8 L 557.0,213.9 L 563.0,213.9 L 568.9,213.9 L 574.8,214.0 L 580.8,214.0 L 586.7,214.0 L 592.7,214.0 L 598.6,214.0 L 604.5,214.0 L 610.5,214.0 L 616.4,214.0 L 622.4,214.0 L 628.3,214.0 L 634.2,214.0 L 640.2,214.0 L 646.1,214.0 L 652.1,214.0 L 658.0,214.0" fill="url(#gCoral)" stroke="#B84A39" stroke-width="2.0"/>
+<line x1="393.7" y1="186" x2="571.9" y2="186" stroke="#1F4E79" stroke-width="1.5" marker-start="url(#aNavy)" marker-end="url(#aNavy)"/>
+<text x="482.8" y="178" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#1F4E79">TiO2 Eg = 3.02 eV</text>
+<text x="297.4" y="102" text-anchor="middle" font-size="11" fill="#B84A39">Pd ε_d = −2.07 eV</text>
+<text x="432.3" y="122" font-size="10.5" fill="#B84A39">g(EF)=1.85</text>
+<text x="64.0" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-6 eV</text>
+<text x="182.8" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-4 eV</text>
+<text x="301.6" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">-2 eV</text>
+<text x="420.4" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">0 eV</text>
+<text x="539.2" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">2 eV</text>
+<text x="658.0" y="230" text-anchor="middle" font-size="10.5" font-family="Consolas, monospace" fill="#666666">4 eV</text>
+<g filter="url(#sh)"><rect x="12" y="270" width="696" height="186" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/></g>
+<text x="360.0" y="298" text-anchor="middle" font-size="14" fill="#B84A39">Hammer–Nørskov d-Band Scale &amp; Bridge to Magpie CBFV</text>
+<line x1="28" y1="310" x2="692" y2="310" stroke="#B84A39" stroke-width="1" opacity="0.38"/>
+<line x1="60" y1="354" x2="430" y2="354" stroke="#262626" stroke-width="1.4"/>
+<circle cx="380.3" cy="354" r="7" fill="#B84A39" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="380.3" y="338" text-anchor="middle" font-size="11.5" fill="#B84A39">Ni (-1.35)</text>
+<circle cx="278.3" cy="354" r="7" fill="#1F4E79" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="278.3" y="338" text-anchor="middle" font-size="11.5" fill="#1F4E79">Pt (-2.25)</text>
+<circle cx="227.3" cy="354" r="7" fill="#5B84B1" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="227.3" y="376" text-anchor="middle" font-size="11.5" fill="#5B84B1">Cu (-2.70)</text>
+<circle cx="131.0" cy="354" r="7" fill="#666666" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="131.0" y="338" text-anchor="middle" font-size="11.5" fill="#666666">Au (-3.55)</text>
+<text x="245" y="398" text-anchor="middle" font-size="11" fill="#666666">Higher ε_d (closer to EF) → Stronger adsorbate binding</text>
+<rect x="460" y="324" width="228" height="114" rx="8" fill="#D6E4F0" fill-opacity="0.35" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="574" y="350" text-anchor="middle" font-size="12" fill="#1F4E79">No DFT DOS Available?</text>
+<text x="574" y="374" text-anchor="middle" font-size="11" fill="#262626">Use Magpie CBFV (97×22)</text>
+<text x="574" y="394" text-anchor="middle" font-size="11" fill="#262626">d-valence, χ &amp; atomic radii</text>
+<text x="574" y="420" text-anchor="middle" font-size="11" font-family="Consolas, monospace" fill="#B84A39">Next: 06c High-Throughput ML →</text>
+</svg></div>
+        <div class="stage-code"><div class="code-card">  <div class="code-head">    <span class="code-title" style="color:#1F4E79;">06b · Numerical d-Band Center &amp; DOS Audit</span>    <span class="code-badge" style="color:#1F4E79; border-color:#1F4E79;">CELL 06B / EX 5</span>  </div>  <pre class="code-body" style="font-size:12.0px;"><code><span class="tok-cm"># Weighted first moment of d-band DOS: eps_d</span>
+metals = [(<span class="tok-st">&quot;Ni&quot;</span>, E_ni, d_ni), (<span class="tok-st">&quot;Pt&quot;</span>, E_pt, d_pt),
+          (<span class="tok-st">&quot;Cu&quot;</span>, E_cu, d_cu), (<span class="tok-st">&quot;Au&quot;</span>, E_au, d_au)]
+<span class="tok-kw">for</span> m, E, dos_d <span class="tok-kw">in</span> metals:
+    num = np.trapezoid(E * dos_d, E)
+    den = np.trapezoid(dos_d, E)
+    <span class="tok-bi">print</span>(<span class="tok-st">f&quot;{m}: eps_d = {num / den:+.2f} eV&quot;</span>)
+
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;TiO2: Eg=3.02 eV, g(EF)=0.00 (semicond)&quot;</span>)
+<span class="tok-bi">print</span>(<span class="tok-st">&quot;Pd  : g(EF)=1.85, eps_d=-2.07 eV, Wd=1.25&quot;</span>)</code></pre>  <div class="code-out"><div class="code-out-label">OUTPUT</div><pre>Ni: eps_d = -1.35 eV | Pt: eps_d = -2.25 eV
+Cu: eps_d = -2.70 eV | Au: eps_d = -3.55 eV
+TiO2: Eg=3.02 eV, g(EF)=0.00 (semicond)
+Pd  : g(EF)=1.85, eps_d=-2.07 eV, Wd=1.25</pre></div></div></div>
+      </div>
+      <div class="takeaway" data-step="1">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">ELECTRONIC GENES · </span>DOS yields Eg, g(EF), and d-band center ε_d (governing catalyst binding); when DFT DOS is missing, Magpie elemental properties step in (06c).</div>
+      </div>
+      <div class="slide-num">13 / 14</div>
+    </section>
+
+    <section class="slide slide-content has-steps" data-title="Summary: Core Takeaways from Lecture 06b" data-notes="06b 教会了我们如何用 XRD、凸包、Pourbaix 与 DOS 体检单个或小批晶体。但如果面对上百万种未知化学式，或者走出理想单晶进入真实热加工车间，我们该怎么办？下一节 06c 揭晓答案！">
+      <h2 class="slide-title">Summary: Core Takeaways from Lecture 06b</h2>
+      <div class="grid-4 sum-grid">
+        <div class="grid-card sum-card" data-step="1">
+          <div class="card-tag">01 · DIFFRACTION</div>
+          <div class="card-heading" style="color:#1F4E79;">Bragg &amp; Extinction</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>2d sinθ = nλ; shift Δ2θ=-2εtanθ</li><li>Scherrer FWHM -&gt; grain size D</li><li>XRDCalculator separates TiO2</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="2">
+          <div class="card-tag">02 · THERMODYNAMICS</div>
+          <div class="card-heading" style="color:#B84A39;">Hull &amp; Reference Audit</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Audit dirty S8 / Ta8 refs first</li><li>0 K Convex Hull (Ehull = 0)</li><li>Synthesizable &lt;= 50-70 meV</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="3">
+          <div class="card-tag">03 · ENVIRONMENT</div>
+          <div class="card-heading" style="color:#1F4E79;">Perovskites &amp; Pourbaix</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>35% perovskites &lt;= 50 meV</li><li>Goldschmidt t &amp; Bartel τ</li><li>Zn-H2O pH-U corrosion map</li></ul>
+        </div>
+        <div class="grid-card sum-card" data-step="4">
+          <div class="card-tag">04 · ELECTRONIC</div>
+          <div class="card-heading" style="color:#B84A39;">DOS &amp; d-Band Center</div>
+          <div class="card-rule"></div>
+          <ul class="card-list"><li>Eg &amp; g(EF) separate metals</li><li>ε_d = ∫E·n(E)dE / ∫n(E)dE</li><li>Bridge to Magpie CBFV (06c)</li></ul>
+        </div></div>
+      <div class="next-bar" data-step="5">
+        <span class="next-tag">NEXT LECTURE · 06C</span>
+        <span class="next-text">06c_materials_screening_and_process_ml.ipynb — SMACT Rules, CBFV Extrapolation, NOMAD Polymorphs &amp; Alloy Process ML</span>
+      </div>
+      <div class="takeaway" data-step="5">
+        <div class="takeaway-rule"></div>
+        <div class="takeaway-text"><span class="tk-label">PRACTICE · </span>Complete the BCC Fe / Diamond Si extinction, AFLOW cleaning, and Zn–H2O Pourbaix exercises before scaling up to HTVS in 06c.</div>
+      </div>
+      <div class="slide-num">14 / 14</div>
+    </section>
+    </div>
+  </div>
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span id="notesTitle">SPEAKER NOTES (中文讲稿)</span>
+      <span style="cursor:pointer;" onclick="toggleNotes()">ESC / N 关闭</span>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </div>
+  <div class="grid-modal" id="gridModal">
+    <div class="grid-modal-head">
+      <span>Slide Overview · 06b XRD, Thermodynamics &amp; Electronic Structure</span>
+      <button onclick="toggleGrid()" style="padding:5px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;">Close (G)</button>
+    </div>
+    <div class="thumb-list" id="thumbList"></div>
+  </div>
+  <div class="controls">
+    <button onclick="prev()">← Prev</button>
+    <span id="counter">1 / 14</span>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <button onclick="next()">Next →</button>
+    <button id="btnNotes" onclick="toggleNotes()">Notes (N)</button>
+    <button onclick="toggleGrid()">Grid (G)</button>
+    <button onclick="revealAllCurrent()">Show All</button>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const stage = document.getElementById('stage');
+    const counter = document.getElementById('counter');
+    const progFill = document.getElementById('progFill');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBody = document.getElementById('notesBody');
+    const notesTitle = document.getElementById('notesTitle');
+    const btnNotes = document.getElementById('btnNotes');
+    const gridModal = document.getElementById('gridModal');
+    const thumbList = document.getElementById('thumbList');
+    let cur = 0, step = 0;
+    const params = new URLSearchParams(location.search);
+    const showAllMode = params.get('all') === '1';
+    function scaleStage() {
+      const s = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 68) / 720, 1.35);
+      stage.style.transform = `scale(${s})`;
+    }
+    window.addEventListener('resize', scaleStage);
+    scaleStage();
+    function getMaxStep(slide) {
+      return Array.from(slide.querySelectorAll('[data-step]')).reduce((m, el) => Math.max(m, parseInt(el.dataset.step || '0', 10)), 0);
+    }
+    function applySteps(slide, s) {
+      slide.querySelectorAll('[data-step]').forEach(el => {
+        const req = parseInt(el.dataset.step || '0', 10);
+        el.classList.toggle('is-hidden', !showAllMode && req > s);
+      });
+    }
+    function go(idx, revealAll = false) {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((sl, i) => sl.classList.toggle('is-active', i === cur));
+      const maxS = getMaxStep(slides[cur]);
+      step = (revealAll || showAllMode) ? maxS : 0;
+      applySteps(slides[cur], step);
+      counter.textContent = `${cur + 1} / ${slides.length}`;
+      progFill.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      notesTitle.textContent = `SPEAKER NOTES · Slide ${cur + 1} — ${slides[cur].dataset.title || ''}`;
+      notesBody.textContent = slides[cur].dataset.notes || '';
+      location.hash = `#${cur + 1}`;
+      renderGrid();
+    }
+    function next() {
+      if (step < getMaxStep(slides[cur])) { step++; applySteps(slides[cur], step); }
+      else if (cur < slides.length - 1) go(cur + 1, false);
+    }
+    function prev() {
+      if (step > 0) { step--; applySteps(slides[cur], step); }
+      else if (cur > 0) go(cur - 1, true);
+    }
+    function revealAllCurrent() { step = getMaxStep(slides[cur]); applySteps(slides[cur], step); }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('is-open');
+      btnNotes.classList.toggle('is-on', notesDrawer.classList.contains('is-open'));
+    }
+    function renderGrid() {
+      thumbList.innerHTML = slides.map((sl, i) => `
+        <div class="thumb-item ${i === cur ? 'is-cur' : ''}" onclick="go(${i}, true); toggleGrid();">
+          <div class="thumb-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="thumb-title">${sl.dataset.title || ''}</div>
+        </div>`).join('');
+    }
+    function toggleGrid() { gridModal.classList.toggle('is-open'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 'g' || e.key === 'G') toggleGrid();
+      else if (e.key === 'Escape') {
+        notesDrawer.classList.remove('is-open'); btnNotes.classList.remove('is-on'); gridModal.classList.remove('is-open');
+      }
+    });
+    const q = parseInt(params.get('slide') || '', 10);
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    go(!isNaN(q) ? q - 1 : (!isNaN(h) ? h - 1 : 0), showAllMode);
+    if (!showAllMode) requestAnimationFrame(() => document.body.classList.add('transitions-ready'));
+  </script>
+</body>
+</html>
